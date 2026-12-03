@@ -305,6 +305,12 @@ displayed above the check (-1 when it is above every question), otherwise null; 
 kind (HCAPTCHA, RECAPTCHA, TURNSTILE, or OTHER for anything else); form_readable is true when every
 question of the form is displayed without doing the check, false when questions stay hidden until it is
 done. With no human check shown: place NONE.
+In every operation, reading a form or submitting it, a human check is only something the user must
+do: a box to tick, a puzzle or a challenge on screen.
+A badge or a notice that the page is protected (for example "protected by reCAPTCHA", an invisible
+reCAPTCHA, hCaptcha or Turnstile that shows nothing to do) is not one: report place NONE and carry on.
+When a box, puzzle or challenge does appear, for example after a submit click, it is a human check
+and every rule above applies to it.
 A human check that sits on the application form is not in the way of an inspect, because an inspect never
 submits: when form_readable is true, read the form as you would without the check and return the ordinary
 inspect result with its human_check, not blocked. The user does that check later, when the application is

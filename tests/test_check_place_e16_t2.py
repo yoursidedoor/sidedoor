@@ -28,6 +28,18 @@ class TheReport(unittest.TestCase):
         # The rule it sits beside is unchanged: the AI never touches a check.
         self.assertIn("never click, tick, solve", application_browser.PROMPT)
 
+    def test_a_protection_badge_is_not_a_human_check(self):
+        # Owner, 2026-12-03 (H1 a): Greenhouse's invisible reCAPTCHA badge raised a card on Eon with
+        # nothing to do. Only a box, puzzle or challenge the user must do is a check; one that appears
+        # later (after a submit click) still is, under the same rules.
+        prompt = " ".join(application_browser.PROMPT.split())
+        self.assertIn("A badge or a notice that the page is protected", prompt)
+        self.assertIn("is not one: report place NONE and carry on", prompt)
+        self.assertIn("for example after a submit click, it is a human check and every rule above applies", prompt)
+        # Owner, 2026-12-03: both the read and the submit. The rule is in the shared PROMPT every
+        # operation starts from (the submit session adds SUBMIT_SUPPLEMENT on top of it).
+        self.assertIn("In every operation, reading a form or submitting it", prompt)
+
     def test_only_the_contracts_values_are_kept(self):
         def clean(value):
             found = access_outcomes.clean_check(value)
