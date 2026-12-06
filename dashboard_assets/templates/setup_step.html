@@ -154,6 +154,7 @@
 
   {% elif step.key == "license" %}
   {% if not step.license_paused %}<p class="why">Paste your license key.</p>{% endif %}
+  {% for tone, notice in step.pickup_notices or () %}<p class="note note-{{ tone }}" role="status">{{ notice }}</p>{% endfor %}{# C5 a: once #}
   {% if step.keychain_notice %}<p class="note note-warning" role="status">{{ step.keychain_notice }}</p>{% endif %}
   {% if step.keychain_wait and step.keychain_wait != step.keychain_notice %}<p class="note note-warning" role="status">{{ step.keychain_wait }}</p>{% endif %}
   {% if step.license_paused %}

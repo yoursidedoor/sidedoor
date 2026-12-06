@@ -34,6 +34,11 @@ os.environ["SIDEDOOR_CREDENTIAL_STORE"] = "file"
 import credentials  # noqa: E402
 credentials.use_backend(credentials.NO_STORE)
 
+# The once-per-install key pickup (C5 a) would answer a test's first /setup with the relay redirect
+# page; it is off here, and test_setup_pickup puts the real one back (REAL_START_PICKUP).
+REAL_START_PICKUP = setup_steps.start_pickup
+setup_steps.start_pickup = lambda home=None: None
+
 HOME = Path(tempfile.mkdtemp(prefix="sidedoor-test-home-"))
 atexit.register(shutil.rmtree, HOME, True)
 shutil.copyfile(user_profile.EXAMPLE_PROFILE, HOME / "profile.json")

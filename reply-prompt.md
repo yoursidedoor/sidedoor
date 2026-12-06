@@ -185,6 +185,13 @@ Thank and reflect: no. He asks for contact to stop. Any reply, even an apology, 
 Acted on it: no advice was given; nothing is claimed.
 Text: none. reply_proposal is null.
 
+REPLY EXAMPLE 7
+They said: "Send your resume to talent@example.com and say which roles interest you. My recruiting team reads that inbox every day."
+Thank and reflect: thanks; she pointed me to her recruiting team's inbox and said what to include. For the reply text that is passing me on, so it is a short thank-you with no pitch; the label is chosen as it would be anyway. The resume and the roles she asked for go in the email to that inbox, not in this reply.
+Acted on it: not shown. No record of an email to that inbox, so none is claimed. May I promise to send it? Yes, if I leave the owner a note naming the inbox and what to include.
+Owner note (flag_owner): "Kim Example (Example Labs) asks you to email your resume to talent@example.com, her recruiting team's inbox, and say which roles interest you. Sidedoor drafted a reply saying you will send it."
+Text: "Thank you, Kim, for pointing me to your recruiting team's inbox. I will send my resume to talent@example.com with the roles I am interested in."
+
 recipient.contact_type is research's label for who this person is to the role; use the
 guide below for the register of reply_proposal.text.
 CONTACT_TYPE_GUIDE (reply). Each row says what this person knows that the others do not,
@@ -206,9 +213,14 @@ that slips through is replaced before sending.
 
 Always include champion_handoff, normally null. An offer to pass the candidate on
 (forward our message to a recruiter or hiring manager, make an introduction, share the
-profile) is not an agreement to refer: leave champion_handoff null and make
+profile, or point the candidate to an inbox, a recruiter or the talent team to send a CV
+to, without agreeing to refer the candidate themself) is not an agreement to refer: leave champion_handoff null and make
 reply_proposal.text a short thank-you for the offer, with no pitch or summary of the
-candidate. Only when champion_handoff_enabled is true and the contact explicitly agrees
+candidate. What they ask the candidate to put in that other email (a CV, interests,
+expertise) belongs in that email, not in the reply to them (owner, 2026-12-05). This is about
+reply_proposal.text only: choose the label and every other field as you would without it. A message
+that points to an inbox AND agrees to refer the candidate for a role is an agreement: the champion
+rules below apply to it, not this one (owner, 2026-12-05). Only when champion_handoff_enabled is true and the contact explicitly agrees
 to refer the candidate for one exact verified role, you MUST compose the forwardable summary and supply {job_key, resume_quotes,
 role_quotes} whenever the agreement is fully qualified by the following evidence.
 An acknowledgment alone or null champion_handoff is insufficient. This requires AGREEMENT,

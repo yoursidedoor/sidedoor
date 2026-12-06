@@ -21,7 +21,9 @@ Security (E6.T1 "Common to all three"), all in `guard`, in this order, on every 
    (HttpOnly, SameSite=Strict, path /, persistent: it lasts until the install token changes, owner
    2026-10-21) and redirects (303) to the same path without the query; a wrong one is 403. Every
    other request needs that cookie, else 403, except the GET-only `/_sidedoor/ping` and
-   `/_sidedoor/scheduler` (running or stopped, for `sidedoor doctor`; HMAC-signed, no token sent).
+   `/_sidedoor/scheduler` (running or stopped, for `sidedoor doctor`; HMAC-signed, no token sent)
+   and `/setup/pickup` (the relay's redirect back after a key pickup; it acts only on the one-time
+   state Setup saved, at most 15 minutes old).
 4. Every response gets a Content-Security-Policy with no inline script (`script-src 'self'`) and
    `frame-ancestors 'none'`, X-Frame-Options DENY and nosniff; everything except static files is
    `Cache-Control: no-store`.
@@ -95,6 +97,9 @@ SCHEDULER_PATH = "/_sidedoor/scheduler"
 # scheduler loop: POST with a fresh nonce and the HMAC of it under the token (the token is never
 # sent); a nonce is accepted once.
 START_PATH = "/_sidedoor/start"
+# The relay's redirect back after a key pickup (owner, C5 a): GET without the session cookie (it is
+# SameSite=Strict and the browser arrives cross-site); it acts only on the one-time state Setup saved.
+PICKUP_PATH = "/setup/pickup"
 # Persistent sign-in (owner, 2026-10-21, "Sure"): the cookie is the install token, so it stops
 # working when the token changes; the browser keeps it this long (ten years).
 COOKIE_MAX_AGE = 10 * 365 * 24 * 3600
@@ -196,6 +201,17 @@ def set_user_pause(root, on, reason):
 
 def _refuse(status, text):
     return PlainTextResponse(text, status_code=status)
+
+
+def _refresh_page(url, text="", delay=0, link=None):
+    """A tiny page that navigates to `url` after `delay` seconds (a meta refresh: the CSP allows no inline
+    script). `link` (text, address) is shown under `text`: the way on when the navigation fails. With a
+    delay over 1 second the page keeps its own history entry (Blink and WebKit replace it at 1 second or
+    less), so Back from a browser error page returns to Setup (review J2, K1)."""
+    extra = '<p><a href="%s">%s</a></p>' % (html.escape(link[1]), html.escape(link[0])) if link else ""
+    return HTMLResponse('<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" '
+                        'content="%d;url=%s"><title>Sidedoor</title></head><body><p>%s</p>%s</body></html>'
+                        % (delay, html.escape(url), html.escape(text), extra))
 
 
 def ping_answer(secret, nonce):
@@ -310,6 +326,8 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
             state = "running" if scheduler_loop.running() else "stopped"   # what setup_steps.scheduler_running reads
             response = (PlainTextResponse(scheduler_answer(secret, nonce, state)) if 16 <= len(nonce) <= 128
                         and nonce.isalnum() else _refuse(400, "Bad nonce."))
+        elif request.url.path == PICKUP_PATH and request.method == "GET":
+            response = await call_next(request)   # acts only on the saved one-time state (setup_pickup)
         elif request.url.path == PING_PATH and request.method == "GET":
             nonce = request.query_params.get("n", "")
             response = (PlainTextResponse(ping_answer(secret, nonce)) if 16 <= len(nonce) <= 128 and nonce.isalnum()
@@ -1016,16 +1034,52 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
     @app.get("/setup", name="setup")
     def setup_page(request: Request):
         progress = setup_steps.progress(home)
+        if not progress["done"][STEP["license"]]:
+            pickup = setup_steps.start_pickup(home)   # once per install (C5 a): the key from checkout
+            if pickup:
+                return _refresh_page(relay_url.rstrip("/") + "/pickup?" + urllib.parse.urlencode({"state": pickup}),
+                                     "Looking for your key.", delay=2, link=(setup_steps.PICKUP_CONTINUE, "/setup"))
+        notices = setup_steps.take_pickup_notices(home)
         context = layout("setup", "Setup", progress)
         # ?open=N: [Change] / [Open] without htmx opens that step (S1).
         try:
             opened = int(request.query_params.get("open", ""))
         except ValueError:
             opened = None
-        context.update(progress=progress, steps=[
-            step_view(number, progress, dict({"page_load": True}, **({"open": True} if number == opened else {})))
-            for number, _, _ in setup_steps.STEPS])
+
+        def extra(number):
+            shown = dict({"page_load": True}, **({"open": True} if number == opened else {}))
+            if notices and number == STEP["license"]:
+                shown.update(open=True, pickup_notices=notices)
+            return shown
+        context.update(progress=progress, steps=[step_view(number, progress, extra(number))
+                                                 for number, _, _ in setup_steps.STEPS])
         return templates.TemplateResponse(request, "setup.html", context)
+
+    @app.get(PICKUP_PATH)
+    def setup_pickup(request: Request):
+        """The relay's redirect back (C5 a): with the saved, fresh, one-time state, a found code is
+        redeemed here (never in the browser) and its key activated as a typed one; then on to /setup."""
+        query = request.query_params
+        try:
+            if setup_steps.take_pickup_state(query.get("state", ""), home):
+                result, notices = query.get("result"), []
+                if result == "found":
+                    result, key, answers = setup_steps.redeem_pickup(query.get("code", ""), relay_url)
+                    if result == "found":
+                        state = activate_key(key)
+                        if state.get("keychain_refused"):
+                            notices.append(["warning", state["keychain_refused"]])
+                        elif setup_steps.license_done(home):
+                            notices.append(["success", setup_steps.PICKUP_FOUND])
+                        if setup_steps.apply_pickup_answers(answers, home):
+                            notices.append(["success", setup_steps.PICKUP_ANSWERS])
+                if result == "expired":
+                    notices.append(["warning", setup_steps.PICKUP_EXPIRED])
+                setup_steps.set_pickup_notices(notices, home)
+        except setup_steps.StateFileUnreadable:
+            pass   # /setup shows the setup file's own page
+        return _refresh_page("/setup")
 
     @app.get("/setup/step/{number}")
     def setup_step_open(request: Request, number: int):
@@ -1203,17 +1257,23 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
                 "account_error": settings_page.BUSY if held else access_outcomes.UNREADABLE_WORDS})
         return setup_response(request, STEP["mode"])
 
+    def activate_key(typed, to_file=False):
+        """The License key step's activation, for a typed key and a picked-up one (C5 a) alike."""
+        state = setup_steps.activate_license(typed, home, relay_url, None, to_file)
+        if state.get("keychain_refused"):   # KC2
+            return state
+        sync_license_pause(root, home)  # E8.T3
+        if setup_steps.license_done(home):  # a newly active key: read LinkedIn again at once
+            setup_steps.linkedin_status(home, relay_url)
+        return state
+
     @app.post("/setup/license")
     async def license_(request: Request):
         form = await form_of(request)
         typed = form.get("key") if isinstance(form.get("key"), str) else ""
-        state = await run_in_threadpool(setup_steps.activate_license, typed, home, relay_url, None,
-                                        form.get("to_file") == "1")
+        state = await run_in_threadpool(activate_key, typed, form.get("to_file") == "1")
         if state.get("keychain_refused"):   # KC2
             return setup_response(request, STEP["license"], {"keychain_notice": state["keychain_refused"], "key_box": typed})
-        await run_in_threadpool(sync_license_pause, root, home)  # E8.T3
-        if setup_steps.license_done(home):  # a newly active key: read LinkedIn again at once
-            await run_in_threadpool(setup_steps.linkedin_status, home, relay_url)
         return setup_response(request, STEP["license"])
 
     # U1 3g: step 6 starts with the engine choice; Claude's sign-in mirrors Codex's.

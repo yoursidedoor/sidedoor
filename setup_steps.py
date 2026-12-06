@@ -1288,6 +1288,122 @@ def settle_license_record(home=None):
     return record(home, "license", "done", "Active: %s." % label)
 
 
+# --- Key pickup after checkout (owner, C5 a) ------------------------------------------------------
+# The first time Setup opens with no key, the browser goes once to the relay's /pickup?state=S; the
+# relay sends it back to /setup/pickup?state=S&result=found|none|expired[&code=C]; the dashboard then
+# redeems C server-side (`redeem_pickup`), so the key never appears in a URL.
+
+PICKUP_STATE_SECONDS = 15 * 60
+PICKUP_CODE = re.compile(r"[A-Za-z0-9_-]{16,64}")
+PICKUP_FOUND = "We found your key from checkout and activated it."
+PICKUP_ANSWERS = "We filled in your answers from your phone. Check them in step 4."
+PICKUP_EXPIRED = "That key pickup has expired. Type your key from the email instead."
+PICKUP_CONTINUE = "Continue to Setup"   # the link on "Looking for your key." (review J2: no dead end)
+PICKUP_FIELDS = ("roles", "levels", "industries", "funding_stages", "work_modes", "places", "countries",
+                 "current_location")
+
+
+def start_pickup(home=None):
+    """The state S for the relay's /pickup once per install (`pickup_tried`), while no key is saved and
+    the license step is not done; else None."""
+    if load_state(home).get("pickup_tried") or license_done(home) or license_key(home):
+        return None
+    import secrets
+    started = []
+
+    def change(state):
+        if not state.get("pickup_tried"):
+            state["pickup_tried"] = True
+            state["pickup"] = {"state": secrets.token_urlsafe(32), "at": now_iso()}
+            started.append(state["pickup"]["state"])
+    update_state(change, home)
+    return started[0] if started else None
+
+
+def take_pickup_state(given, home=None, now=None):
+    """True when `given` is the saved state S and S is at most PICKUP_STATE_SECONDS old. A matching S is
+    cleared (one use); any other state changes nothing."""
+    import hmac
+
+    def matches(state):
+        saved = (state.get("pickup") or {}).get("state")
+        return (isinstance(saved, str) and isinstance(given, str) and bool(saved) and bool(given)
+                and hmac.compare_digest(saved.encode(), given.encode()))
+    if not matches(load_state(home)):
+        return False
+    fresh = []
+
+    def change(state):
+        if not matches(state):
+            return
+        at = state.pop("pickup").get("at")
+        try:
+            age = ((now or dt.datetime.now(dt.timezone.utc))
+                   - dt.datetime.fromisoformat(str(at).replace("Z", "+00:00"))).total_seconds()
+        except ValueError:
+            return
+        if 0 <= age <= PICKUP_STATE_SECONDS:
+            fresh.append(True)
+    update_state(change, home)
+    return bool(fresh)
+
+
+def redeem_pickup(code, relay_url=RELAY_URL, post=None):
+    """`POST /pickup/redeem {code}`: ("found", key, answers), ("expired", None, None) on 404, else
+    ("none", None, None) (any other answer or no connection)."""
+    import license_clock
+    if not isinstance(code, str) or not PICKUP_CODE.fullmatch(code):
+        return "none", None, None
+    status, parsed = license_clock._call(post or license_clock._post, relay_url.rstrip("/") + "/pickup/redeem",
+                                         {"code": code})
+    if status == 404:
+        return "expired", None, None
+    if status == 200 and isinstance(parsed, dict) and isinstance(parsed.get("key"), str):
+        answers = parsed.get("answers")
+        return "found", parsed["key"], answers if isinstance(answers, dict) else None
+    return "none", None, None
+
+
+def apply_pickup_answers(answers, home=None):
+    """Merge the phone's answers into step 4's saved form, only into empty fields and only labels its
+    pick list has; step 4's status and profile.json are not changed. True when something was filled.
+    A step 4 already done is left as the user saved it (review J9, 2026-12-05)."""
+    if not isinstance(answers, dict) or load_state(home)["steps"].get("profile", {}).get("status") == "done":
+        return False
+    form = dict(profile_form(home))
+    filled = False
+    for field in PICKUP_FIELDS:
+        if form.get(field):
+            continue
+        listed, several = PICK_FIELDS[field]
+        value = answers.get(field)
+        if several:
+            values = list(dict.fromkeys(item for item in (value if isinstance(value, list) else [])
+                                        if isinstance(item, str) and option(listed, item) is not None))
+            if values:
+                form[field], filled = values, True
+        elif isinstance(value, str) and option(listed, value) is not None:
+            form[field], filled = value, True
+    if filled:
+        update_state(lambda state: state["steps"].setdefault("profile", {}).__setitem__("form", form), home)
+    return filled
+
+
+def set_pickup_notices(notices, home=None):
+    """The license step's one-time notices ([tone, text] pairs), shown by the next Setup page load."""
+    if notices:
+        update_state(lambda state: state.__setitem__("pickup_notices", notices), home)
+
+
+def take_pickup_notices(home=None):
+    """The saved notices, cleared (shown once)."""
+    if not load_state(home).get("pickup_notices"):
+        return []
+    taken = []
+    update_state(lambda state: taken.extend(state.pop("pickup_notices", None) or []), home)
+    return [notice for notice in taken if isinstance(notice, list) and len(notice) == 2]
+
+
 def license_done(home=None, now=None):
     """Step 1 is done: a signed, valid entitlement before its valid_until by server time, with a
     right clock (`license_clock.view`'s "usable")."""
