@@ -27,6 +27,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import sqlite3
 import subprocess
@@ -1289,40 +1290,115 @@ def settle_license_record(home=None):
 
 
 # --- Key pickup after checkout (owner, C5 a) ------------------------------------------------------
-# The first time Setup opens with no key, the browser goes once to the relay's /pickup?state=S; the
-# relay sends it back to /setup/pickup?state=S&result=found|none|expired[&code=C]; the dashboard then
-# redeems C server-side (`redeem_pickup`), so the key never appears in a URL.
+# The first Setup load of each app start with no key (owner N2 b) sends the browser once to the relay's
+# /pickup?state=S; the relay sends it back to /setup/pickup?state=S&result=found|none|expired[&code=C];
+# the dashboard then redeems C server-side (`redeem_pickup`), so the key never appears in a URL.
+# [Look for my key again] makes a new S marked "again" (`start_pickup_again`, at most 5 an hour), and
+# the 6-character code from the phone or the email is redeemed by [Use code] (`redeem_code`).
 
 PICKUP_STATE_SECONDS = 15 * 60
 PICKUP_CODE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 PICKUP_FOUND = "We found your key from checkout and activated it."
 PICKUP_ANSWERS = "We filled in your answers from your phone. Check them in step 4."
-PICKUP_EXPIRED = "That key pickup has expired. Type your key from the email instead."
+PICKUP_EXPIRED = "That key pickup has expired. Enter the code from your phone or our email, or paste your key."
 PICKUP_CONTINUE = "Continue to Setup"   # the link on "Looking for your key." (review J2: no dead end)
+PICKUP_AGAIN_NONE = ("We didn't find your key in this browser. Enter the code from your phone or our email, "
+                     "or paste your key.")
+PICKUP_AGAIN_LIMIT = 5                  # presses of [Look for my key again] per hour per install
+PICKUP_AGAIN_SECONDS = 60 * 60
+PICKUP_AGAIN_LIMITED = ("You've looked 5 times this hour. Enter the code from your phone or our email, "
+                        "or paste your key.")
+CODE_WRONG = ("That code didn't work. Codes work for 14 days after checkout. Check it, or paste your key "
+              "from the email.")
+CODE_BUSY = "Too many tries right now. Try again in an hour, or paste your key from the email."
+CODE_UNREACHABLE = "Could not reach the license server. Check your internet and try again."
+TYPED_CODE = re.compile(r"[A-Za-z0-9]{6}")
 PICKUP_FIELDS = ("roles", "levels", "industries", "funding_stages", "work_modes", "places", "countries",
                  "current_location")
+# This app start (owner N2 b: one automatic pickup per app start): kept in memory only, and saved with
+# the try, so a later Setup load of the same process does not try again and the next start does.
+PROCESS_START = secrets.token_urlsafe(16)
+
+
+def pickup_offered(home=None):
+    """[Use code] and [Look for my key again] are offered: no key saved and the license step not done."""
+    return not license_key(home) and not license_done(home)
 
 
 def start_pickup(home=None):
-    """The state S for the relay's /pickup once per install (`pickup_tried`), while no key is saved and
-    the license step is not done; else None."""
-    if load_state(home).get("pickup_tried") or license_done(home) or license_key(home):
+    """The state S for the relay's /pickup once per app start (`PROCESS_START`, saved as
+    `pickup_process`), while no key is saved and the license step is not done; else None."""
+    if load_state(home).get("pickup_process") == PROCESS_START or not pickup_offered(home):
         return None
-    import secrets
     started = []
 
     def change(state):
-        if not state.get("pickup_tried"):
-            state["pickup_tried"] = True
+        if state.get("pickup_process") != PROCESS_START:
+            state["pickup_process"] = PROCESS_START
             state["pickup"] = {"state": secrets.token_urlsafe(32), "at": now_iso()}
             started.append(state["pickup"]["state"])
     update_state(change, home)
     return started[0] if started else None
 
 
+def start_pickup_again(home=None, now=None):
+    """[Look for my key again]: ("started", S) with a new state S marked "again"; ("limited", None)
+    after PICKUP_AGAIN_LIMIT presses in the last hour (the press times are kept in `pickup_again`);
+    (None, None) while a key is saved or the license step is done."""
+    if not pickup_offered(home):
+        return None, None
+    now = now or dt.datetime.now(dt.timezone.utc)
+    outcome = []
+
+    def change(state):
+        recent = []
+        for at in state.get("pickup_again") or []:
+            try:
+                age = (now - dt.datetime.fromisoformat(str(at).replace("Z", "+00:00"))).total_seconds()
+            except (ValueError, TypeError):
+                continue
+            if 0 <= age < PICKUP_AGAIN_SECONDS:
+                recent.append(at)
+        if len(recent) >= PICKUP_AGAIN_LIMIT:
+            state["pickup_again"] = recent
+            outcome.append(("limited", None))
+            return
+        at = now.isoformat().replace("+00:00", "Z")
+        state["pickup_again"] = recent + [at]
+        state["pickup"] = {"state": secrets.token_urlsafe(32), "at": at, "again": True}
+        outcome.append(("started", state["pickup"]["state"]))
+    update_state(change, home)
+    return outcome[0] if outcome else (None, None)
+
+
+def take_pickup_again_go(home=None, now=None):
+    """The GET after [Look for my key again]'s POST (review round 2, T1): the saved look-again state S,
+    once, while it is at most PICKUP_STATE_SECONDS old and not yet sent to the relay; else None. S is
+    marked sent, so a reload of that GET or Back to it neither counts a press nor goes to the relay again."""
+    taken = []
+
+    def change(state):
+        entry = state.get("pickup")
+        if not isinstance(entry, dict) or not entry.get("again") or entry.get("sent"):
+            return
+        try:
+            age = ((now or dt.datetime.now(dt.timezone.utc))
+                   - dt.datetime.fromisoformat(str(entry.get("at")).replace("Z", "+00:00"))).total_seconds()
+        except (ValueError, TypeError):
+            return
+        if 0 <= age <= PICKUP_STATE_SECONDS and isinstance(entry.get("state"), str) and entry["state"]:
+            entry["sent"] = True
+            taken.append(entry["state"])
+    saved = load_state(home).get("pickup")
+    if not isinstance(saved, dict) or not saved.get("again") or saved.get("sent"):
+        return None
+    update_state(change, home)
+    return taken[0] if taken else None
+
+
 def take_pickup_state(given, home=None, now=None):
-    """True when `given` is the saved state S and S is at most PICKUP_STATE_SECONDS old. A matching S is
-    cleared (one use); any other state changes nothing."""
+    """The saved pickup entry ({"state", "at"[, "again"]}) when `given` is its state S and S is at most
+    PICKUP_STATE_SECONDS old, else None. A matching S is cleared (one use); any other state changes nothing."""
     import hmac
 
     def matches(state):
@@ -1330,22 +1406,22 @@ def take_pickup_state(given, home=None, now=None):
         return (isinstance(saved, str) and isinstance(given, str) and bool(saved) and bool(given)
                 and hmac.compare_digest(saved.encode(), given.encode()))
     if not matches(load_state(home)):
-        return False
+        return None
     fresh = []
 
     def change(state):
         if not matches(state):
             return
-        at = state.pop("pickup").get("at")
+        entry = state.pop("pickup")
         try:
             age = ((now or dt.datetime.now(dt.timezone.utc))
-                   - dt.datetime.fromisoformat(str(at).replace("Z", "+00:00"))).total_seconds()
+                   - dt.datetime.fromisoformat(str(entry.get("at")).replace("Z", "+00:00"))).total_seconds()
         except ValueError:
             return
         if 0 <= age <= PICKUP_STATE_SECONDS:
-            fresh.append(True)
+            fresh.append(entry)
     update_state(change, home)
-    return bool(fresh)
+    return fresh[0] if fresh else None
 
 
 def redeem_pickup(code, relay_url=RELAY_URL, post=None):
@@ -1362,6 +1438,27 @@ def redeem_pickup(code, relay_url=RELAY_URL, post=None):
         answers = parsed.get("answers")
         return "found", parsed["key"], answers if isinstance(answers, dict) else None
     return "none", None, None
+
+
+def redeem_code(code, relay_url=RELAY_URL, post=None):
+    """[Use code]: `POST /pickup/code {code}` with the 6-character code from the phone or the email
+    (spaces and dashes dropped): ("found", key, answers), ("wrong", None, None) on 404 or text that is
+    not 6 letters or digits (the relay is not asked), ("busy", None, None) on 429, else
+    ("unreachable", None, None). The code is sent only in the request body."""
+    import license_clock
+    typed = re.sub(r"[\s-]", "", code) if isinstance(code, str) else ""
+    if not TYPED_CODE.fullmatch(typed):
+        return "wrong", None, None
+    status, parsed = license_clock._call(post or license_clock._post, relay_url.rstrip("/") + "/pickup/code",
+                                         {"code": typed})
+    if status == 200 and isinstance(parsed, dict) and isinstance(parsed.get("key"), str):
+        answers = parsed.get("answers")
+        return "found", parsed["key"], answers if isinstance(answers, dict) else None
+    if status == 404:
+        return "wrong", None, None
+    if status == 429:
+        return "busy", None, None
+    return "unreachable", None, None
 
 
 def apply_pickup_answers(answers, home=None):

@@ -100,6 +100,7 @@ START_PATH = "/_sidedoor/start"
 # The relay's redirect back after a key pickup (owner, C5 a): GET without the session cookie (it is
 # SameSite=Strict and the browser arrives cross-site); it acts only on the one-time state Setup saved.
 PICKUP_PATH = "/setup/pickup"
+LOOK_AGAIN_PATH = "/setup/license/again/go"   # GET after [Look for my key again]'s POST (behind the session cookie)
 # Persistent sign-in (owner, 2026-10-21, "Sure"): the cookie is the install token, so it stops
 # working when the token changes; the browser keeps it this long (ten years).
 COOKIE_MAX_AGE = 10 * 365 * 24 * 3600
@@ -931,6 +932,8 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
             view["keychain_wait"] = setup_steps.keys_waiting(home)   # E2.T4 (KR1): in place of the key form
             import credentials
             view["offer_file"] = credentials.offer_file(Path(home) if home is not None else user_profile.home())
+        if key == "license":   # [Use code] and [Look for my key again]: no key saved, not done, not paused
+            view["pickup_offer"] = not (extra or {}).get("license_paused") and setup_steps.pickup_offered(home)
         if key == "openrouter" and status != "done":
             # GR1: a key saved but never tested (or saved before the tested mark existed) is shown
             # masked with [Test saved key], so the user never types it again.
@@ -1035,7 +1038,7 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
     def setup_page(request: Request):
         progress = setup_steps.progress(home)
         if not progress["done"][STEP["license"]]:
-            pickup = setup_steps.start_pickup(home)   # once per install (C5 a): the key from checkout
+            pickup = setup_steps.start_pickup(home)   # once per app start (C5 a, N2 b): the key from checkout
             if pickup:
                 return _refresh_page(relay_url.rstrip("/") + "/pickup?" + urllib.parse.urlencode({"state": pickup}),
                                      "Looking for your key.", delay=2, link=(setup_steps.PICKUP_CONTINUE, "/setup"))
@@ -1059,27 +1062,38 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
     @app.get(PICKUP_PATH)
     def setup_pickup(request: Request):
         """The relay's redirect back (C5 a): with the saved, fresh, one-time state, a found code is
-        redeemed here (never in the browser) and its key activated as a typed one; then on to /setup."""
+        redeemed here (never in the browser) and its key activated as a typed one; then on to /setup.
+        After [Look for my key again] a key not found (or a trade that failed) says so; an automatic
+        try's stays silent."""
         query = request.query_params
         try:
-            if setup_steps.take_pickup_state(query.get("state", ""), home):
+            entry = setup_steps.take_pickup_state(query.get("state", ""), home)
+            if entry:
                 result, notices = query.get("result"), []
                 if result == "found":
                     result, key, answers = setup_steps.redeem_pickup(query.get("code", ""), relay_url)
                     if result == "found":
-                        state = activate_key(key)
-                        if state.get("keychain_refused"):
-                            notices.append(["warning", state["keychain_refused"]])
-                        elif setup_steps.license_done(home):
-                            notices.append(["success", setup_steps.PICKUP_FOUND])
-                        if setup_steps.apply_pickup_answers(answers, home):
-                            notices.append(["success", setup_steps.PICKUP_ANSWERS])
+                        notices = found_notices(key, answers)
                 if result == "expired":
                     notices.append(["warning", setup_steps.PICKUP_EXPIRED])
+                elif result != "found" and entry.get("again"):
+                    notices.append(["warning", setup_steps.PICKUP_AGAIN_NONE])
                 setup_steps.set_pickup_notices(notices, home)
         except setup_steps.StateFileUnreadable:
             pass   # /setup shows the setup file's own page
         return _refresh_page("/setup")
+
+    def found_notices(key, answers):
+        """A key from checkout (the pickup or [Use code]) activated as a typed one: the notices to show."""
+        notices = []
+        state = activate_key(key)
+        if state.get("keychain_refused"):
+            notices.append(["warning", state["keychain_refused"]])
+        elif setup_steps.license_done(home):
+            notices.append(["success", setup_steps.PICKUP_FOUND])
+        if setup_steps.apply_pickup_answers(answers, home):
+            notices.append(["success", setup_steps.PICKUP_ANSWERS])
+        return notices
 
     @app.get("/setup/step/{number}")
     def setup_step_open(request: Request, number: int):
@@ -1275,6 +1289,53 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
         if state.get("keychain_refused"):   # KC2
             return setup_response(request, STEP["license"], {"keychain_notice": state["keychain_refused"], "key_box": typed})
         return setup_response(request, STEP["license"])
+
+    @app.post("/setup/license/code")
+    async def license_code(request: Request):
+        """[Use code]: the 6-character code from the phone or the email, traded at the relay for the key
+        (`setup_steps.redeem_code`; the code goes only in the request body, never a URL or a log)."""
+        form = await form_of(request)
+        typed = form.get("code") if isinstance(form.get("code"), str) else ""
+
+        def use():
+            """(notices, step 4 filled, keep the typed code in its box)."""
+            if not setup_steps.pickup_offered(home):
+                return [], False, False
+            result, key, answers = setup_steps.redeem_code(typed, relay_url)
+            if result == "found":
+                notices = found_notices(key, answers)
+                return notices, ["success", setup_steps.PICKUP_ANSWERS] in notices, False
+            # T2: busy or unreachable keep the typed code; a wrong one clears.
+            return [["warning", {"wrong": setup_steps.CODE_WRONG, "busy": setup_steps.CODE_BUSY}.get(
+                result, setup_steps.CODE_UNREACHABLE)]], False, result != "wrong"
+        notices, filled, keep = await run_in_threadpool(use)
+        if request.headers.get("hx-request") != "true":   # no htmx: the notices wait for the page load
+            setup_steps.set_pickup_notices(notices, home)
+            return setup_response(request, STEP["license"])
+        extra = dict({"pickup_notices": notices, "open": True} if notices else {}, **({"code_box": typed} if keep else {}))
+        return setup_response(request, STEP["license"], extra or None, force=(STEP["profile"],) if filled else ())
+
+    @app.post("/setup/license/again")
+    def license_again(request: Request):
+        """[Look for my key again]: the press is counted and a new pickup state marked "again" saved
+        (at most PICKUP_AGAIN_LIMIT an hour; over it, no relay trip and a notice), then 303 to
+        LOOK_AGAIN_PATH, so Back from an offline relay never lands on a form resubmission (review round 2, T1)."""
+        outcome, _ = setup_steps.start_pickup_again(home)
+        if outcome == "started":
+            return RedirectResponse(LOOK_AGAIN_PATH, status_code=303)
+        if outcome == "limited":
+            setup_steps.set_pickup_notices([["warning", setup_steps.PICKUP_AGAIN_LIMITED]], home)
+        return RedirectResponse("/setup", status_code=303)
+
+    @app.get(LOOK_AGAIN_PATH)
+    def license_again_go(request: Request):
+        """The relay's /pickup?again=1 for the look-again state the POST just saved, once; a reload or
+        Back to it (the state already sent, or none) goes to /setup and counts no press."""
+        state = setup_steps.take_pickup_again_go(home)
+        if not state:
+            return RedirectResponse("/setup", status_code=303)
+        return _refresh_page(relay_url.rstrip("/") + "/pickup?" + urllib.parse.urlencode({"state": state, "again": "1"}),
+                             "Looking for your key.", delay=2, link=(setup_steps.PICKUP_CONTINUE, "/setup"))
 
     # U1 3g: step 6 starts with the engine choice; Claude's sign-in mirrors Codex's.
     @app.post("/setup/engine")

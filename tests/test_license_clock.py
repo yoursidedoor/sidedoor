@@ -991,9 +991,9 @@ class DashboardTest(ClockCase):
     def test_r11_setup_while_paused_has_no_buy_or_paste_prompt_but_keeps_the_key_field(self):
         def step(page):
             return page.split('id="step-1"')[1].split("</li>")[0]
-        prompt, buy = "Paste your license key.", "Start free trial"
+        prompt, buy = "aste your license key.", "Start free trial"   # "Or paste ..." under the code offer (T3)
         before = step(self.client().get("/setup").text)   # no key yet: unchanged
-        self.assertIn(prompt, before)
+        self.assertIn("Or paste your license key.", before)
         self.assertIn(buy, before)
         self.true = dt.datetime.now(UTC).replace(microsecond=0)
         self.relay.status = "paused"

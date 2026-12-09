@@ -86,7 +86,7 @@ class SetupPickupTest(unittest.TestCase):
 
     def test_first_open_goes_to_the_relay_once(self):
         self.first_open()
-        self.assertTrue(setup_steps.load_state(self.home)["pickup_tried"])
+        self.assertEqual(setup_steps.load_state(self.home)["pickup_process"], setup_steps.PROCESS_START)
         self.assertNotIn("Looking for your key.", self.client.get("/setup").text)
         fresh = tempfile.TemporaryDirectory()
         self.addCleanup(fresh.cleanup)
@@ -95,7 +95,7 @@ class SetupPickupTest(unittest.TestCase):
         client = TestClient(app, base_url=f"http://127.0.0.1:{PORT}", follow_redirects=False)
         client.get("/", params={"t": SECRET})
         self.assertNotIn("Looking for your key.", client.get("/setup").text)
-        self.assertNotIn("pickup_tried", setup_steps.load_state(Path(fresh.name)))
+        self.assertNotIn("pickup_process", setup_steps.load_state(Path(fresh.name)))
 
     def test_found_activates_the_key_and_fills_only_empty_step_4_fields(self):
         state = self.first_open()
@@ -146,7 +146,8 @@ class SetupPickupTest(unittest.TestCase):
                 ("found", FakeRelay(self.home, redeem="down"), False),
                 ("found", FakeRelay(self.home, redeem=(500, {"error": "X"})), False)):
             setup_steps.update_state(lambda value: value.update(
-                pickup_tried=True, pickup={"state": "s-" + result, "at": setup_steps.now_iso()}), self.home)
+                pickup_process=setup_steps.PROCESS_START, pickup={"state": "s-" + result, "at": setup_steps.now_iso()}),
+                self.home)
             self.come_back("s-" + result, result, relay, code=CODE if result == "found" else None)
             page = self.client.get("/setup").text
             self.assertEqual(setup_steps.PICKUP_EXPIRED in page, notice, (result, relay and relay.redeem))

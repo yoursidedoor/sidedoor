@@ -153,7 +153,7 @@
   {% if step.account_error %}<p class="field-error" role="alert">{{ step.account_error }}</p>{% endif %}
 
   {% elif step.key == "license" %}
-  {% if not step.license_paused %}<p class="why">Paste your license key.</p>{% endif %}
+  {% if not step.license_paused and not step.pickup_offer %}<p class="why">Paste your license key.</p>{% endif %}
   {% for tone, notice in step.pickup_notices or () %}<p class="note note-{{ tone }}" role="status">{{ notice }}</p>{% endfor %}{# C5 a: once #}
   {% if step.keychain_notice %}<p class="note note-warning" role="status">{{ step.keychain_notice }}</p>{% endif %}
   {% if step.keychain_wait and step.keychain_wait != step.keychain_notice %}<p class="note note-warning" role="status">{{ step.keychain_wait }}</p>{% endif %}
@@ -163,6 +163,17 @@
   {% with check_next="/setup", check_label="Check again", check_action="/license/check?paywall=1" %}{% include "license_check.html" %}{% endwith %}
   {% endif %}
   {% if not step.keychain_wait or step.offer_file %}
+  {% if step.pickup_offer %}{# no dead ends after checkout: the code from the phone or the email first (T3), or one more pickup #}
+  <form method="post" action="/setup/license/code" hx-post="/setup/license/code" hx-target="#step-{{ step.number }}" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <p>Bought on your phone? Enter the 6-character code from your phone or from our email.</p>
+    <label for="license-code">Code</label>
+    {# T2: kept after "busy" or "unreachable" #}
+    <input id="license-code" type="text" name="code" value="{{ step.code_box or "" }}" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    <button class="button" type="submit">Use code</button>
+    <span class="htmx-indicator muted">Checking...</span>
+  </form>
+  <p class="why">Or paste your license key.</p>
+  {% endif %}
   <form method="post" action="/setup/license" hx-post="/setup/license" hx-target="#step-{{ step.number }}" hx-swap="outerHTML" hx-disabled-elt="find button">
     <label for="license-key">License key</label>
     {% from "engine_macros.html" import key_box %}{{ key_box("license-key", step.key_box or "", "SD-...") }}
@@ -170,6 +181,11 @@
     {% if step.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
     <span class="htmx-indicator muted">Checking...</span>
   </form>
+  {% if step.pickup_offer %}
+  <form method="post" action="/setup/license/again">
+    <p>Opened our download link after opening Yoursidedoor? <button class="button button-quiet" type="submit">Look for my key again</button></p>
+  </form>
+  {% endif %}
   {% if not step.license_paused %}{# R11: not while the trial ended: the key is bought already #}
   <p>No key yet? <a class="button button-highlight" id="buy-license" href="{{ step.website }}" target="_blank" rel="noopener noreferrer">Start free trial</a></p>
   {# B5: [Start free trial] also opens the guide, in place (S2); there is no separate "Show me how". #}
