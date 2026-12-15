@@ -16,6 +16,7 @@ import re
 import user_profile
 
 DIRECTORY = "uploads"                 # beside resume_intake.DIRECTORY ("resume") under the Sidedoor home
+SUPPORTING_DIRECTORY = "supporting"   # supporting_docs.DIRECTORY
 MARKER_KEY = "user_file"              # an answer carrying this key is a user-supplied file, never text
 SAFE = re.compile(r"[^A-Za-z0-9._-]")
 CHANGED = "USER_FILE_CHANGED"
@@ -70,8 +71,10 @@ def verify(marker, home=None):
         return False
     try:
         path = Path(marker[MARKER_KEY]).resolve()
-        root = (_home(home) / DIRECTORY).resolve()
-        if not path.is_relative_to(root) or not path.is_file():
+        # A supporting document the answering AI chose for this control (owner, 2026-12-14, S3) is the
+        # same marker naming the saved file under `<home>/supporting/`.
+        roots = [(_home(home) / folder_name).resolve() for folder_name in (DIRECTORY, SUPPORTING_DIRECTORY)]
+        if not any(path.is_relative_to(root) for root in roots) or not path.is_file():
             return False
         return hashlib.sha256(path.read_bytes()).hexdigest() == marker["sha256"]
     except (OSError, ValueError):
@@ -109,6 +112,11 @@ def attachments(questions, answers, home=None):
         if not is_marker(value):
             continue
         if not verify(value, home):
+            raise ValueError(CHANGED)
+        import supporting_docs
+        if value[MARKER_KEY] in supporting_docs.removed_paths(home):
+            # S23 a: a removed supporting document is kept only for the attempt already SUBMITTING when it
+            # was removed; this is a new attempt, which never uploads it.
             raise ValueError(CHANGED)
         found[field] = {"path": value[MARKER_KEY], "sha256": value["sha256"], "file_name": value["file_name"],
                         "user_supplied": True}

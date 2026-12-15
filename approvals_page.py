@@ -370,7 +370,26 @@ def refused(database, only=None, page=1):
         reasons = refused_reasons(database, item)
         found.append(dict(item, dom=dom("refused", item["action_id"]), reasons=reasons, role=_role_line(None, item["company"]),
                           kind=PURPOSE_WORDS.get(item["purpose"], "Message"), linkedin=linkedin_url(item["profile"]),
-                          approved=overview_page._utc(item["approved_at"]) if item["approved_at"] else None))
+                          approved=overview_page._utc(item["approved_at"]) if item["approved_at"] else None,
+                          reopen=_reopen_line(database, item)))
+    return found
+
+
+def _reopen_line(database, item):
+    """The words above [Reopen conversation] on a refused card held by the closure, else None (R4: never
+    for someone who opted out)."""
+    if not item["profile"] or not {"OUTREACH_CLOSED", "RECIPIENT_CLOSED"} & set(item["gates"]):
+        return None
+    sources = approvals.refused_offer(database, item)
+    return approvals.reopen_prompt(sources) if sources is not None else None
+
+
+def held_replies(database, only=None):
+    """Replies waiting only because the conversation is closed (owner R7), as cards."""
+    found = []
+    for item in approvals.closed_replies(database, task_id=only):
+        found.append(dict(item, dom=dom("held-reply", item["task_id"]), linkedin=linkedin_url(item["profile"]),
+                          at=overview_page._utc(item["at"]) if item["at"] else None))
     return found
 
 
@@ -749,7 +768,7 @@ def gather(database, config, page=1, pages=None, label="all"):
     pages = dict(pages or {}, messages=(pages or {}).get("messages", page))
     paging = {}
     if database is None:
-        found = {"messages": [], "total": 0, "page": 1, "unreadable": 0, "applications": [], "refused": [], "questions": [],
+        found = {"messages": [], "total": 0, "page": 1, "unreadable": 0, "applications": [], "refused": [], "held_replies": [], "questions": [],
                  "notes": [], "notices": [], "release": []}
         paging = {name: {"page": 1, "pages": 1, "total": 0} for name in PAGE_PARAMS}
         counts = {name: 0 for name, _, _ in LABELS}
@@ -774,6 +793,7 @@ def gather(database, config, page=1, pages=None, label="all"):
             number, last = _clamp(pages.get(name, 1), total, LIST_SIZES[name])
             paging[name] = {"page": number, "pages": last, "total": total}
             found[name] = load(number) if shows(label, name) else []
+        found["held_replies"] = held_replies(database) if label in ("all", "replies") else []
         counts.update(applications=paging["applications"]["total"], questions=paging["questions"]["total"],
                       notes=paging["notes"]["total"])
         counts["all"] = len(read[0]) + counts["applications"] + counts["questions"] + counts["notes"]
@@ -1024,6 +1044,28 @@ def register(app, templates, layout, *, home, root, config):
         return answer_card(request, "refused", action_id, finder, "approvals_refused.html", {},
                            {"tone": "success", "text": "Dismissed. The message stays unsent."})
 
+    @app.post("/approvals/refused/reopen")
+    async def reopen(request: Request):
+        """[Reopen conversation] on a message held because the conversation is closed (owner pick R1 c)."""
+        form = await request.form()
+        action_id, shown = form.get("action_id") or "", form.get("payload_hash") or ""
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        result = await run_in_threadpool(write, lambda database: approvals.reopen_for(database, action_id, shown, now))
+        finder = lambda database: refused(database, only=action_id)
+        flash = {"tone": "error", "text": approvals.REOPEN_BUSY_TEXT} if result is None else {"tone": result[0], "text": result[1]}
+        return answer_card(request, "refused", action_id, finder, "approvals_refused.html", flash, flash)
+
+    @app.post("/approvals/held-replies/reopen")
+    async def reopen_held(request: Request):
+        """[Reopen conversation] on a reply waiting because the conversation is closed (owner R7)."""
+        form = await request.form()
+        task_id = form.get("task_id") or ""
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        result = await run_in_threadpool(write, lambda database: approvals.reopen_held_reply(database, task_id, now))
+        finder = lambda database: held_replies(database, only=task_id)
+        flash = {"tone": "error", "text": approvals.REOPEN_BUSY_TEXT} if result is None else {"tone": result[0], "text": result[1]}
+        return answer_card(request, "held-reply", task_id, finder, "approvals_held_reply.html", flash, flash)
+
     # --- Applications -------------------------------------------------------------------------------
 
     async def decide_application(request, act):
@@ -1141,8 +1183,21 @@ def register(app, templates, layout, *, home, root, config):
         field, semantic, answer_type, employer, payload, row_choices, label = row
         text = "Answer saved. The application goes on at its next turn."
         if answer_type == "file":
-            # A document for this one application (S2): it is attached to this job and not kept in Settings.
-            return reply({}, {"tone": "success", "text": "File saved. The application goes on at its next turn."})
+            # A document for this application (S2), also kept in Settings > Supporting documents and named by
+            # the AI, so later applications and agents reuse it (owner, 2026-12-14, S2 a). Keeping it never
+            # undoes the answer already recorded for this job.
+            import supporting_docs
+            kept = {"state": "FAILED"}
+            if marker is not None:
+                try:
+                    kept = await run_in_threadpool(lambda: supporting_docs.add(upload.filename, data, config=config,
+                                                                               home=home))
+                except Exception:
+                    pass
+            text = "File saved. The application goes on at its next turn."
+            if kept.get("state") == "READY":
+                text += " It is also in Settings, under Supporting documents."
+            return reply({}, {"tone": "success", "text": text})
         if field != decision_transport.FORM_NOT_READABLE_FIELD:
             role = _object(payload) or {}
             value = (raw.casefold() in {"yes", "true"} if answer_type == "boolean"

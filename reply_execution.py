@@ -9,6 +9,7 @@ from pathlib import Path
 import champion
 import champion_composition
 import engagement
+import log
 import heyreach_schema
 import linkedin_port
 import outreach
@@ -497,7 +498,7 @@ def promote(database, config, now=None):
     reply_worker.initialize(database)
     database.commit()
     items = []
-    candidates = routing.rows(database, """SELECT result.task_id,
+    candidates = routing.rows(database, """SELECT result.task_id, json_extract(source.snapshot,'$.identity') AS identity,
             json_extract(source.snapshot,'$.occurred_at') AS inbound_at FROM reply_worker_results result
         JOIN workflow_tasks task ON task.task_id=result.task_id
         LEFT JOIN pipeline_routing_sources source ON source.source_key=json_extract(result.handoff,'$.source_key')
@@ -513,6 +514,16 @@ def promote(database, config, now=None):
         items.append({"task_id": task_id, "state": "BACKLOG_NOT_SENT", "blocker": BACKLOG_BLOCKER})
     for candidate in candidates:
         task_id = candidate["task_id"]
+        reopen_error = None
+        if candidate["identity"]:
+            # A reply that came in after an inactivity-only closure reopens it (owner pick R1 c); this
+            # also reopens a reply recorded before that rule existed, so it no longer waits as closed.
+            try:
+                with engagement.transaction(database):
+                    engagement.reopen_after_inbound(database, candidate["identity"], now)
+            except Exception as error:   # owner R8: one person's reopen never stops the other candidates
+                reopen_error = type(error).__name__ + ": " + engagement.diagnostic(error)
+                log.get(__name__).warning("reopen check failed for reply task %s: %s", task_id, reopen_error)
         try:
             with engagement.transaction(database):
                 action = _action(database, config, task_id, now)
@@ -522,9 +533,10 @@ def promote(database, config, now=None):
                 item = outreach.enqueue_action(database, action)
                 request, handoff, unused_source = context(database, config, task_id, now)
                 champion.persist(database, config, action, request, handoff, now)
-            items.append({"task_id": task_id, **item})
+            items.append({"task_id": task_id, **item, **({"reopen_error": reopen_error} if reopen_error else {})})
         except (ValueError, TypeError, KeyError, IndexError, reply_worker.Held) as error:
-            items.append({"task_id": task_id, "state": "HELD", "blocker": error.code if isinstance(error, reply_worker.Held) else str(error)})
+            items.append({"task_id": task_id, "state": "HELD", "blocker": error.code if isinstance(error, reply_worker.Held) else str(error),
+                          **({"reopen_error": reopen_error} if reopen_error else {})})
     return {"state": "PROCESSED", "items": items}
 
 
@@ -554,6 +566,11 @@ class Adapter(outreach_agent.Adapter):
         if action.get("purpose") != "REPLY":
             return super().judgment_context(action, config, now)
         request, handoff, unused_source = context(self.database, config, action["reply_task_id"], now)
+        # A supporting document the reply was written from was removed or replaced (owner, 2026-12-14):
+        # refused at send, as the follow-up's résumé check does. A document added later never counts.
+        import supporting_docs
+        if supporting_docs.changed(request.get("supporting_documents")):
+            raise ValueError("REPLY_" + supporting_docs.CHANGED)
         request = dict(request, candidate_resume=reply_resume.context(), conversation_context=[])
         result = {"reply_context": request, "reply_decision": handoff,
                   "decision_time": now.isoformat()}

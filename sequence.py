@@ -703,6 +703,13 @@ def queue_deferred_notes(database, port, now=None):
                                       (note["action_id"],)).fetchone()
             if queued:   # queued once; never again, whatever became of it (sent, held, rejected)
                 result = json.loads(queued[1]) if queued[1] else None
+                if (queued[0] == "CLOSED" and engagement.closed_by_closure(queued[0], queued[1])
+                        and engagement.closure_status(database, invite["profile"])):
+                    # Stopped by the conversation's closure, not refused: kept as it is while the
+                    # conversation stays closed, so a reopen can send it if it is still due (owner R13).
+                    item.update(state="ALREADY_QUEUED", note_action_id=note["action_id"], note_state=queued[0],
+                                blocker="OUTREACH_CLOSED")
+                    continue
                 if _note_refused(database, note["action_id"], queued[0], result) and not (isinstance(result, dict) and "deferred_note_done" in result):
                     _settle_refused(database, note["action_id"], queued[0], queued[1], now)
                     item["settled"] = "NOTE_REFUSED_COUNTED_DONE"

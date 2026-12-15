@@ -62,6 +62,7 @@ from pathlib import Path
 import re
 import tempfile
 
+import application_gate
 import browser_runtime
 import outreach_history_browser as browser
 import outreach_promotion
@@ -519,7 +520,10 @@ def schedule(database, config, now=None):
                                               "found": set(), "processed": processed, "raw": raw})
             for person in found_people.get(company, ()):
                 entry["found"].add(person)
-            if entry["opportunity"] is None and draft_capable(opportunity, claims, now):
+            # A role the application step stopped (INELIGIBLE, posting closed, duplicate; owner,
+            # 2026-12-14, G1 a) gets no new contact drafts.
+            if (entry["opportunity"] is None and draft_capable(opportunity, claims, now)
+                    and not application_gate.role_stopped(database, opportunity)):
                 entry["opportunity"] = opportunity
         latest.update(seen)             # a newer research run for a company supersedes the older one
     done, tries, finder_plans = _finder_runs(database)

@@ -156,6 +156,11 @@
     <button class="button" type="submit">Read my résumé again</button></form>{% endif %}
   {% endif %}
 
+{% elif x.name == "documents" %}
+  <h2>Supporting documents</h2>
+  <p class="why">Optional. Add certificates, a portfolio, reference letters or transcripts. Yoursidedoor uses them like your résumé: it uploads the right one when a form asks for it and can mention them in messages.</p>
+  {% with docs = x.docs %}{% include "supporting_docs.html" %}{% endwith %}
+
 {% elif x.name == "mode" %}
   <h2>Applying</h2>
   <h3>Mode</h3>

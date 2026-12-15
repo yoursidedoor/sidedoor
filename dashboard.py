@@ -926,6 +926,8 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
                 # S1 (owner, 2026-11-08): only the current step is open; the others are one line.
                 # Round 1 (3): the mode step is small and always open.
                 "open": key == "mode" or number == setup_steps.current_step(progress)}
+        if key == "resume":   # the optional supporting documents under the résumé (owner, 2026-12-14)
+            view["docs"] = settings_page.supporting_view(home, "/setup#step-" + str(number))
         if key == "openrouter" and locked is None and progress["locked"].get(STEP["resume"]) == number:
             view["unlocks"] = STEP["resume"]
         if key in ("openrouter", "license") or number == 6:   # 6: the OpenAI API key (E0.T8) is kept the same way
@@ -1191,11 +1193,19 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
         # S1: the poll of an open step keeps it open (?open=1); a collapsed step's poll leaves it as it is.
         shown = None if request.query_params.get("open") == "1" else {
             "open": setup_steps.current_step(progress) == STEP["resume"]}
+        part = request.query_params.get("part") == "1"
         if progress["state"]["steps"].get("resume", {}).get("status") == "reading" and \
                 request.headers.get("hx-request") == "true":
+            # S4: the open step's poll swaps only #resume-part (hx-select), so the supporting documents form
+            # below it keeps what the user typed; this response carries no documents form at all.
             return HTMLResponse(templates.get_template("setup_step.html").render(
-                step=step_view(STEP["resume"], progress, dict({"open": True}, **(shown or {})))))
-        return setup_response(request, STEP["resume"], shown)
+                step=step_view(STEP["resume"], progress, dict({"open": True}, **(shown or {}), part_only=part))))
+        response = setup_response(request, STEP["resume"], shown)
+        if part and request.headers.get("hx-request") == "true":
+            # Reading ended: the whole step is shown again (its chip and state changed).
+            response.headers.update({"HX-Retarget": "#step-%d" % STEP["resume"], "HX-Reselect": "#step-%d" % STEP["resume"],
+                                     "HX-Reswap": "outerHTML"})
+        return response
 
     @app.post("/setup/profile")
     async def profile(request: Request):
@@ -1541,7 +1551,7 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
         login = setup_steps.login_on_continue(home)  # step 9 ticked by default: registered when continuing past it
         started = setup_steps.start_scheduler(home)
         # L1 (owner, 2026-11-08): one license check now, as [Check again] does, so the trial end the
-        # relay set at first activation shows at once (not after the daily check). A refresh, never a
+        # relay signs (E20: 30 days from checkout) shows at once (not after the daily check). A refresh, never a
         # gate: offline or a failure leaves Start as it is.
         try:
             import license_clock

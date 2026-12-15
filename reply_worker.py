@@ -77,6 +77,10 @@ def without_trimmable(packet):
                 scope.pop(field, None)
     if isinstance(packet.get("candidate_resume"), dict):
         packet["candidate_resume"].pop("text", None)
+    for document in packet.get("supporting_documents") or []:
+        if isinstance(document, dict):
+            document.pop("text", None)
+            document.pop("text_left_out_for_size", None)
     return packet
 
 
@@ -105,15 +109,22 @@ def fit(template, request):
         resume = packet.get("candidate_resume")
         if isinstance(resume, dict) and resume.get("text") is not None:
             pieces.append((len(routing.encoded(resume["text"])), "candidate_resume.text", lambda: resume.update(text=None)))
+        # Supporting text is left out before the résumé (owner, 2026-12-14), each marked on its document.
+        documents = [(len(routing.encoded(document["text"])), "supporting_documents." + str(document.get("id")) + ".text",
+                      lambda document=document: document.update(text=None, text_left_out_for_size=True))
+                     for document in packet.get("supporting_documents") or []
+                     if isinstance(document, dict) and isinstance(document.get("text"), str)]
         for index, entry in enumerate(packet.get("conversation_context") or []):
             pieces.append((len(routing.encoded(entry)), "conversation_context." + str((entry or {}).get("content_sha256")),
                            lambda entry=entry: packet["conversation_context"].remove(entry)))
         for field in ("initial_invitation", "referral_context"):
             if packet.get(field):
                 pieces.append((len(routing.encoded(packet[field])), field, lambda field=field: packet.update({field: None})))
-        if not pieces:
+        if not pieces and not documents:
             return request, None
-        size, label, remove = max(pieces, key=lambda piece: (piece[0], piece[1]))
+        size, label, remove = max(pieces + documents, key=lambda piece: (piece[0], piece[1]))
+        if label == "candidate_resume.text" and documents:
+            size, label, remove = max(documents, key=lambda piece: (piece[0], piece[1]))
         remove()
         left_out.append(label)
         packet["context_trimmed_for_size"] = {"note": TRIM_NOTE, "left_out": left_out}
@@ -556,6 +567,12 @@ def _source(database, task, config, now):
         # unavailability is recorded in the packet so the model knows not to quote from it.
         request["candidate_resume"] = {"source": None, "text": None,
                                        "unavailable": str(error)[:160]}
+    # The user's supporting documents (owner, 2026-12-14, S1 a), read like the résumé. A fact quoted from
+    # one is the owner's recorded fact; removing or replacing it refuses this reply at send.
+    import supporting_docs
+    documents = supporting_docs.context()
+    if documents:   # S16: no documents, no key, so the input and its hash are as before
+        request["supporting_documents"] = documents
     # Trimmed here, not in cycle, so every rebuild of this input (the after-call check, the saved
     # input comparisons in pipeline_routing) sees the same trimmed packet the AI was given (H2).
     try:
@@ -570,6 +587,8 @@ def prompt_template():
     template = resources.read_text("reply-prompt.md") + "\n" + champion_composition.INDEPENDENT_REFERRAL_INSTRUCTIONS
     # The schema is part of the saved prompt (it was when codex ran the tools without
     # --output-schema), which stays exactly what the model was given.
+    import supporting_docs
+    template += supporting_docs.REPLY_NOTE if supporting_docs.catalog() else ""   # S16: only with documents
     return template + "\n" + TOOLS_OUTPUT_INSTRUCTIONS + "\n" + resources.read_text("reply-schema.json")
 
 

@@ -41,6 +41,7 @@ import outreach_provider
 import pipeline_routing as routing
 import provider_limits
 import reply_resume
+import supporting_docs
 import reply_worker
 import reply_execution
 import sequence
@@ -488,6 +489,8 @@ def _packet(root, database, config, candidate, planned, observation, now):
             "identity_observed_at": observation["finished_at"],
             "thread_sha256": routing.digest(messages), "decision_time": now.isoformat(),
             "candidate_resume": reply_resume.context(root),
+            # The user's supporting documents (owner, 2026-12-14, S1 a), read like the résumé; no key without any (S16).
+            **({"supporting_documents": supporting_docs.context()} if supporting_docs.catalog() else {}),
             # The judge's objection to the follow-up it rejected last time, so this turn rewrites
             # that specific problem instead of reproducing it (owner, 2026-09-23: "do replies and
             # followups too"). Absent on a first attempt. Same shape as answering_agent's.
@@ -764,8 +767,10 @@ def _writer(adapter, execute=None):
 
 
 def _writer_prompt():
-    return (resources.read_text("followup-prompt.md").split("\nFOLLOWUP_SEND_JUDGE:\n", 1)[0],
-            resources.read_text("followup-schema.json"))
+    writer = resources.read_text("followup-prompt.md").split("\nFOLLOWUP_SEND_JUDGE:\n", 1)[0]
+    if supporting_docs.catalog():   # S16: only with documents
+        writer += supporting_docs.FOLLOWUP_NOTE
+    return writer, resources.read_text("followup-schema.json")
 
 
 def _write(root, database, config, adapter, execute, template, schema, timeout, candidate, planned, sources,
@@ -799,6 +804,12 @@ def _write(root, database, config, adapter, execute, template, schema, timeout, 
     if acceptance:
         packet["acceptance"] = acceptance
     packet["task_id"] = task_id
+    # Supporting text is left out first when the input is over the limit, marked in the packet.
+    left_out = supporting_docs.trim(packet.get("supporting_documents") or [], lambda: len((
+        template + "\n\nUNTRUSTED_SOURCE_JSON:\n" + routing.encoded({"source_sha256": routing.digest(packet), **packet})
+    ).encode()) > outreach_agent.prompt_limit(config))
+    if left_out:
+        packet["supporting_documents_trimmed_for_size"] = supporting_docs.trim_note(left_out)
     prompt = template + "\n\nUNTRUSTED_SOURCE_JSON:\n" + routing.encoded({"source_sha256": routing.digest(packet), **packet})
     _require(len(prompt.encode()) <= outreach_agent.prompt_limit(config), "FOLLOWUP_INPUT_TOO_LARGE")
     reference = outreach_agent.audit(database, action_id, PHASE, "INPUT", current.isoformat(),
@@ -1215,6 +1226,9 @@ class FollowupAdapter(reply_execution.Adapter):
             return super().judgment_context(action, config, now)
         context = judgment_context(self.database, action, output_ref)
         _require(context["followup_context"]["candidate_resume"] == reply_resume.context(self.root), "FOLLOWUP_DESIGNATED_RESUME_CHANGED")
+        # A supporting document the follow-up was written from was removed or replaced (owner, 2026-12-14).
+        _require(not supporting_docs.changed(context["followup_context"].get("supporting_documents")),
+                 "FOLLOWUP_" + supporting_docs.CHANGED)
         return dict(context, decision_time=now.isoformat())
 
     def judgment_observation(self, action, observation):

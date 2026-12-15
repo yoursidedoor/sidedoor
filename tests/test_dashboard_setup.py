@@ -169,7 +169,9 @@ class SetupPageTest(unittest.TestCase):
         with mock.patch.object(setup_steps, "_spawn", spawned.append):
             response = self.client.post("/setup/resume", files=files, headers=HTMX)
             self.assertIn("Reading your résumé", response.text)
-            self.assertIn('hx-get="/setup/resume/status?open=1" hx-trigger="every 3s"', response.text)
+            # S4 (owner, 2026-12-14): the poll swaps only the résumé part, never the supporting documents form.
+            self.assertIn('hx-get="/setup/resume/status?open=1&amp;part=1" hx-trigger="every 3s" hx-target="#resume-part"',
+                          response.text)
             self.assertIn("cv.pdf", response.text)
             self.assertNotIn('name="resume"', response.text.split('id="step-3"')[0])  # no upload while reading
             busy = self.client.post("/setup/resume", files={"resume": ("b.pdf", b"%PDF-b", "application/pdf")}, headers=HTMX)

@@ -18,6 +18,7 @@ import urllib.parse
 import uuid
 from zoneinfo import ZoneInfo
 
+import application_gate
 import applications
 import engines
 import owner_seed
@@ -984,6 +985,44 @@ def current_claims(database):
     return [(claim_id, claim) for claim_id, claim in rows if designated and claim.get("source_sha256") == designated[0]]
 
 
+def register_document_claims(database):
+    """Register the claims the AI read from the user's supporting documents (owner, 2026-12-14, S9 a).
+
+    Each is quoted from its document (`exact_excerpt`, as the résumé's claims are kept: no Python
+    comparison with the text) and carries source "supporting_document:<id>" with the document's sha256.
+    `rw_meta.designated_resume` is untouched; a removed or replaced document's claims are no longer
+    current (`document_claims`) and a draft bound to one is refused at send. Returns the claim ids.
+    """
+    import supporting_docs
+    ids = []
+    with transaction(database):
+        for document_id, sha256, claims in supporting_docs.claims():
+            for claim in claims:
+                payload = {"text": claim["text"], "tags": claim["tags"], "source_sha256": sha256,
+                           "source": supporting_docs.SOURCE_PREFIX + document_id, "page": None, "verified": True,
+                           "exact_excerpt": claim["text"],
+                           "invitation_mapping": {"text": claim["text"], "kind": "exact_excerpt",
+                                                  "source_claim_sha256": digest(claim["text"]), "version": 1}}
+                claim_id = digest(payload)
+                ids.append(claim_id)
+                database.execute("INSERT OR IGNORE INTO rw_claims VALUES (?,?)", (claim_id, encoded(payload)))
+    return ids
+
+
+def document_claims(database):
+    """[(claim_id, claim)] registered from a supporting document that is still present and unchanged."""
+    import supporting_docs
+    current = {supporting_docs.SOURCE_PREFIX + record["id"]: record["sha256"] for record in supporting_docs.available()}
+    rows = [(row[0], json.loads(row[1])) for row in database.execute("SELECT id,payload FROM rw_claims ORDER BY id")]
+    return [(claim_id, claim) for claim_id, claim in rows
+            if claim.get("source") in current and claim.get("source_sha256") == current[claim["source"]]]
+
+
+def citable_claims(database):
+    """The résumé's current claims and the supporting documents' (S9 a)."""
+    return current_claims(database) + document_claims(database)
+
+
 def seed_designated_claims(database, root=None):
     """Register the owner seed's reviewed claims (`designated_claims`) for the raw résumé.
 
@@ -1118,6 +1157,8 @@ def _create_draft(database, person, opportunity, *, plan_id, now=None):
     designated = database.execute("SELECT value FROM rw_meta WHERE key='designated_resume'").fetchone()
     claims = [(row[0], json.loads(row[1])) for row in database.execute("SELECT id,payload FROM rw_claims ORDER BY id")]
     claims = [(claim_id, claim) for claim_id, claim in claims if designated and claim["source_sha256"] == designated[0] and len(claim["text"]) <= CLAIM_MAX_CHARACTERS]
+    # A supporting document's claims may be the anchor too (owner, 2026-12-14, S9 a).
+    claims += [(claim_id, claim) for claim_id, claim in document_claims(database) if len(claim["text"]) <= CLAIM_MAX_CHARACTERS]
     # The scaffold claim is only a source binding: the AI composer writes the note from the
     # full resume and job description and the AI send judge checks it (owner decisions
     # 2026-09-19 and 2026-10-21), so a role without a recorded specialization still gets a scaffold. A claim
@@ -1406,6 +1447,14 @@ def process_research(database, result, *, plan_id=None, now=None, policy=None, d
                         for person in people:
                             output["action_blockers"].append(role["company"] + " / " + str(person.get("recipient") or "unknown contact")
                                                              + ": RESEARCH_INELIGIBLE_ROLE: " + str((opportunity.get("assessment") or [None, None])[1]))
+                        continue
+                    # The application step already judged this role INELIGIBLE, found its posting closed
+                    # or a duplicate (owner, 2026-12-14, G1 a): no new note is drafted for it.
+                    stopped = application_gate.role_stopped(database, opportunity) if plan else None
+                    if stopped:
+                        for person in people:
+                            output["action_blockers"].append(role["company"] + " / " + str(person.get("recipient") or "unknown contact")
+                                                             + ": " + stopped)
                         continue
                     if plan:
                         for person in people:

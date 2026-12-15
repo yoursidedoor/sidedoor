@@ -475,6 +475,123 @@ def _stopped(database, action, now=None):
     return None
 
 
+# [Reopen conversation] (owner picks R1 c, R4, R7, R10). The words name why it closed.
+REOPEN_WORDS = {engagement.INACTIVITY_CLOSURE_SOURCE: "due to inactivity"}
+OWNER_CLOSED_WORDS = "because you closed it"   # every other closure is the owner's own (close-outreach)
+REOPENED_TEXT = "Conversation reopened. Yoursidedoor manages the conversation again from its next round."
+ALREADY_OPEN_TEXT = "This conversation is already open."
+OPTED_OUT_TEXT = "This person asked not to be contacted, so the conversation stays closed."
+REOPEN_BUSY_TEXT = "Yoursidedoor is busy with another task. Try again in a moment."
+
+
+def reopen_prompt(sources):
+    """The line above [Reopen conversation]: why Yoursidedoor stopped, from the closure sources."""
+    words = {REOPEN_WORDS.get(source, OWNER_CLOSED_WORDS) for source in sources}
+    because = words.pop() if len(words) == 1 else OWNER_CLOSED_WORDS
+    return ("Yoursidedoor stopped contacting this person " + because
+            + ". Reopen the conversation to let Yoursidedoor manage the conversation again.")
+
+
+def reopen_answer(results):
+    """The banner after a press, from engagement.reopen_conversation's results for the profiles pressed."""
+    if any(result and result.get("state") == "REOPENED" for result in results):
+        return "success", REOPENED_TEXT
+    if any(result and result.get("state") == "OPTED_OUT" for result in results):
+        return "error", OPTED_OUT_TEXT
+    return "success", ALREADY_OPEN_TEXT
+
+
+def reopen_offer(database, profiles):
+    """The closure sources when [Reopen conversation] is offered for these profiles: closed, and nobody
+    among them opted out (R4). None otherwise."""
+    profiles = [profile for profile in dict.fromkeys(profiles) if profile]
+    closures = [engagement.closure_status(database, profile) for profile in profiles]
+    if not any(closures) or any(engagement.opted_out(database, profile) for profile in profiles):
+        return None
+    return sorted({closure["source"] for closure in closures if closure})
+
+
+def refused_offer(database, item):
+    """reopen_offer for a refused card: its person and the tracked person it resolved to."""
+    action = _object(_action_payload(database, item["action_id"])) or {}
+    return reopen_offer(database, (item["profile"], action.get("resolved_profile")))
+
+
+def _action_payload(database, action_id):
+    row = database.execute("SELECT payload FROM outreach_actions WHERE action_id=?", (action_id,)).fetchone() \
+        if _has_table(database, "outreach_actions") else None
+    return row[0] if row else None
+
+
+def _reopen_all(database, profiles, now):
+    return [engagement.reopen_conversation(database, profile, "Reopened from Approvals", now)
+            for profile in dict.fromkeys(value for value in profiles if value)]
+
+
+def reopen_for(database, action_id, payload_hash, now=None):
+    """[Reopen conversation] on a refused card: reopens the conversation of the person this message is for.
+    Returns reopen_answer's (tone, text)."""
+    row = database.execute("SELECT payload FROM outreach_actions WHERE action_id=? AND payload_hash=?",
+                           (action_id, payload_hash)).fetchone() if _has_table(database, "outreach_actions") else None
+    action = _object(row[0]) if row else None
+    return reopen_answer(_reopen_all(database, (action.get("profile"), action.get("resolved_profile")), now) if action else [])
+
+
+def _held_reply_rows(database, task_id=None):
+    if not all(_has_table(database, name) for name in ("reply_worker_results", "workflow_tasks", "pipeline_routing_sources",
+                                                       "outreach_actions")):
+        return []
+    return database.execute("""SELECT result.task_id, result.handoff, source.snapshot FROM reply_worker_results result
+        JOIN workflow_tasks task ON task.task_id=result.task_id
+        JOIN pipeline_routing_sources source ON source.source_key=json_extract(result.handoff,'$.source_key')
+        WHERE task.status='COMPLETE' AND (? IS NULL OR result.task_id=?)
+        AND NOT EXISTS (SELECT 1 FROM outreach_actions action WHERE json_extract(action.payload,'$.reply_task_id')=result.task_id)
+        ORDER BY task.updated_at DESC LIMIT 500""", (task_id, task_id)).fetchall()
+
+
+def closed_replies(database, limit=25, task_id=None):
+    """Replies Sidedoor decided to send that wait only because the conversation is closed (owner R7): a
+    completed reply decision with a written reply, no message yet, the person closed and not opted out.
+    Newest first. Reads only."""
+    import reply_execution
+    found = []
+    for found_task, handoff, snapshot in _held_reply_rows(database, task_id):
+        handoff, snapshot = _object(handoff), _object(snapshot)
+        if not handoff or not snapshot or not snapshot.get("identity"):
+            continue
+        proposal = (handoff.get("classification") or {}).get("reply_proposal")
+        if not isinstance(proposal, dict) or not isinstance(proposal.get("text"), str) or not proposal["text"].strip():
+            continue
+        try:
+            if reply_execution.backlog(snapshot.get("occurred_at")):
+                continue
+        except (ValueError, TypeError):
+            continue
+        profile = "https://www." + snapshot["identity"] if snapshot["identity"].startswith("linkedin.com/") else snapshot["identity"]
+        sources = reopen_offer(database, (profile,))
+        if sources is None:
+            continue
+        raw = _object(snapshot.get("raw")) or {}
+        recipient = None
+        for (payload,) in database.execute("SELECT payload FROM outreach_actions WHERE identity=? ORDER BY rowid DESC LIMIT 5",
+                                           (snapshot["identity"],)):
+            recipient = recipient or (_object(payload) or {}).get("recipient")
+        found.append({"task_id": found_task, "profile": profile, "recipient": recipient, "sources": sources,
+                      "prompt": reopen_prompt(sources), "inbound": raw.get("text") if isinstance(raw.get("text"), str) else None,
+                      "message": proposal["text"], "at": snapshot.get("occurred_at")})
+        if len(found) >= limit:
+            break
+    return found
+
+
+def reopen_held_reply(database, task_id, now=None):
+    """[Reopen conversation] on a held reply card: reopens that reply's person. Returns reopen_answer's."""
+    rows = _held_reply_rows(database, task_id)
+    snapshot = _object(rows[0][2]) if rows else None
+    identity = (snapshot or {}).get("identity")
+    return reopen_answer(_reopen_all(database, (identity,), now) if identity else [])
+
+
 def close_stopped(database, now=None):
     """P4: a waiting message to a closed or opted-out person is CLOSED, with the reason recorded, so it
     leaves Approvals and Needs you. Returns the action ids closed."""
@@ -530,14 +647,24 @@ def _object(text):
 
 def waiting_read(database):
     """(items, unreadable): `waiting`'s list and how many waiting rows could not be read (malformed
-    JSON; E6.T4 review 11). An unreadable row is never listed, so it can never be decided on."""
+    JSON; E6.T4 review 11). An unreadable row is never listed, so it can never be decided on.
+    A message whose role the application step has not checked yet, or ruled out, is not listed either
+    (owner, 2026-12-14, G4 b; `application_gate`): it shows once the step has checked the job."""
+    import application_gate
     items, unreadable = [], 0
+    gate = application_gate.Gate(database)     # one table list and config for the whole list (G12)
+
+    def shown(action):
+        return gate.for_action(action)[0] == application_gate.ALLOW
+
     if _has_table(database, "outreach_actions"):
         for action_id, payload, payload_hash, result in database.execute(
                 "SELECT action_id,payload,payload_hash,result FROM outreach_actions WHERE state=? ORDER BY rowid", (AWAITING,)):
             action = _object(payload)
             if action is None:
                 unreadable += 1
+                continue
+            if not shown(action):
                 continue
             held = (_object(result) or {}).get("awaiting_approval")
             held = held if isinstance(held, dict) else {}
@@ -551,6 +678,8 @@ def waiting_read(database):
         candidate = _object(payload)
         if candidate is None:
             unreadable += 1
+            continue
+        if gate.for_action_id(candidate.get("preparation_action_id"))[0] != application_gate.ALLOW:
             continue
         held = _object(gates) or {}
         items.append({"action_id": candidate.get("preparation_action_id"), "payload_hash": candidate.get("preparation_payload_hash"),

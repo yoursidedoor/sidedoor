@@ -49,6 +49,14 @@
       </summary>
       <div class="net-body">
         <p>{% if c.linkedin %}<a href="{{ c.linkedin }}" rel="noopener noreferrer" target="_blank">Open their LinkedIn profile</a> · {% endif %}<a class="card-logs" href="/failures?about={{ c.dom | urlencode }}#files-title">Logs</a></p>
+        {% if c.reopen %}
+        <form class="net-reopen" method="post" action="/sent/reopen">
+          <p class="muted">{{ c.reopen_prompt }}</p>
+          {% for identity in c.reopen %}<input type="hidden" name="identity" value="{{ identity }}">{% endfor %}
+          <input type="hidden" name="back" value="{{ v.link(page=v.list.page) }}"><input type="hidden" name="anchor" value="{{ c.dom }}">
+          <button class="button" type="submit">Reopen conversation</button>
+        </form>
+        {% endif %}
         {% if c.why %}<div class="net-why"><strong>Why this person</strong><ul>{% for line in c.why %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}
         <h3>Conversation</h3>
         {% if c.conversation %}

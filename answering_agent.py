@@ -192,7 +192,10 @@ ANSWER_TYPES = {
     # Its value, when it writes one (a cover letter), is text.
     **{kind: "file" for kind in applications.ANSWER_FILE_TYPES},
 }
-FILE_ROLES = frozenset({"resume", "resume_copy_ok", "written", "other"})
+FILE_ROLES = frozenset({"resume", "resume_copy_ok", "written", "other", "supporting_document"})
+# A supporting document the AI picked for a file control (owner, 2026-12-14, S3): its answer is the
+# document's file marker, saved under this source so it is never shown to the AI as a recorded fact.
+SUPPORTING_SOURCE_PREFIX = "ai-supporting-document:"
 
 
 class AnsweringUnavailable(RuntimeError):
@@ -311,7 +314,8 @@ def packet_policy(policy):
     for key, value in applications.answers_for_model((policy or {}).get("answers")).items():
         if not isinstance(value, dict) or not value.get("source"):
             continue
-        if str(value.get("source")).startswith((AI_SOURCE_PREFIX, applications.FILE_ROLE_SOURCE_PREFIX)):
+        if str(value.get("source")).startswith((AI_SOURCE_PREFIX, applications.FILE_ROLE_SOURCE_PREFIX,
+                                                 SUPPORTING_SOURCE_PREFIX)):
             continue
         answers[key] = {"semantic": value.get("semantic"), "value": value.get("value"),
                         "source": value.get("source")}
@@ -374,6 +378,17 @@ def build_packet(job, askable, policy, review, root, repair_feedback=None):
         packet["candidate_resume"] = reply_resume.context(root)
     except Exception:
         packet["candidate_resume"] = None
+    # The user's supporting documents (owner, 2026-12-14, S1 a/S3 a): read like the résumé; a file
+    # control may be answered with one of them (`file_role` "supporting_document").
+    import supporting_docs
+    documents = supporting_docs.context()
+    if documents:   # S16: no documents, no key, so the packet and its hash are as before
+        packet["supporting_documents"] = documents
+    too_big = lambda: len(json.dumps(packet, sort_keys=True, ensure_ascii=False).encode("utf-8")) > MAX_PACKET_BYTES
+    # Supporting text is left out before the résumé, and the packet says so.
+    left_out = supporting_docs.trim(documents, too_big)
+    if left_out:
+        packet["supporting_documents_trimmed_for_size"] = supporting_docs.trim_note(left_out)
     encoded = json.dumps(packet, sort_keys=True, ensure_ascii=False)
     if len(encoded.encode("utf-8")) > MAX_PACKET_BYTES and packet["candidate_resume"] is not None:
         packet["candidate_resume"] = None
@@ -384,17 +399,69 @@ def build_packet(job, askable, policy, review, root, repair_feedback=None):
     return packet
 
 
+# Supporting documents (owner, 2026-12-14, S3 a, S16): these rules and the schema's extra role are added
+# only when the packet carries documents, so an install with none sends exactly what it sent before.
+SUPPORTING_RULES = """
+
+## Supporting documents
+
+The packet's `supporting_documents` are files the owner keeps beside the resume (certificates,
+transcripts, a portfolio, reference letters), each with an `id`, `name`, `description` and extracted
+`text` (null when it was left out for size). A fact one of them states is the owner's recorded fact,
+exactly like the resume's. A file control may be answered with one of them: `file_role`
+`"supporting_document"`, `status` `"ANSWERED"`, `value` null, and `supporting_document_id` that
+entry's `id` copied exactly; that file is uploaded. Use it only when the document is the one the
+control asks for, never a different kind of document (a reference letter is not a CV or a cover
+letter). Prefer it over `resume_copy_ok` and `other` when one matches. A question that is not
+`required` reaches you as a file control only so a matching document can fill it: answer it
+`supporting_document` when one matches, else `other` (it is left blank). `supporting_document_id`
+is null for every other answer.
+"""
+SUPPORTING_JUDGE_NOTE = """
+
+A file control answered with `file_role` "supporting_document" names one of the owner's
+`supporting_documents` by `supporting_document_id`. ACCEPT it only when that document is the one the
+control asks for; a different kind of document (a reference letter for a CV or a cover letter, a
+transcript for a certificate) is CANNOT_ANSWER or REVISE, never ACCEPT.
+"""
+
+
+def _rules(packet):
+    rules = resources.read_text(PROMPT_FILE)
+    return rules + SUPPORTING_RULES if (packet or {}).get("supporting_documents") else rules
+
+
+def answer_schema_text(documents=False):
+    """The answering schema; with documents, `file_role` may be "supporting_document" and each answer
+    carries `supporting_document_id` (S16: unchanged without documents)."""
+    text = resources.read_text(SCHEMA_FILE)
+    if not documents:
+        return text
+    schema = json.loads(text)
+    item = schema["properties"]["answers"]["items"]
+    item["required"] = item["required"] + ["supporting_document_id"]
+    role = item["properties"]["file_role"]
+    role["enum"] = [value for value in role["enum"] if value is not None] + ["supporting_document", None]
+    role["description"] += (' "supporting_document": one of the owner\'s supporting_documents is the document this '
+                            "control asks for; give its id in supporting_document_id.")
+    item["properties"]["supporting_document_id"] = {
+        "type": ["string", "null"],
+        "description": "Only with file_role \"supporting_document\": the id of the supporting_documents entry to "
+                       "upload, copied exactly. null for every other answer."}
+    return json.dumps(schema, indent=2, ensure_ascii=False)
+
+
 def prompt_for(root, packet):
-    template = resources.read_text(PROMPT_FILE)
-    return template + PACKET_MARKER + json.dumps(packet, sort_keys=True, ensure_ascii=False)
+    return _rules(packet) + PACKET_MARKER + json.dumps(packet, sort_keys=True, ensure_ascii=False)
 
 
 def judge_prompt_for(root, review_packet):
     """The judge's prompt: its own instructions, the answering AI's instructions verbatim (the rules
     the answers must follow), then the answers under review with their packet."""
     template = resources.read_text(JUDGE_PROMPT_FILE)
-    rules = resources.read_text(PROMPT_FILE)
-    return (template + RULES_MARKER + rules + JUDGE_MARKER
+    if review_packet.get("supporting_documents"):
+        template += SUPPORTING_JUDGE_NOTE
+    return (template + RULES_MARKER + _rules(review_packet) + JUDGE_MARKER
             + json.dumps(review_packet, sort_keys=True, ensure_ascii=False))
 
 
@@ -427,7 +494,8 @@ def run_model(root, config, prompt, timeout, adapter=None, packet=None, *, role=
     if executor is not None:
         raw = _run_injected(executor, prompt, packet)
     else:
-        raw = _run_direct(root, config, prompt, timeout, role, calls if calls is not None else [])
+        raw = _run_direct(root, config, prompt, timeout, role, calls if calls is not None else [],
+                          documents=bool((packet or {}).get("supporting_documents")))
     if not isinstance(raw, str) or not raw.strip():
         raise AnsweringUnavailable("ANSWERING_OUTPUT_MISSING")
     if len(raw.encode("utf-8")) > MAX_OUTPUT_BYTES:
@@ -435,7 +503,7 @@ def run_model(root, config, prompt, timeout, adapter=None, packet=None, *, role=
     return raw
 
 
-def _run_direct(root, config, prompt, timeout, role, calls):
+def _run_direct(root, config, prompt, timeout, role, calls, documents=False):
     """One `text_model.complete` call in the outreach send judge's shape: reasoning "low", the schema
     in a system message and as a strict json_schema response format, provider routing
     `outreach_agent.DIRECT_PROVIDER`. A failure raises the AnsweringUnavailable the codex run
@@ -443,7 +511,7 @@ def _run_direct(root, config, prompt, timeout, role, calls):
     import outreach_agent
     if not text_model.settings(config):
         raise AnsweringUnavailable("ANSWERING_EXECUTOR_NOT_CONFIGURED")
-    schema_text = resources.read_text(JUDGE_SCHEMA_FILE if role == "judge" else SCHEMA_FILE)
+    schema_text = resources.read_text(JUDGE_SCHEMA_FILE) if role == "judge" else answer_schema_text(documents)
     max_tokens = JUDGE_MAX_TOKENS if role == "judge" else ANSWER_MAX_TOKENS
     system = "Return only one JSON object, with no other text, that matches this JSON Schema:\n" + schema_text
     started = dt.datetime.now(dt.timezone.utc)
@@ -526,7 +594,7 @@ def _entry_shape(entry):
                 "attribution", "derivation", "unknown_reason"}
     # `file_role` (owner, 2026-11-16) is required by the schema; an output without it (an older
     # fixture, a model that dropped it) is still read, with no role.
-    if not isinstance(entry, dict) or set(entry) - {"file_role"} != required:
+    if not isinstance(entry, dict) or set(entry) - {"file_role", "supporting_document_id"} != required:
         return False
     if entry.get("file_role") is not None and entry.get("file_role") not in FILE_ROLES:
         return False
@@ -797,6 +865,23 @@ def evaluate(entry, question, key, policy, packet, attempt_id, now):
     if entry["status"] == "UNKNOWN":
         return None, dict(verdict, outcome="UNKNOWN",
                           reason=entry.get("unknown_reason") or "MODEL_REPORTED_UNKNOWN")
+    if applications.file_control(question) and entry.get("file_role") == "supporting_document":
+        # S3/S5 a (owner, 2026-12-14): one of the user's supporting documents, judged like any answer.
+        # Python only checks that the chosen id exists and its file still hashes to its record.
+        import supporting_docs
+        chosen = entry.get("supporting_document_id")
+        found = supporting_docs.marker(chosen)
+        if found is None:
+            return None, dict(verdict, outcome="UNKNOWN", reason="SUPPORTING_DOCUMENT_UNKNOWN",
+                              supporting_document_id=chosen)
+        record = {"value": found, "semantic": question.get("semantic"),
+                  "attribution": [{"pointer": "/supporting_documents", "quote": chosen}],
+                  "question_id": question.get("id"), "question_key": key,
+                  "source": SUPPORTING_SOURCE_PREFIX + chosen + ":" + attempt_id,
+                  "question_class": entry["question_class"], "basis": "SUPPORTING_DOCUMENT",
+                  "derivation": entry.get("derivation")}
+        return record, dict(verdict, outcome="ANSWERED", reason=None, value=found, basis="SUPPORTING_DOCUMENT",
+                            file_role="supporting_document", supporting_document_id=chosen)
     if applications.file_control(question) and entry.get("file_role") != "written":
         # S2 (owner, 2026-11-16): a document Sidedoor does not have ("other"), or a file control whose
         # role the model left null or out (F2: read as "other"). Nothing the AI typed is ever printed
@@ -950,13 +1035,24 @@ def answer(database, job, questions, policy, now, adapter=None, *, root=None, co
     # `start_availability`, ...) is answered from it, not sent to the owner. The six recorded names
     # keep the computed path below, unchanged.
     floor = earliest_start_floor(now, policy)
+    import supporting_docs
+    # An optional file control is asked too while the user has supporting documents (owner, 2026-12-14,
+    # S3: "Upload certifications (optional)" gets the matching document). Only a document the AI picks
+    # fills it; any other verdict leaves it blank as before (no résumé copy, no card).
+    has_documents = bool(supporting_docs.load())
+    optional_files = set()
     for question in questions:
         # An optional question is asked too when the owner recorded a yes/no or authorization fact
         # for it (owner, 2026-09-21: a recorded optional answer is filled; since 2026-10-07 the AI
         # applies those facts, not Python - `applications.recorded_answer_for_ai`).
-        if not isinstance(question, dict) or not (
-                question.get("required") or applications.recorded_fact_for_ai(question, policy)):
+        if not isinstance(question, dict):
             continue
+        optional_file = (has_documents and not question.get("required") and applications.file_control(question)
+                         and question.get("semantic") not in applications.RESUME_SEMANTICS)
+        if not (question.get("required") or applications.recorded_fact_for_ai(question, policy) or optional_file):
+            continue
+        if optional_file and not applications.recorded_fact_for_ai(question, policy):
+            optional_files.add(applications.question_field(question))
         key = applications.question_field(question)
         if key in seen:
             continue
@@ -1026,6 +1122,15 @@ def answer(database, job, questions, policy, now, adapter=None, *, root=None, co
 
     base = {name: value for name, value in packet.items() if name not in ("repair_feedback", "packet_sha256")}
     pending = {key: (question, entries[key], attempt_id) for key, question in askable}
+    # S3/S5 a (owner, 2026-12-14): an optional file control is asked only so a supporting document can fill
+    # it. Any other verdict leaves it blank as before (no résumé copy, no card). A document the AI picks
+    # stays in review: the judge checks it like every other answer (`evaluate`).
+    for key, (question, entry, _minted_by) in list(pending.items()):
+        if key in optional_files and entry.get("file_role") != "supporting_document":
+            del pending[key]
+            result["audit"]["verdicts"].append({"question_key": key, "status": "SKIPPED", "outcome": "SKIPPED",
+                                                "reason": "OPTIONAL_FILE_NO_SUPPORTING_DOCUMENT",
+                                                "file_role": entry.get("file_role")})
     # S1 (owner, 2026-11-16): a file control the AI marked as the résumé (`file_role` "resume": the main
     # résumé/CV upload under a name outside RESUME_SEMANTICS, or "resume_copy_ok": a document the résumé
     # stands in for) is filled with the designated résumé here, as `resolve_answers` fills the six names.
@@ -1054,6 +1159,11 @@ def answer(database, job, questions, policy, now, adapter=None, *, root=None, co
         return result
     result["audit"]["outcome"] = _review_rounds(database, job, pending, base, policy, root, config, options,
                                                 adapter, now, result)
+    for key in sorted(optional_files & set(result["unknown"])):
+        # An optional upload the judge did not let a document fill stays blank, never a card.
+        result["unknown"] = [item for item in result["unknown"] if item != key]
+        result["audit"]["verdicts"].append({"question_key": key, "status": "SKIPPED", "outcome": "SKIPPED",
+                                            "reason": "OPTIONAL_FILE_NO_SUPPORTING_DOCUMENT"})
     _record_attempt(database, job, result, now)
     return result
 
@@ -1328,13 +1438,17 @@ def _review_packet(base, pending, assessed, accepted, earlier, number):
             fit = {"fits": False, "value_entered": None, "problem": verdict.get("reason")}
         else:
             fit = {"fits": None, "value_entered": None, "problem": None}
-        reviewed.append({"question": questions[key],
-                         "answer": {field: entry.get(field) for field in (
-                             "status", "question_class", "value", "derivation", "attribution", "unknown_reason")},
+        shown = {field: entry.get(field) for field in (
+            "status", "question_class", "value", "derivation", "attribution", "unknown_reason")}
+        if entry.get("file_role") == "supporting_document":
+            # Which supporting document the AI picked for this control (S5 a): the judge checks it fits.
+            shown.update(file_role="supporting_document", supporting_document_id=entry.get("supporting_document_id"))
+        reviewed.append({"question": questions[key], "answer": shown,
                          "form_fit": fit, "earlier_reviews": earlier.get(key, [])})
     packet = {"review_version": JUDGE_VERSION, "round": number, "max_rounds": MAX_ROUNDS,
               "job": base["job"], "policy": base["policy"], "review": base["review"],
               "candidate_resume": base.get("candidate_resume"),
+              **({"supporting_documents": base["supporting_documents"]} if base.get("supporting_documents") else {}),
               "answers_to_review": reviewed, "accepted_answers": list(accepted)}
     packet["packet_sha256"] = digest(packet)
     return packet
@@ -1511,7 +1625,8 @@ def materialize(database, job, questions, scoped_policy, now, adapter=None, *, r
         with database:
             for key, record in result["answers"].items():
                 source = str(record.get("source") or "")
-                written_by_ai = (AI_SOURCE_PREFIX, DECLARATION_SOURCE_PREFIX, applications.FILE_ROLE_SOURCE_PREFIX)
+                written_by_ai = (AI_SOURCE_PREFIX, DECLARATION_SOURCE_PREFIX, applications.FILE_ROLE_SOURCE_PREFIX,
+                                 SUPPORTING_SOURCE_PREFIX)
                 if not source.startswith(written_by_ai):
                     continue
                 existing = scoped_policy["answers"].get(key)

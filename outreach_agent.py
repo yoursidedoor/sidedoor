@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sqlite3
 
+import application_gate
 import approvals
 import engagement
 import linkedin_port
@@ -966,7 +967,9 @@ def port_send_gates(database, config, action, identity, proof, now):
         gates.append("KNOWN_PRIOR_OUTREACH_OR_STOP")
     if not isinstance(proof, dict) or not outreach._fresh(proof.get("checked_at"), now, config.get("outreach_history_max_age_seconds", 3600)):
         gates.append("DIRECT_HISTORY_MISSING_OR_STALE")
-    if not outreach._fresh(action.get("verification", {}).get("verified_at"), now, config.get("outreach_content_max_age_seconds", 604800)):
+    # The wait for the application step does not count toward the content age (owner, 2026-12-14, G8).
+    if not outreach._fresh(application_gate.content_clock(database, action, action.get("verification", {}).get("verified_at"), config),
+                           now, config.get("outreach_content_max_age_seconds", 604800)):
         gates.append("CONTENT_OR_IDENTITY_VERIFICATION_STALE")
     stopped = engagement.stop_state(database, action["profile"])
     if stopped:
@@ -1021,6 +1024,7 @@ def company_prior_notes(database, company, identity):
 
 def composition_packet(database, draft, identity, root=None, repair_feedback=None):
     import job_description
+    import supporting_docs
 
     opportunity = next(outreach_promotion._bound_opportunity(database, draft, draft["team_need_evidence"],
                                                              draft["candidate_claim"]), None)
@@ -1054,6 +1058,11 @@ def composition_packet(database, draft, identity, root=None, repair_feedback=Non
         "limits": {"invitation_max_chars": outreach_promotion.INVITATION_LIMIT,
                    "first_message_max_chars": outreach_promotion.FIRST_MESSAGE_LIMIT},
     }
+    documents = supporting_docs.context()
+    if documents:
+        # The user's supporting documents (owner, 2026-12-14, S1 a): citable like the résumé
+        # (source_kind "supporting_document", source_ref its id), re-checked at send. No key without any (S16).
+        packet["candidate"]["supporting_documents"] = documents
     if repair_feedback:
         # The judge's exact objection to the previous note, for a repair turn. Same shape and
         # same purpose as answering_agent.build_packet's `repair_feedback` (owner, 2026-09-23:
@@ -1375,6 +1384,16 @@ def _compose_text(root, database, config, row, execute, now, repair):
                                                                       repair_feedback=repair)
     template = resources.read_text("outreach-compose-prompt.md")
     schema = resources.read_text("outreach-compose-schema.json")
+    import supporting_docs
+    if packet["candidate"].get("supporting_documents"):   # S16: the note and the extra fact kind only with documents
+        template += supporting_docs.COMPOSE_NOTE
+        schema = supporting_docs.compose_schema(schema)
+    # Supporting text is left out first when the note's input is over the limit, marked in the packet.
+    left_out = supporting_docs.trim(packet["candidate"].get("supporting_documents") or [], lambda: len(
+        (template + "\n\nUNTRUSTED_SOURCE_JSON:\n" + encoded({"source_sha256": digest(packet), **packet})).encode())
+        > prompt_limit(config))
+    if left_out:
+        packet["candidate"]["supporting_documents_trimmed_for_size"] = supporting_docs.trim_note(left_out)
     source_hash = digest(packet)
     prompt = template + "\n\nUNTRUSTED_SOURCE_JSON:\n" + encoded({"source_sha256": source_hash, **packet})
     timeout = config.get("outreach_agent", {}).get("timeout_seconds", 60)
@@ -1452,6 +1471,12 @@ def _compose_text(root, database, config, row, execute, now, repair):
     composition = {"version": COMPOSE_VERSION, "facts": output["facts"], "proof_point": output["proof_point"],
                    "question": output["question"], "reason": output["reason"], "evidence": "outreach_agent_audit:" + decision,
                    "resume_text_sha256": resume["text_sha256"], **provenance,
+                   # The supporting documents behind the note ({id: sha256}): once any fact cites one, every
+                   # document in its packet is recorded (S7), so removing or replacing any refuses the unsent
+                   # note at send (outreach_promotion._validate), as a résumé change does. Absent when none (S16).
+                   **({"supporting_documents": supporting_docs.cited(packet["candidate"].get("supporting_documents"))}
+                      if any(isinstance(fact, dict) and fact.get("source_kind") == "supporting_document"
+                             for fact in output.get("facts") or ()) else {}),
                    "posting": ({key: posting[key] for key in ("state", "source", "url", "observed_at", "sha256")}
                                if posting["state"] == "BROWSER_READ" else None)}
     payload = outreach_promotion.superseding_payload(scaffold, invitation=output["invitation"],
@@ -1746,6 +1771,56 @@ def close_ruled_out_tasks(database, draft_id, now):
                                  outreach_promotion.ROLE_RULED_OUT, words))
 
 
+def application_stopped_parents(database):
+    """The drafts (task parent ids) whose writing or check an application stop closed."""
+    marks = ",".join("?" for unused in application_gate.STOP_CODES)
+    return {row[0] for row in database.execute(
+        "SELECT DISTINCT parent_run_id FROM workflow_tasks WHERE status='CANCELLED' AND blocker IN (" + marks + ")",
+        tuple(application_gate.STOP_CODES))}
+
+
+def reopen_application_stopped_tasks(database, draft_id, now):
+    """Reopen the writing and the check `close_application_stopped_tasks` closed, for a role that is no longer
+    stopped (G9; caller commits). Attempts and recorded failures are kept. Returns the reopened task ids."""
+    reopened = []
+    marks = ",".join("?" for unused in application_gate.STOP_CODES)
+    for task_id, blocker in database.execute(
+            "SELECT task_id,blocker FROM workflow_tasks WHERE parent_run_id IN (?,?) AND status='CANCELLED' AND blocker IN ("
+            + marks + ")", ("outreach-compose:" + draft_id, "outreach-draft:" + draft_id,
+                           *application_gate.STOP_CODES)).fetchall():
+        changed = database.execute("""UPDATE workflow_tasks SET status='QUEUED',blocker=NULL,next_action=NULL,next_at=NULL,
+            lease_until=NULL,updated_at=? WHERE task_id=? AND status='CANCELLED' AND blocker=?""",
+            (now.isoformat(), task_id, blocker))
+        if changed.rowcount:
+            workflow_tasks.record(database, task_id, "REOPENED_AFTER_APPLICATION_STOP", now.isoformat(),
+                                  {"previous_blocker": blocker})
+            reopened.append(task_id)
+    return reopened
+
+
+def application_stopped_ids(database, action_ids):
+    """Of these actions, the ones an application stop cancelled (`application_gate.cancel_stopped`)."""
+    stopped = set()
+    for action_id in action_ids:
+        row = database.execute("SELECT result FROM outreach_actions WHERE action_id=? AND state='CANCELLED'",
+                               (action_id,)).fetchone()
+        try:
+            if row and isinstance(json.loads(row[0]).get("application_step"), dict):
+                stopped.add(action_id)
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return stopped
+
+
+def close_application_stopped_tasks(database, draft_id, now, reason):
+    """End the writing and the check of a draft whose role the application step stopped (`reason`, an
+    `application_gate.STOP_CODES` code; owner, 2026-12-14, G1 a; caller commits), as
+    `close_ruled_out_tasks` does. Returns the closed task ids."""
+    words = "None: the application step ruled this role out, so its note is not sent"
+    return (_close_draft_tasks(database, COMPOSE_WORKER, "outreach-compose:" + draft_id, now, reason, words)
+            + _close_draft_tasks(database, INSPECTION_WORKER, "outreach-draft:" + draft_id, now, reason, words))
+
+
 def _close_draft_tasks(database, worker, parent, now, reason, next_action):
     closed = []
     for task in database.execute("""SELECT task_id,status,blocker FROM workflow_tasks WHERE worker=? AND parent_run_id=?
@@ -1808,6 +1883,13 @@ def prepare_drafts(root, database, config, client, execute=None, now=None, *, hi
                       port=port, port_drafts=port is not None)
     output = {"state": "COMPLETE", "items": [], "contexts": {}, "campaign_candidates": []}
     output["replaced_checks"] = close_replaced_rejections(database, now)
+    # Unsent notes for roles the application step ruled out are cancelled with the reason (owner, 2026-12-14).
+    stopped_actions = application_gate.cancel_stopped(database, now)
+    if stopped_actions:
+        output["application_stopped"] = stopped_actions
+    gate = application_gate.Gate(database, config)
+    # Writing and checks an application stop closed; reopened below if the role is no longer stopped (G9).
+    stopped_parents = application_stopped_parents(database)
     rows = database.execute("SELECT * FROM rw_drafts WHERE version=(SELECT MAX(version) FROM rw_drafts latest WHERE latest.identity=rw_drafts.identity) ORDER BY identity").fetchall()
     attempts = 0
     # One repair turn per recipient per cycle. A repaired version is appended to `rows` so it is
@@ -1829,6 +1911,20 @@ def prepare_drafts(root, database, config, client, execute=None, now=None, *, hi
                     close_ruled_out_tasks(database, item["draft_id"], now)
                 item["state"] = "ROLE_OUT_OF_SEARCH"
                 continue
+            stopped = gate.draft_stopped(json.loads(row["payload"]))
+            if not stopped and stopped_parents & {"outreach-compose:" + item["draft_id"], "outreach-draft:" + item["draft_id"]}:
+                # A role the application step stopped and that is no longer stopped (a Try again that passed;
+                # owner, 2026-12-14, G9): its writing and check go on again.
+                with database:
+                    reopen_application_stopped_tasks(database, item["draft_id"], now)
+            if stopped:
+                # The application step ruled the role out (owner, 2026-12-14, G1 a): no note is written
+                # or checked for it, and its unsent actions are cancelled with the reason.
+                with database:
+                    close_application_stopped_tasks(database, item["draft_id"], now, stopped)
+                item["state"] = "APPLICATION_STOPPED"
+                item["reason"] = stopped
+                continue
             if compose and not ({"composition", "owner_approval"} & set(json.loads(row["payload"]))):
                 # Template text is a research scaffold only: the AI writes the outreach.
                 if attempts >= limit:
@@ -1843,7 +1939,8 @@ def prepare_drafts(root, database, config, client, execute=None, now=None, *, hi
             queued = {found[0] for found in database.execute("SELECT action_id FROM outreach_actions WHERE identity=?",
                                                             (profile_key(identity),))}
             # Actions the owner rejected and that never went out do not count (owner, 2026-10-22).
-            if queued - approvals.rejected_unsent_ids(database, {profile_key(identity)}):
+            # Nor do actions an application stop cancelled (G9): the draft may be checked and queued again.
+            if queued - approvals.rejected_unsent_ids(database, {profile_key(identity)}) - application_stopped_ids(database, queued):
                 item["state"] = "ALREADY_QUEUED"
                 continue
             source = outreach_promotion._source(row)

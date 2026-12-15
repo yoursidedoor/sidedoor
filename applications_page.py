@@ -238,7 +238,12 @@ EVENT_WORDS = {"DISCOVERED": "Found the posting", "WORKER_SUBMISSION_STARTED": "
                "SUBMISSION_REPORTED_FAILED": "The page reported a problem after Submit",
                "RECONCILE_READ": "Checked whether it went through",
                "APPLICATION_READ_COMPLETE": "Finished reading the posting",
-               "SAME_POSTING_LINKED": "Matched to another posting", "APPLICATION_REOPENED": "Reopened"}
+               "SAME_POSTING_LINKED": "Matched to another posting", "APPLICATION_REOPENED": "Reopened",
+               "OUTREACH_STOPPED": "Outreach for this role stopped"}
+# Why outreach for a role stopped (`application_gate.cancel_stopped`, owner 2026-12-14, G10): its reason code.
+OUTREACH_STOPPED_WORDS = {"APPLICATION_INELIGIBLE": "the role is outside your search",
+                          "APPLICATION_POSTING_CLOSED": "posting closed",
+                          "APPLICATION_DUPLICATE": "you already applied to this role"}
 HISTORY_LIMIT = 50
 
 RECEIPT_WORDS = {"page_confirmation": "The application page confirmed it",
@@ -752,6 +757,9 @@ def history(reader, key):
             streak = detail.get("streak")
             text = ("Try %d failed: " % streak if isinstance(streak, int) and not isinstance(streak, bool)
                     else "A try failed: ") + "Sidedoor's AI couldn't enter an answer on the form"
+        elif event == "OUTREACH_STOPPED":
+            why = OUTREACH_STOPPED_WORDS.get(detail.get("outcome_code"))
+            text = EVENT_WORDS[event] + (": " + why if why else "")
         elif event in EVENT_WORDS:
             text = EVENT_WORDS[event]
         else:

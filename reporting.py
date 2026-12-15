@@ -728,6 +728,8 @@ def snapshot(database, config, now):
                "outreach_actions": section(database, "outreach_attempts", ("identity", "campaign_id", "state", "claimed_at")),
                "message_actions": section(database, "outreach_actions", ("action_id", "identity", "slot", "state", "claimed_at")),
                "outreach_closures": section(database, "engagement_closures", ("identity", "closed_at", "reason", "source")),
+               "outreach_reopenings": section(database, "engagement_reopenings", ("identity", "closed_at", "closure_reason", "closure_source",
+                                                                          "reopened_at", "trigger", "why")),
                "drafts": section(database, "drafts", ("identity", "recipient", "company", "state")),
                "decisions": section(database, "user_decisions", ("id", "job_key", "field", "kind", "summary", "state", "expires_at", "registered", "message_id", "last_error")),
                "notifications": section(database, "notification_outbox", ("event_key", "state", "attempts", "next_at", "last_error", "updated_at")),
@@ -991,8 +993,17 @@ def outcomes(database, since, now, timezone="America/Los_Angeles"):
     result["owner_blockers"] = [{"job": role(row["job_key"]), "code": row["code"], "needs": _short(row["required_input"])}
                                 for row in rows("SELECT job_key,code,required_input FROM application_blockers WHERE owner!='orchestrator' AND updated_at>=?", (since,))] \
         if "application_blockers" in tables else []
-    result["invitations"] = rows("SELECT identity,state FROM outreach_attempts WHERE claimed_at>=? AND claimed_at<=? ORDER BY claimed_at",
-                                 (since, now)) if "outreach_attempts" in tables else []
+    # Invitations: the confirmed-send record Overview counts (engagement_events initial_sent that is an
+    # invitation). outreach_attempts is no longer written by the invite path, so it always read 0.
+    # Windowed on observed_at (when a read confirmed it), like the engagement counts below: an invite
+    # started before one report and confirmed after it is counted in the next (owner C1 a, 2026-12-14).
+    import overview_page
+    result["invitations"] = [{"identity": e["identity"], "state": "SENT"}
+                             for e in rows("""SELECT identity,payload FROM engagement_events WHERE kind='initial_sent'
+                                              AND observed_at>=? AND observed_at<=? ORDER BY observed_at""", (since, now))
+                             if isinstance(payload := source_records.decoded(e["payload"]), dict)
+                             and overview_page._invitation("initial_sent", payload)] \
+        if "engagement_events" in tables else []
     engagement = rows("""SELECT identity,kind,occurred_at FROM engagement_events WHERE observed_at>=? AND observed_at<=?
                          AND kind IN ('inbound','accepted','followup_sent','opt_out') ORDER BY occurred_at""", (since, now)) \
         if "engagement_events" in tables else []

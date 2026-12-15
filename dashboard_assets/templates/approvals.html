@@ -65,6 +65,13 @@
 </section>
 {% endif %}
 
+{% if v.held_replies %}
+<section class="card approvals-section" id="held-replies" aria-labelledby="held-replies-title">
+  <h2 id="held-replies-title">Replies waiting on a closed conversation</h2>
+  {% for r in v.held_replies %}{% with item = r, f = cards.get(r.dom) %}{% include "approvals_held_reply.html" %}{% endwith %}{% endfor %}
+</section>
+{% endif %}
+
 {% if v.shows("questions") %}
 <section class="card approvals-section{{ ' approvals-empty' if not v.questions }}" id="questions" aria-labelledby="questions-title">
   <h2 id="questions-title">Questions for you</h2>

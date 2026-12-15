@@ -140,6 +140,8 @@ NOT_SENT_WORDS = {"INVITE": "Did not go out: Sidedoor checked and the invitation
                   None: "Did not go out: Sidedoor checked and the message never arrived. Sidedoor won't send it again "
                         "on its own; you can write to them on LinkedIn yourself."}
 NOTED = {"1": ("success", "Marked done."), "0": ("success", "That note was already done.")}
+REOPENED = {"1": ("success", approvals.REOPENED_TEXT), "0": ("success", approvals.ALREADY_OPEN_TEXT),
+            "opted-out": ("error", approvals.OPTED_OUT_TEXT)}
 BUSY = "Sidedoor is busy with another task. Try again in a moment."   # approvals_page.BUSY
 
 
@@ -206,6 +208,7 @@ class Person:
         self.referral = None       # (state, updated_at)
         self.notes = 0
         self.closed = False
+        self.closed_source = None
         self.opted_out = False
 
     def touch(self, value):
@@ -296,9 +299,10 @@ def people(reader):
             if person.referral is None or str(updated_at or "") >= str(person.referral[1] or ""):
                 person.referral = (state, updated_at)
             person.touch(updated_at)
-    for (identity,) in reader.rows("SELECT identity FROM engagement_closures", (), "engagement_closures"):
+    for identity, source in reader.rows("SELECT identity,source FROM engagement_closures", (), "engagement_closures"):
         if (person := get(identity)) is not None:
             person.closed = True
+            person.closed_source = source
     for (identity,) in reader.rows("SELECT identity FROM engagement_stops WHERE state='OPTED_OUT'", (), "engagement_stops"):
         if (person := get(identity)) is not None:
             person.opted_out = True
@@ -466,6 +470,8 @@ class Contact:
         self.referral = max(referrals, key=lambda value: str(value[1] or "")) if referrals else None
         self.notes = sum(person.notes for person in own)
         self.closed = any(person.closed for person in own)
+        self.closed_ids = [identity for identity in members if identity in everyone and everyone[identity].closed]
+        self.closed_sources = sorted({everyone[identity].closed_source for identity in self.closed_ids})
         self.opted_out = any(person.opted_out for person in own) or bool(self.kinds.get("opt_out"))
         self.listed = any(person.listed() for person in own)
         self._status = None
@@ -942,6 +948,11 @@ def entry(reader, contact, notes, refused, now=None, zone=None, queued=None):
                          "text": item["message"] if isinstance(item["message"], str) else None,
                          "reasons": pages.refused_reasons(reader.database, item)}
                         for identity, item in refused.values() if identity in contact.ids]
+    # [Reopen conversation] on a closed contact (owner pick R1 c): the closed spellings it reopens, with the
+    # words naming why it closed (R10). Never for someone who opted out (R4).
+    offered = contact.status() == "closed" and not contact.opted_out
+    found["reopen"] = contact.closed_ids if offered else []
+    found["reopen_prompt"] = approvals.reopen_prompt(contact.closed_sources) if offered else None
     return found
 
 
@@ -1033,8 +1044,8 @@ def register(app, templates, layout, *, home, root, config):
         return templates.TemplateResponse(request, "networking.html", context)
 
     @app.get("/sent", name="sent")
-    def networking(request: Request, show: str = "all", page: str = "1", q: str = "", noted: str = ""):
-        tone_text = NOTED.get(noted)
+    def networking(request: Request, show: str = "all", page: str = "1", q: str = "", noted: str = "", reopened: str = ""):
+        tone_text = NOTED.get(noted) or REOPENED.get(reopened)
         return view(request, show, page, q, {"tone": tone_text[0], "text": tone_text[1]} if tone_text else None)
 
     def write(change):
@@ -1050,6 +1061,28 @@ def register(app, templates, layout, *, home, root, config):
             if "locked" in str(error) or "busy" in str(error):
                 return None
             raise
+
+    @app.post("/sent/reopen")
+    async def reopen(request: Request):
+        """[Reopen conversation] on a closed contact (owner pick R1 c): `engagement.reopen_conversation`
+        for each closed spelling the card names; held replies are picked up on the next round."""
+        form = await request.form()
+        identities = [value for value in form.getlist("identity") if isinstance(value, str) and value.strip()][:20]
+        back = safe_back(form.get("back"))
+        anchor = form.get("anchor") if isinstance(form.get("anchor"), str) and DOM.match(form.get("anchor")) else None
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+
+        def change(database):
+            return approvals.reopen_answer([engagement.reopen_conversation(database, identity, "Reopened from Networking", now)
+                                            for identity in identities])
+        answer = await run_in_threadpool(write, change)
+        if answer is None:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(back).query)
+            first = lambda name, default: query.get(name, [default])[0]
+            return view(request, first("show", "all"), first("page", "1"), first("q", ""), {"tone": "error", "text": approvals.REOPEN_BUSY_TEXT})
+        code = {approvals.REOPENED_TEXT: "1", approvals.OPTED_OUT_TEXT: "opted-out"}.get(answer[1], "0")
+        target = back + ("&" if "?" in back else "?") + "reopened=" + code
+        return RedirectResponse(target + ("#" + anchor if anchor else ""), status_code=303)
 
     @app.post("/sent/notes/done")
     async def note_done(request: Request):

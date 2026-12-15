@@ -991,6 +991,12 @@ def _service_cycle_steps(root, config, database):
     workflow_tasks.initialize(database)
     parent_run_id = "services:" + str(uuid.uuid4())
     result = {}
+    # S23 b (owner, 2026-12-14): removed supporting documents' kept files go once no submit holds them.
+    import supporting_docs
+    try:
+        supporting_docs.sweep(root=root)
+    except Exception:   # never stops the cycle; the next one sweeps again
+        LOG.warning("supporting documents sweep failed")
     result["decision_transport"] = worker_step(database, parent_run_id, "decision-inbox",
                                               lambda: decision_transport.cycle(database, config, root))
     if config.get("outreach_inactivity_days") is not None:
@@ -1317,13 +1323,14 @@ def research_inputs(root, config, database, pipeline, observation, output_path, 
         for assignment in covered:
             discovery_evidence.append(by_company[assignment["company_key"]])
     resume_proof = research_workflow.seed_designated_claims(database, root)
+    research_workflow.register_document_claims(database)   # S9 a: claims read from supporting documents
     context = {"today": dt.datetime.now(ZoneInfo(config["timezone"])).isoformat(),
                "pipeline": pipeline,
                "contacted": [dict(row) for row in database.execute("SELECT recipient,company,profile FROM history")],
                "suppressed": [row[0] for row in database.execute("SELECT identity FROM suppressions")],
                "current_observation": observation}
     context["research_plan"] = plan
-    context["verified_candidate_claims"] = [claim for _, claim in research_workflow.current_claims(database)]
+    context["verified_candidate_claims"] = [claim for _, claim in research_workflow.citable_claims(database)]
     context["resume_proof"] = resume_proof
     # The qualification worker judges role_fit against the WHOLE raw résumé text saved at upload
     # (owner, 2026-10-21, E4.T2; it replaces the short candidate_profile cut of D-3).
@@ -1331,15 +1338,34 @@ def research_inputs(root, config, database, pipeline, observation, output_path, 
         context["candidate_resume"] = reply_resume.context(root)
     except ValueError as error:
         context["candidate_resume"] = {"state": "UNAVAILABLE", "reason": str(error)}
+    # The user's supporting documents (owner, 2026-12-14, S1 a), judged with the résumé.
+    import supporting_docs
+    documents = supporting_docs.context()
+    if documents:   # S16: no documents, no key
+        context["supporting_documents"] = documents
     context["company_origin"] = "Current industry-discovery result, not existing pipeline or opportunity seeds"
     context["industry"] = industry
     context["policy"] = applications.policy_for_model(policy)   # the answer in force per semantic
     context["discovery_evidence"] = discovery_evidence
     import research_sources
     context["source_observations"] = research_sources.load(root, plan, utcnow())
-    prompt = resources.read_text("research-prompt.md") + "\n\nDATA:\n" + json.dumps(context)
+    template = resources.read_text("research-prompt.md")
+    if context.get("supporting_documents"):
+        # S12 (owner, 2026-12-14): the documents fit within RESEARCH_PROMPT_BYTES; a document too big for it
+        # loses its text first (marked in DATA), never the résumé, and nothing is left out silently.
+        template += supporting_docs.RESEARCH_NOTE
+        left_out = supporting_docs.trim(context["supporting_documents"], lambda: len(
+            (template + "\n\nDATA:\n" + json.dumps(context)).encode("utf-8")) > RESEARCH_PROMPT_BYTES)
+        if left_out:
+            context["supporting_documents_trimmed_for_size"] = supporting_docs.trim_note(left_out)
+    prompt = template + "\n\nDATA:\n" + json.dumps(context)
     command = research_command(root, config, output_path, "research-schema.json")
     return plan, plan_id, prompt, command
+
+
+# The research input's bound for supporting documents (S12). Before them no Python bound existed: the
+# engine's own context window was the limit. 600 KB stays inside every research engine's window.
+RESEARCH_PROMPT_BYTES = 600 * 1024
 
 
 def research_command(root, config, output_path, schema):

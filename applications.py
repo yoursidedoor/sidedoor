@@ -5406,6 +5406,11 @@ def cycle(database, config, root, adapter=None, now=None, only=None, should_stop
         adapter = build_adapter(database, config, root, clock or (lambda: now))
     import workflow_tasks
     settle_all_browser_reservations(database, now)
+    # S23 a (owner, 2026-12-14): answers naming a removed supporting document are cleared once the attempt that
+    # was already submitting is over, so no new attempt fills or uploads that file.
+    import supporting_docs
+    with database:
+        supporting_docs.clear_removed_answers(database)
     # Research's INELIGIBLE verdict closes a job before any read (owner, 2026-10-25), including
     # one queued before this check existed or parked on a hold the loop below skips.
     with database:

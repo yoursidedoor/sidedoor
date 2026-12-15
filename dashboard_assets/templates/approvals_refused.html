@@ -11,4 +11,11 @@
     <input type="hidden" name="action_id" value="{{ r.action_id }}"><input type="hidden" name="payload_hash" value="{{ r.payload_hash }}">
     <button class="button button-quiet" type="submit">Dismiss</button>
   </form>
+  {% if r.reopen %}
+  <p class="muted">{{ r.reopen }}</p>
+  <form class="approval-actions" method="post" action="/approvals/refused/reopen{{ '?' + v.query if v is defined and v.query }}" hx-post="/approvals/refused/reopen{{ '?' + v.query if v is defined and v.query }}" hx-target="closest article" hx-swap="outerHTML">
+    <input type="hidden" name="action_id" value="{{ r.action_id }}"><input type="hidden" name="payload_hash" value="{{ r.payload_hash }}">
+    <button class="button" type="submit">Reopen conversation</button>
+  </form>
+  {% endif %}
 </article>

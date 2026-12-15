@@ -45,11 +45,13 @@
   {% with guide_name = "openrouter" %}{% include "guide_inline.html" %}{% endwith %}
 
   {% elif step.key == "resume" %}
+  {# S4 (owner, 2026-12-14): the reading poll replaces only this part, never the supporting documents below. #}
+  <div id="resume-part">
   <p class="why">Upload your résumé.</p>
   {% if s.notice %}<p class="note note-warning" role="status">{{ s.notice }}</p>{% endif %}
   {% if s.raw %}<p>Your file: <strong>{{ s.raw.file_name }}</strong> ({{ s.raw.kind }}{% if s.pages %}, {{ s.pages }} page{{ "" if s.pages == 1 else "s" }}{% endif %}).</p>{% endif %}
   {% if step.status == "reading" %}
-  <div hx-get="/setup/resume/status?open=1" hx-trigger="every 3s" hx-target="#step-{{ step.number }}" hx-swap="outerHTML"><span class="muted">Still reading...</span></div>
+  <div hx-get="/setup/resume/status?open=1&amp;part=1" hx-trigger="every 3s" hx-target="#resume-part" hx-select="#resume-part" hx-swap="outerHTML"><span class="muted">Still reading...</span></div>
   {% else %}
   {# Every sentence removed: reading the same file again fails the same way, so only a new upload is offered. #}
   {% set retry = step.status == "failed" and s.raw and s.code != "ALL_CLAIMS_REMOVED" %}
@@ -63,6 +65,13 @@
     <button class="button{% if retry %} button-quiet{% endif %}" type="submit">Upload</button>
     <span class="htmx-indicator muted">Uploading...</span>
   </form>
+  {% endif %}
+  </div>
+  {% if not step.part_only %}
+  {# Supporting documents (owner, 2026-12-14): optional, never needed to finish this step. #}
+  <h3>Supporting documents (optional)</h3>
+  <p class="muted">Certificates, a portfolio, reference letters or transcripts. Skip this if you like; you can add them later in Settings.</p>
+  {% with docs = step.docs %}{% include "supporting_docs.html" %}{% endwith %}
   {% endif %}
 
   {% elif step.key == "profile" %}

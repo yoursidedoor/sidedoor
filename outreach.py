@@ -360,6 +360,12 @@ def local_gates(database, config, pipeline, candidate, now, *, claimed=False, hi
             gates.append("PRIOR_CONTACT_OR_EXCLUSION")
     if not claimed and database.execute("SELECT 1 FROM outreach_attempts WHERE identity=? OR campaign_id=?", (identity, candidate["campaign_id"])).fetchone():
         gates.append("PRIOR_ATTEMPT_NO_RETRY")
+    # A launch whose role the application step has not checked yet waits; one it ruled out does not go
+    # (owner, 2026-12-14; application_gate).
+    import application_gate
+    verdict, code = application_gate.for_action_id(database, candidate.get("preparation_action_id"), config)
+    if verdict != application_gate.ALLOW:
+        gates.append(code)
     proof = candidate.get("verification", {})
     # Identity only. TEAM relevance is not a send condition (owner, 2026-09-23: "we should not
     # block an outreach on the receipients team or Job title. The research subsys has already
@@ -1808,7 +1814,10 @@ def action_gates(database, config, action, proof, now):
     # must be sent within 7 days"); its verified_at is when the decision was made.
     # The owner's approval of this exact text counts as the fresh check (owner, 2026-10-22).
     import approvals
-    if not reply and not _fresh(approvals.verified_at(database, action), now, config.get("outreach_content_max_age_seconds", 604800)):
+    # The wait for the application step does not count toward the content age (owner, 2026-12-14, G8).
+    import application_gate
+    if not reply and not _fresh(application_gate.content_clock(database, action, approvals.verified_at(database, action), config),
+                                now, config.get("outreach_content_max_age_seconds", 604800)):
         gates.append("CONTENT_OR_IDENTITY_VERIFICATION_STALE")
     if proof.get("identity") not in identities or proof.get("sender_id") != config.get("sender_id"):
         gates.append("PROVIDER_IDENTITY_OR_SENDER_MISMATCH")
@@ -2198,6 +2207,11 @@ def _repair_in_run(database, row, action, proof, now, repair, repaired):
     return replacement
 
 
+# The most action rows one send cycle reads while it sets aside notes waiting on the application step
+# (application_gate); at most 60 of the rest are then worked on.
+APPLICATION_WAIT_SCAN = 2000
+
+
 def cycle(database, config, client, now=None, *, purpose=None, repair=None, type_fit=None):
     """Guarded opt-in executor; all uncertain/claimed actions reconcile, and only a read showing an
     unclear send absent may send it again (check before resend: a Unipile message in
@@ -2238,6 +2252,12 @@ def cycle(database, config, client, now=None, *, purpose=None, repair=None, type
     released = approvals.release_unreadable_holds(database)
     if closed or released:
         result["approvals"] = {"closed": closed, "released": released}
+    # Outreach follows the application step (owner, 2026-12-14; application_gate): unsent notes for a role
+    # it ruled out are cancelled with the reason, and a note for a role it has not checked yet waits below.
+    import application_gate
+    stopped = application_gate.cancel_stopped(database, now)
+    if stopped:
+        result["application_stopped"] = stopped
     reopened = reopen_transient_http_reads(database, now)
     if reopened:
         result["reopened_reads"] = reopened
@@ -2258,7 +2278,23 @@ def cycle(database, config, client, now=None, *, purpose=None, repair=None, type
         AND (COALESCE(json_extract(actions.payload,'$.purpose'),'')<>'INVITE' OR (? AND actions.state IN ('PENDING','BLOCKED')))
         ORDER BY CASE WHEN reads.state IN ('ADAPTER_UNAVAILABLE','INVALID_PROOF','READ_RETRY_EXHAUSTED','COMPLETE')
             OR reads.next_at>? THEN 1 ELSE 0 END, COALESCE(reads.updated_at,''), actions.action_id LIMIT ?""",
-        (purpose, purpose, invites, now.isoformat(), limit)).fetchall()
+        (purpose, purpose, invites, now.isoformat(), APPLICATION_WAIT_SCAN)).fetchall()
+    # A not-yet-sent note whose role the application step has not checked (G4 b) or ruled out is not
+    # read, judged, held for Approvals or claimed, in either mode; it is left as it is and does not count
+    # toward the cycle's limit, so waiting notes never crowd out the rest. The scan reads at most
+    # APPLICATION_WAIT_SCAN rows, with one gate (table list and config read once) for all of them.
+    gate = application_gate.Gate(database, config)
+    waiting, kept = [], []
+    for row in rows:
+        if len(kept) >= limit:
+            break
+        if row["state"] in {"PENDING", "BLOCKED"} and gate.for_action(row["payload"])[0] != application_gate.ALLOW:
+            waiting.append(row["action_id"])
+        else:
+            kept.append(row)
+    if waiting:
+        result["waiting_for_application"] = waiting
+    rows = kept
     # One in-run repair per recipient; see _repair_in_run.
     repaired = set()
     for row in rows:

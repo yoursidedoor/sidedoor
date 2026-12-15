@@ -1265,6 +1265,12 @@ def context(root, database, payload):
         packet["candidate_resume"] = reply_resume.context(root)
     except (OSError, ValueError):
         packet["candidate_resume"] = {"state": "UNKNOWN", "reason": "Designated resume complete extraction unavailable; never invent its facts"}
+    # The user's supporting documents by name and description (owner, 2026-12-14, S3): a file control
+    # that asks for one is answered with it by the answering step and arrives in request.attachments.
+    import supporting_docs
+    catalog = supporting_docs.catalog()
+    if catalog:   # S16: no documents, no key
+        packet["supporting_documents"] = catalog
     # `prior_application_window` is no longer sent: the 90-day employer window is deleted (owner,
     # 2026-10-06: "never block employers unless the jobs are the same").
     if len(encoded(packet).encode()) > 256 * 1024:

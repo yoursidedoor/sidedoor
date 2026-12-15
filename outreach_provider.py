@@ -452,7 +452,11 @@ class Provider:
                     gates.extend(reply_check["gates"])
             if not reply and (not isinstance(proof, dict) or not outreach._fresh(proof.get("checked_at"), now, config.get("outreach_history_max_age_seconds", 3600))):
                 gates.append("DIRECT_HISTORY_MISSING_OR_STALE")
-            if not reply and not outreach._fresh(action.get("verification", {}).get("verified_at"), now, config.get("outreach_content_max_age_seconds", 604800)):
+            # The wait for the application step does not count toward the content age (owner, 2026-12-14, G8).
+            import application_gate
+            if not reply and not outreach._fresh(application_gate.content_clock(
+                    self.database, action, action.get("verification", {}).get("verified_at"), config),
+                    now, config.get("outreach_content_max_age_seconds", 604800)):
                 gates.append("CONTENT_OR_IDENTITY_VERIFICATION_STALE")
             stopped = engagement.stop_state(self.database, action["profile"])
             if stopped and not reply:

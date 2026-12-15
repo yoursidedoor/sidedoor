@@ -1,0 +1,43 @@
+{# Supporting documents (owner, 2026-12-14): Setup's résumé step (optional) and Settings > Supporting documents.
+   `docs` comes from settings_page.supporting_view. #}
+<div class="supporting-docs" id="supporting-docs">
+  {% if docs.notice %}<p class="note note-{{ docs.notice.tone }}" role="status">{{ docs.notice.text }}</p>{% endif %}
+  {% if docs.documents %}
+  <ul class="supporting-list">
+    {% for d in docs.documents %}
+    <li class="supporting-item">
+      <p><strong>{{ d.name }}</strong>{% if d.description %}<br><span class="muted">{{ d.description }}</span>{% endif %}</p>
+      {% if d.missing %}
+      <p class="note note-warning" role="status">{{ d.file_name }} is missing or was changed on this computer, so Yoursidedoor no longer uses it. Remove it, then add the file again.</p>
+      {% else %}
+      <p class="muted">{{ d.file_name }}{% if not d.text_readable %}. Yoursidedoor can upload this file but cannot read its text.{% endif %}</p>
+      {% endif %}
+      <div class="supporting-actions">
+        {% if not d.missing %}
+        <a class="button button-quiet" href="/supporting-documents/{{ d.id }}/file" target="_blank" rel="noopener">Open</a>
+        <form class="supporting-rename" method="post" action="/supporting-documents/rename" hx-post="/supporting-documents/rename" hx-target="#supporting-docs" hx-swap="outerHTML" hx-disabled-elt="find button">
+          <input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="back" value="{{ docs.back }}">
+          <label class="visually-hidden" for="sd-name-{{ d.id }}">Name</label>
+          <input id="sd-name-{{ d.id }}" name="name" value="{{ d.name }}" maxlength="120" required>
+          <button class="button button-quiet" type="submit">Rename</button>
+        </form>
+        {% endif %}
+        <form method="post" action="/supporting-documents/remove" hx-post="/supporting-documents/remove" hx-target="#supporting-docs" hx-swap="outerHTML" hx-confirm="Remove {{ d.name }}? Applications and messages stop using it." hx-disabled-elt="find button">
+          <input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="back" value="{{ docs.back }}">
+          <button class="button button-quiet" type="submit">Remove</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form class="supporting-add" method="post" action="/supporting-documents/add" enctype="multipart/form-data" hx-post="/supporting-documents/add" hx-encoding="multipart/form-data" hx-target="#supporting-docs" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <input type="hidden" name="back" value="{{ docs.back }}">
+    <label for="sd-file">Add a document (PDF or Word .docx, up to 10 MB)</label>
+    <input id="sd-file" type="file" name="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+    <label for="sd-new-name">Name (optional)</label>
+    <input id="sd-new-name" name="name" maxlength="120" placeholder="Leave blank and Yoursidedoor names it">
+    <button class="button{% if docs.documents %} button-quiet{% endif %}" type="submit">Add document</button>
+    <span class="htmx-indicator muted">Reading the document...</span>
+  </form>
+</div>

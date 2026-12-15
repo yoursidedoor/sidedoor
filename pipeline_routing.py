@@ -286,6 +286,18 @@ def _route_role(database, row, index, stored, now):
 
 def _claim(database, row, designated_hash):
     payload = json.loads(row["payload"])
+    import supporting_docs
+    source = payload.get("source")
+    if isinstance(source, str) and source.startswith(supporting_docs.SOURCE_PREFIX):
+        # S22 (owner, 2026-12-14): a claim read from a supporting document, checked by its id and sha256.
+        if supporting_docs.changed({source[len(supporting_docs.SOURCE_PREFIX):]: payload.get("source_sha256")}):
+            raise ValueError(supporting_docs.CHANGED)
+        if research.digest(payload) != row["id"] or payload.get("verified") is not True:
+            raise ValueError("DESIGNATED_CLAIM_CONTENT_ID_MISMATCH")
+        text(payload.get("text"))
+        if not isinstance(payload.get("tags"), list) or not payload["tags"] or any(not isinstance(tag, str) or not tag.strip() for tag in payload["tags"]):
+            raise ValueError("VERIFIED_CLAIM_TOPICS_REQUIRED")
+        return payload
     designated = one(database, "SELECT value FROM rw_meta WHERE key='designated_resume'")
     if not designated or designated["value"] != designated_hash or payload.get("source_sha256") != designated_hash:
         raise ValueError("CLAIM_NOT_FROM_PINNED_DESIGNATED_RESUME")
@@ -295,6 +307,16 @@ def _claim(database, row, designated_hash):
     if not isinstance(payload.get("tags"), list) or not payload["tags"] or any(not isinstance(tag, str) or not tag.strip() for tag in payload["tags"]):
         raise ValueError("VERIFIED_CLAIM_TOPICS_REQUIRED")
     return payload
+
+
+def _stale_document_claim(row, supporting_docs):
+    try:
+        payload = json.loads(row["payload"])
+    except (TypeError, ValueError):
+        return False
+    source = payload.get("source") if isinstance(payload, dict) else None
+    return (isinstance(source, str) and source.startswith(supporting_docs.SOURCE_PREFIX)
+            and bool(supporting_docs.changed({source[len(supporting_docs.SOURCE_PREFIX):]: payload.get("source_sha256")})))
 
 
 def _route_claim(database, row, stored, designated_hash):
@@ -1170,7 +1192,10 @@ def cycle(database, config, now=None):
         "sending": "UNSUPPORTED"}}
     research_rows = rows(database, "SELECT * FROM rw_results ORDER BY observed_at,id") if "rw_results" in tables else []
     if {"rw_claims", "rw_meta"} <= tables:
-        candidates = [("rw_claims", row["id"], "claim", row) for row in rows(database, "SELECT * FROM rw_claims ORDER BY id")]
+        import supporting_docs
+        # S25: a claim whose supporting document was removed or replaced is not a candidate (no REVIEW item).
+        candidates = [("rw_claims", row["id"], "claim", row) for row in rows(database, "SELECT * FROM rw_claims ORDER BY id")
+                      if not _stale_document_claim(row, supporting_docs)]
         for unused_table, unused_id, unused_item, row in _batch(database, candidates, limit):
             result["items"].append(_attempt(database, "rw_claims", row["id"], "claim", row, now,
                 lambda stored, row=row: _route_claim(database, row, stored, policy["designated_resume_sha256"] if "designated_resume_sha256" in policy else research.designated_resume_sha256())))

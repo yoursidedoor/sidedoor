@@ -33,6 +33,7 @@ import html
 import re
 import sqlite3
 
+import application_gate
 import approvals
 import engagement
 import outreach
@@ -105,6 +106,8 @@ def composition_sources(database, draft, opportunity, resume, owner_attestation=
         claim = json.loads(payload)
         if designated and claim.get("source_sha256") == designated[0] and claim.get("verified") is True:
             claims[claim_id] = [claim["text"], claim.get("invitation_mapping", {}).get("text", claim["text"])]
+    for claim_id, claim in research.document_claims(database):   # S9 a: a supporting document's claims
+        claims[claim_id] = [claim["text"], claim.get("invitation_mapping", {}).get("text", claim["text"])]
     facts = opportunity["review"]["facts"]
     # The packet shows this as `role.title` (outreach_agent.composition_packet), so `title` is
     # what the composer cites. The citable list only had `role`, so every note naming the role
@@ -142,6 +145,7 @@ def composition_sources(database, draft, opportunity, resume, owner_attestation=
             "role_fact": {key: value for key, value in role.items() if isinstance(value, str) and value.strip()},
             "recipient_fact": {key: value for key, value in recipient.items() if isinstance(value, str) and value.strip()},
             "candidate_fact": {key: value for key, value in {"location": verified_location()}.items() if value},
+            "supporting_document": supporting_context(),
             "posting": {"posting": posting_text} if posting_text else {}}
 
 
@@ -156,6 +160,9 @@ def _fact_source(sources, fact):
         return " ".join(lines[start:start + RESUME_LINE_WINDOW])
     if kind == "claim":
         return " ".join(sources["claim"].get(reference) or []) or None
+    if kind == "supporting_document":
+        return next((document.get("text") for document in sources.get("supporting_document") or ()
+                     if document.get("id") == reference), None)
     if kind in {"role_fact", "recipient_fact", "candidate_fact", "posting"}:
         available = sources[kind]
         if reference in available:
@@ -467,6 +474,11 @@ def resume_context():
     return reply_resume.context()
 
 
+def supporting_context():
+    import supporting_docs
+    return supporting_docs.context()
+
+
 SCAFFOLD_ONLY_FIELDS = {"message", "first_message", "invitation", "invitation_blocker", "invitation_state",
                         "first_message_state", "first_message_limit", "provider_size_gate", "strategy_execution",
                         "segment", "template_version", "version", "created_at", "draft_id"}
@@ -543,10 +555,18 @@ def _validate(database, row, now, *, require_composition=False):
     _require(registered is not None, "CANDIDATE_CLAIM_UNKNOWN")
     claim = json.loads(registered[0])
     designated = database.execute("SELECT value FROM rw_meta WHERE key='designated_resume'").fetchone()
-    _require(designated and claim.get("source_sha256") == designated[0], "DESIGNATED_RESUME_CHANGED")
+    import supporting_docs
+    source = claim.get("source")
+    if isinstance(source, str) and source.startswith(supporting_docs.SOURCE_PREFIX):
+        # A claim from a supporting document (S9 a): re-checked at send like the résumé's, by its
+        # document's id and sha256.
+        _require(not supporting_docs.changed({source[len(supporting_docs.SOURCE_PREFIX):]: claim.get("source_sha256")}),
+                 supporting_docs.CHANGED)
+    else:
+        _require(designated and claim.get("source_sha256") == designated[0], "DESIGNATED_RESUME_CHANGED")
+        _require(source == "designated_resume", "CANDIDATE_CLAIM_UNVERIFIED")
     _require(claim == draft["candidate_claim"] and claim.get("verified") is True
-             and claim.get("source") == "designated_resume" and research.digest(claim) == draft["claim_id"],
-             "CANDIDATE_CLAIM_UNVERIFIED")
+             and research.digest(claim) == draft["claim_id"], "CANDIDATE_CLAIM_UNVERIFIED")
     _require(draft["invitation_claim_mapping"] == claim["invitation_mapping"], "INVITATION_CLAIM_MISMATCH")
     evidence = draft["person_evidence"]
     need = draft["team_need_evidence"]
@@ -642,6 +662,10 @@ def _validate(database, row, now, *, require_composition=False):
             break
     # A role judged out after the user's picks changed (owner, 2026-11-16): its note does not go out.
     _require(not role_ruled_out(database, origin), ROLE_RULED_OUT)
+    # A role the application step stopped (owner, 2026-12-14, G1 a): its note is not queued. A role the
+    # step has not checked yet may be queued; it waits at Approvals and at the send (application_gate).
+    stopped = application_gate.draft_stopped(database, origin)
+    _require(not stopped, stopped)
     if kind != "TEMPLATE":
         # Neither size nor dashes refuse a composed note any more (owner, 2026-09-23:
         # "remove every single piece of code that can cause the outreach to fail after AI
@@ -657,6 +681,9 @@ def _validate(database, row, now, *, require_composition=False):
         _require(resume["source_sha256"] == designated[0], "DESIGNATED_RESUME_CHANGED")
         record = approval if kind == "OWNER_APPROVED" else draft["composition"]
         _require(record.get("resume_text_sha256") == resume["text_sha256"], "RESUME_TEXT_CHANGED")
+        # A supporting document the note quotes was removed or replaced (owner, 2026-12-14).
+        import supporting_docs
+        _require(not supporting_docs.changed(record.get("supporting_documents") or {}), supporting_docs.CHANGED)
     if kind == "OWNER_APPROVED":
         owner_source = "outreach_owner_records:" + draft["owner_approval"]["attestation_id"]
         verification = {"content_verified": True,

@@ -6,6 +6,8 @@ Sections (anchors `#profile`, `#resume`, `#mode`, `#connections`, `#license`, `#
 - Profile and search: Setup step 4's form, saved by `setup_steps.save_profile` (same validation,
   same profile.json shape, same `setup_picks`). Once the email check has passed the application
   email is read-only, and `validate_profile` keeps the locked address whatever is posted.
+- Supporting documents (anchor `#documents`; owner, 2026-12-14): add, rename and remove the files kept
+  beside the résumé (`supporting_docs`); the same list is offered, optional, in Setup's résumé step.
 - Résumé: replace the file (`setup_steps.save_resume`: the same background read, states and
   `resume_intake.PROFILE_LOCK` as step 3), [Try again], the résumé in use (raw upload and
   application résumé). Its claims are not shown (owner, 2026-10-22: clutter).
@@ -47,7 +49,7 @@ import desktop_alerts
 import progress_share
 import user_profile
 
-SECTIONS = ("profile", "answers", "resume", "mode", "connections", "license", "login")
+SECTIONS = ("profile", "answers", "resume", "documents", "mode", "connections", "license", "login")
 BUSY = "Sidedoor is busy with another task. Try again in a moment."
 PORTAL_LINE = "Sign in with the email you subscribed with to update your card, see invoices or cancel."
 NO_PORTAL = "To update your card, see invoices or cancel, email"
@@ -258,6 +260,16 @@ def status_detail(view):
     return text or None
 
 
+def supporting_view(home, back, notice=None):
+    """The supporting documents list and its forms (`supporting_docs.html`): Settings and Setup."""
+    import supporting_docs
+    supporting_docs.sweep(home)   # S21: a removed document's file, once no submit still uploads it
+    return {"documents": supporting_docs.view(home), "back": back, "notice": notice}
+
+
+SUPPORTING_BACKS = ("/settings#documents", "/setup#step-3")
+
+
 def register(app, templates, layout, pick_view, *, home, root, config, browser, relay_url):
     app.router.routes[:] = [route for route in app.router.routes if getattr(route, "path", None) != "/settings"]
 
@@ -296,6 +308,8 @@ def register(app, templates, layout, pick_view, *, home, root, config, browser, 
                           original_missing=user_profile.original_missing(profile),
                           claims=current_claims(root),
                           removed=removed_count(root, raw.get("sha256") if raw else None))
+        elif name == "documents":
+            result["docs"] = supporting_view(home, SUPPORTING_BACKS[0])
         elif name in ("connections",) + BLOCKS:
             import linkedin_connection
             shown_step = dict(steps.get("linkedin", {}))
@@ -496,6 +510,68 @@ def register(app, templates, layout, pick_view, *, home, root, config, browser, 
         name = record.get("file_name") if which == "raw" and isinstance(record.get("file_name"), str) else (
             "application-resume.pdf" if which == "application" else file.name)
         return FileResponse(file, filename=name, content_disposition_type="inline")
+
+    # --- Supporting documents (owner, 2026-12-14): Settings and Setup's résumé step ---------------------
+
+    def supporting_response(request, back, notice):
+        back = back if back in SUPPORTING_BACKS else SUPPORTING_BACKS[0]
+        if request.headers.get("hx-request") != "true":
+            return RedirectResponse(back, status_code=303)
+        return HTMLResponse(templates.get_template("supporting_docs.html").render(
+            docs=supporting_view(home, back, notice)))
+
+    @app.post("/supporting-documents/add")
+    async def supporting_add(request: Request):
+        import supporting_docs
+        form = await request.form()
+        upload, back = form.get("file"), form.get("back")
+        if upload is None or not hasattr(upload, "read"):
+            return supporting_response(request, back, {"tone": "warning", "text": "Choose the file to add first."})
+        data = await upload.read(supporting_docs.MAX_BYTES + 1)
+        name = form.get("name") if isinstance(form.get("name"), str) else None
+        result = await run_in_threadpool(lambda: supporting_docs.add(upload.filename, data, name=name,
+                                                                     config=config, home=home))
+        if result["state"] != "READY":
+            return supporting_response(request, back, {"tone": "error", "text": result["reason"]})
+        document = result["document"]
+        text = ("Already added as %s." if result.get("existing") else
+                "Added: %s. Yoursidedoor is reading it to name it." if document.get("reading") == "pending"
+                else "Added: %s.") % document["name"]
+        return supporting_response(request, back, {"tone": "success", "text": text})
+
+    @app.post("/supporting-documents/rename")
+    async def supporting_rename(request: Request):
+        import supporting_docs
+        form = await request.form()
+        if not supporting_docs.rename(form.get("id"), form.get("name"), home):
+            return supporting_response(request, form.get("back"), {"tone": "warning", "text": "Type a name first."})
+        return supporting_response(request, form.get("back"), {"tone": "success", "text": "Name saved."})
+
+    @app.post("/supporting-documents/remove")
+    async def supporting_remove(request: Request):
+        import supporting_docs
+        form = await request.form()
+        # The per-job answers that attach it live in the data folder (`root`, else the home).
+        removed = await run_in_threadpool(lambda: supporting_docs.remove(form.get("id"), home, root))
+        notice = ({"tone": "success", "text": "Removed."} if removed == supporting_docs.REMOVED else
+                  {"tone": "error", "text": "Yoursidedoor is busy. Try removing it again in a moment."}
+                  if removed == supporting_docs.FAILED else None)
+        return supporting_response(request, form.get("back"), notice)
+
+    @app.get("/supporting-documents/{document_id}/file")
+    def supporting_file(document_id: str):
+        import supporting_docs
+        record = supporting_docs.get(document_id, home)
+        file = Path(record["path"]) if record else None
+        try:
+            inside = file is not None and file.is_file() and file.resolve().is_relative_to(
+                supporting_docs.folder(home).resolve())
+        except OSError:
+            inside = False
+        if not inside:
+            return HTMLResponse("This document is not on this computer any more. Add it again in Settings.",
+                                status_code=404)
+        return FileResponse(file, filename=record.get("file_name") or file.name, content_disposition_type="inline")
 
     # Claims are not shown or edited in Settings (owner, 2026-10-22: "clutter").
 

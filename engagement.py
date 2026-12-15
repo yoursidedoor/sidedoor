@@ -119,6 +119,7 @@ def initialize(database):
             identity TEXT PRIMARY KEY, closed_at TEXT NOT NULL, reason TEXT NOT NULL,
             source TEXT NOT NULL);
     """)
+    database.execute(REOPENINGS_TABLE)
 
 
 def _record(database, event):
@@ -175,6 +176,9 @@ def _record(database, event):
             "engagement:" + event["source"], [{"source": event["evidence"], "observed_at": event["observed_at"],
                 "source_id": event["source_id"], "identity": identity, "stop_state": state}],
             (observed + dt.timedelta(days=1)).isoformat(), observed.isoformat(), contact_id=identity)
+        if event["kind"] == "inbound":
+            # Their reply after an inactivity-only closure reopens the conversation (owner pick R1 c).
+            reopen_after_inbound(database, event["profile"], observed)
     return True
 
 
@@ -457,7 +461,7 @@ def identity_keys(database, profile):
 
 
 def closure_status(database, profile):
-    """Read the permanent lifecycle decision independently of delivery facts."""
+    """Read the closure decision independently of delivery facts (a reopening removes it; `_reopen`)."""
     if not database.execute("SELECT 1 FROM sqlite_master WHERE name='engagement_closures' AND type='table'").fetchone():
         return None
     identities = identity_keys(database, profile)
@@ -509,6 +513,228 @@ def close_outreach(database, profile, reason, now=None, *, source="explicit"):
                              (closed_at, task[0]))
             workflow_tasks.record(database, task[0], "CANCELLED", closed_at, {"reason": reason, "lifecycle": "CLOSED"})
         return closure_status(database, profile)
+
+
+# Reopening a closed conversation (owner pick R1 c, 2026-12-14). A closure stops being permanent:
+# a reply after an inactivity-only closure reopens it by itself, and the owner can reopen any closed
+# contact. Every reopen moves the closure rows into engagement_reopenings (the original closure kept,
+# with when, how and why it was reopened), so every closure check reads the person as open again and
+# the inactivity policy can close them again later, anchored on their latest activity.
+INACTIVITY_CLOSURE_SOURCE = "inactivity-policy-27-days"   # inactivity_closure.run's close_outreach source
+CLOSED_SUPPRESSION_PREFIX = "Outreach permanently closed: "   # close_outreach's suppression
+REOPENED_BY_REPLY = "INBOUND_REPLY"
+REOPENED_BY_OWNER = "OWNER"
+REOPENED_HOLD = "REOPENED"   # approvals' held_by for a deferred note a reopen sent to Approvals (owner R14 b)
+REOPENINGS_TABLE = """CREATE TABLE IF NOT EXISTS engagement_reopenings (
+    reopen_id INTEGER PRIMARY KEY AUTOINCREMENT, identity TEXT NOT NULL, closed_at TEXT NOT NULL,
+    closure_reason TEXT NOT NULL, closure_source TEXT NOT NULL, reopened_at TEXT NOT NULL,
+    trigger TEXT NOT NULL, why TEXT NOT NULL, detail TEXT NOT NULL)"""
+
+
+def _closure_rows(database, identities):
+    if not database.execute("SELECT 1 FROM sqlite_master WHERE name='engagement_closures' AND type='table'").fetchone():
+        return []
+    return database.execute("SELECT identity,closed_at,reason,source FROM engagement_closures WHERE identity IN ("
+                            + ",".join("?" for unused in identities) + ") ORDER BY closed_at,identity", identities).fetchall()
+
+
+def closed_by_closure(state, result):
+    """True for an unclaimed reply row a closure stopped: closed by close_outreach or outreach.cycle (no
+    result, or the gate list it was blocked with), closed while waiting for approval with OUTREACH_CLOSED,
+    or blocked by the closure gate."""
+    try:
+        value = json.loads(result) if result else None
+    except ValueError:
+        return False
+    if state == "BLOCKED":
+        return isinstance(value, list) and bool({"OUTREACH_CLOSED", "RECIPIENT_CLOSED"} & set(map(str, value)))
+    if value is None or isinstance(value, list):
+        return True
+    reason = ((value.get("closed_while_awaiting_approval") or {}).get("reason") if isinstance(value, dict) else None)
+    return isinstance(reason, str) and (reason == "OUTREACH_CLOSED" or reason.startswith("OUTREACH_CLOSED: "))
+
+
+def _note_done(result):
+    """A deferred note sequence already counted done (rejected or refused; sequence._settle_refused)."""
+    try:
+        value = json.loads(result) if result else None
+    except ValueError:
+        return True   # unreadable: never re-armed
+    return isinstance(value, dict) and "deferred_note_done" in value
+
+
+def _reopen(database, profile, trigger, why, now, evidence=None):
+    """Reopen the person's closed conversation; the caller owns the transaction. None when not closed.
+
+    Each closure row goes to engagement_reopenings and leaves engagement_closures. The suppression the
+    closure wrote ("Outreach permanently closed: ...") is replaced by the one the person would carry
+    without it: the reply stop their inbound wrote, else "never repeat initial contact", so reopening
+    continues the existing conversation and never allows a new invitation. Every other suppression
+    (historical outreach, exclusions) is untouched. Reply work the closure stopped is re-armed: an
+    unclaimed reply message the closure closed or blocked goes back to PENDING (the newest one only), and
+    so do the follow-ups it closed and the follow-up writer tasks it cancelled, unless they opted out;
+    the next round checks and holds them as usual. The person's held reply decisions move to the front
+    of the next round. The reopening is also the start of a fresh 27-day inactivity window
+    (inactivity_closure.plan reads engagement_reopenings)."""
+    import outreach
+
+    now = timestamp(now or dt.datetime.now(dt.timezone.utc)).isoformat()
+    identities = identity_keys(database, profile)
+    closures = _closure_rows(database, identities)
+    if not closures:
+        return None
+    database.execute(REOPENINGS_TABLE)
+    tables = {row[0] for row in database.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    placeholders = ",".join("?" for unused in identities)
+    suppressions = []
+    for identity, closed_at, reason, source in closures:
+        suppression = None
+        if "suppressions" in tables:
+            row = database.execute("SELECT reason FROM suppressions WHERE identity=?", (identity,)).fetchone()
+            if row and row[0] == CLOSED_SUPPRESSION_PREFIX + reason:
+                stop = database.execute("SELECT state FROM engagement_stops WHERE identity=?", (identity,)).fetchone() \
+                    if "engagement_stops" in tables else None
+                replacement = ("LinkedIn reply stops blind outreach: " + stop[0]) if stop else outreach.SENT_SUPPRESSION
+                database.execute("UPDATE suppressions SET reason=? WHERE identity=?", (replacement, identity))
+                suppression = {"removed": row[0], "replaced_by": replacement}
+        database.execute("DELETE FROM engagement_closures WHERE identity=?", (identity,))
+        suppressions.append(suppression)
+    # Owner R12: a reopen never resets or extends the follow-up limits. The follow-up plan still counts
+    # from the original sequence (next_action reads only the conversation's own events), and a stopped
+    # follow-up goes back only when that plan says this very follow-up is due now: not too late, not
+    # over the limit. A reply from the person (REPLY_REQUIRES_CONTEXT) ends the follow-ups; the reply
+    # path answers it instead.
+    try:
+        planned = next_action(database, "https://" + identities[0], now)
+    except (ValueError, KeyError, TypeError):
+        planned = {}
+
+    def followup_due(ordinal):
+        return (planned.get("state") == "DUE" and not planned.get("blocker") and planned.get("purpose") in ("FOLLOWUP", "URGENT")
+                and ordinal is not None and ordinal == planned.get("ordinal"))
+    rearmed = {"reply_actions": [], "reply_tasks": [], "followup_actions": [], "followup_tasks": [], "first_messages": []}
+    if "outreach_actions" in tables and not opted_out(database, profile):
+        # Newest first (rowid): only the newest reply the closure stopped goes back (owner R5); every
+        # follow-up it stopped goes back (owner R3 a). All of them pass the usual gates and approval mode.
+        for action_id, state, payload, result in database.execute(
+                "SELECT action_id,state,payload,result FROM outreach_actions WHERE identity IN (" + placeholders
+                + ") AND state IN ('CLOSED','BLOCKED') AND claimed_at IS NULL ORDER BY rowid DESC", identities).fetchall():
+            try:
+                action = json.loads(payload)
+                purpose = action.get("purpose")
+            except (ValueError, AttributeError):
+                continue
+            if purpose == "REPLY" and not rearmed["reply_actions"]:
+                kind = "reply_actions"
+            elif purpose in ("FOLLOWUP", "URGENT") and followup_due(action.get("ordinal")):
+                kind = "followup_actions"
+            elif (purpose == "FIRST_MESSAGE" and (action.get("source") or {}).get("kind") == "deferred_note"
+                  and planned.get("purpose") == "FIRST_MESSAGE" and planned.get("state") == "DUE"
+                  and planned.get("deferred_note") is True and not _note_done(result)):
+                # Owner R13: the note owed after a free-account invitation was accepted (sequence's
+                # deferred-note action) goes back when the plan says it is due now; not a follow-up.
+                kind = "first_messages"
+            else:
+                continue
+            if closed_by_closure(state, result):
+                if kind == "first_messages":
+                    # Owner R14 b: a re-armed deferred note always waits for the owner on Approvals, in
+                    # Automatic mode too; approving it sends it (the approval counts as the fresh check).
+                    held = {"awaiting_approval": {"held_at": now, "held_by": REOPENED_HOLD, "evidence": None, "agent_decision": None}}
+                    database.execute("UPDATE outreach_actions SET state='AWAITING_APPROVAL',result=? WHERE action_id=? AND state=? "
+                                     "AND claimed_at IS NULL", (json.dumps(held, sort_keys=True), action_id, state))
+                else:
+                    database.execute("UPDATE outreach_actions SET state='PENDING',result=NULL WHERE action_id=? AND state=? AND claimed_at IS NULL",
+                                     (action_id, state))
+                rearmed[kind].append(action_id)
+    if "workflow_tasks" in tables and not opted_out(database, profile):
+        for task_id, inputs in database.execute("SELECT task_id,inputs FROM workflow_tasks WHERE worker='message_writer' AND status='CANCELLED' "
+                                                "AND blocker='OUTREACH_CLOSED' AND contact_id IN (" + placeholders + ")", identities).fetchall():
+            try:
+                first = json.loads(inputs)[0]
+                ordinal = first.get("ordinal", (first.get("policy") or {}).get("ordinal"))
+            except (ValueError, TypeError, IndexError, KeyError, AttributeError):
+                continue
+            if not followup_due(ordinal):
+                continue
+            database.execute("""UPDATE workflow_tasks SET status='QUEUED',blocker=NULL,next_action=NULL,next_at=?,updated_at=?
+                WHERE task_id=? AND status='CANCELLED'""", (now, now, task_id))
+            workflow_tasks.record(database, task_id, "CONVERSATION_REOPENED", now, {"trigger": trigger, "previous_blocker": "OUTREACH_CLOSED"})
+            rearmed["followup_tasks"].append(task_id)
+    if {"reply_worker_results", "workflow_tasks", "pipeline_routing_sources"} <= tables:
+        # reply_execution.promote retries every completed reply decision without a message each round,
+        # newest first (60 at most): moving these to the front makes them due on the next round.
+        held = database.execute("""SELECT result.task_id FROM reply_worker_results result
+            JOIN workflow_tasks task ON task.task_id=result.task_id
+            JOIN pipeline_routing_sources source ON source.source_key=json_extract(result.handoff,'$.source_key')
+            WHERE task.status='COMPLETE' AND json_extract(source.snapshot,'$.identity') IN (""" + placeholders + """)
+            AND NOT EXISTS (SELECT 1 FROM outreach_actions action WHERE json_extract(action.payload,'$.reply_task_id')=result.task_id)""",
+                                identities).fetchall() if "outreach_actions" in tables else []
+        for (task_id,) in held:
+            database.execute("UPDATE workflow_tasks SET updated_at=? WHERE task_id=?", (now, task_id))
+            workflow_tasks.record(database, task_id, "CONVERSATION_REOPENED", now, {"trigger": trigger})
+            rearmed["reply_tasks"].append(task_id)
+    reopened = []
+    for (identity, closed_at, reason, source), suppression in zip(closures, suppressions):
+        detail = {"evidence": evidence, "suppression": suppression, "rearmed": rearmed}
+        database.execute("""INSERT INTO engagement_reopenings(identity,closed_at,closure_reason,closure_source,reopened_at,
+            trigger,why,detail) VALUES (?,?,?,?,?,?,?,?)""",
+                         (identity, closed_at, reason, source, now, trigger, why, json.dumps(detail, sort_keys=True)))
+        reopened.append({"identity": identity, "closed_at": closed_at, "reason": reason, "source": source})
+    return {"state": "REOPENED", "trigger": trigger, "why": why, "reopened_at": now, "closures": reopened, "rearmed": rearmed}
+
+
+OPTED_OUT_REFUSAL = {"state": "OPTED_OUT"}
+
+
+def opted_out(database, profile):
+    """The person asked not to be contacted: a recorded OPTED_OUT stop, or an opt-out or negative reply on
+    record (the same reading as approvals._stopped and the reply gates)."""
+    identities = identity_keys(database, profile)
+    if database.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='engagement_stops'").fetchone() and database.execute(
+            "SELECT 1 FROM engagement_stops WHERE state='OPTED_OUT' AND identity IN (" + ",".join("?" for unused in identities) + ")",
+            identities).fetchone():
+        return True
+    if not database.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='engagement_events'").fetchone():
+        return False
+    return any(event.get("kind") == "opt_out" or (event.get("inference") or {}).get("sentiment") in {"negative", "opt_out"}
+               for event in events_for(database, profile))
+
+
+def reopen_conversation(database, profile, why, now=None):
+    """The owner's [Reopen conversation] (Networking, Approvals): reopens any closed conversation, whatever
+    closed it, except for someone who opted out (owner R4: refused, {"state": "OPTED_OUT"}, nothing
+    changed). Returns the reopening, or None when it was not closed."""
+    if not isinstance(why, str) or not why.strip():
+        raise ValueError("Reopen reason required")
+    with transaction(database):
+        if not _closure_rows(database, identity_keys(database, profile)):
+            return None
+        if opted_out(database, profile):
+            return dict(OPTED_OUT_REFUSAL)
+        return _reopen(database, profile, REOPENED_BY_OWNER, why, now, {"by": "owner"})
+
+
+def reopen_after_inbound(database, profile, now=None):
+    """A genuine message from the person after a closure made ONLY by the inactivity policy reopens the
+    conversation (owner pick R1 c). Not when any closure row came from elsewhere (the owner's), not when
+    they opted out, and our own messages or an acceptance never count. The caller owns the transaction.
+    Returns the reopening or None."""
+    identities = identity_keys(database, profile)
+    closures = _closure_rows(database, identities)
+    if not closures or any(row[3] != INACTIVITY_CLOSURE_SOURCE for row in closures):
+        return None
+    if opted_out(database, profile):
+        return None
+    closed_at = max(timestamp(row[1]) for row in closures)
+    later = [event for event in events_for(database, profile)
+             if event.get("kind") == "inbound" and event.get("verified") is True
+             and timestamp(event["occurred_at"]) > closed_at]
+    if not later:
+        return None
+    latest = later[-1]
+    return _reopen(database, profile, REOPENED_BY_REPLY, "They wrote again after the conversation closed for inactivity",
+                   now, {"source": latest["source"], "source_id": latest["source_id"], "occurred_at": latest["occurred_at"]})
 
 
 def stop_state(database, profile):

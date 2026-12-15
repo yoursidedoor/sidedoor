@@ -141,6 +141,19 @@ def plan(database, profile, now=None):
             responses.append((occurred, event["kind"]))
         references.append({"source": event["source"], "source_id": event["source_id"],
                            "kind": event["kind"], "occurred_at": event["occurred_at"]})
+    # A reopening starts a fresh 27-day window (owner R2): its time counts as activity.
+    reopens = []
+    if "engagement_reopenings" in tables:
+        identities = engagement.identity_keys(database, profile)
+        for reopened_at, trigger in database.execute("SELECT reopened_at,trigger FROM engagement_reopenings WHERE identity IN ("
+                                                     + ",".join("?" for unused in identities) + ")", identities).fetchall():
+            try:
+                responses.append((engagement.timestamp(reopened_at), "reopened"))
+                reopens.append(engagement.timestamp(reopened_at))
+            except (ValueError, TypeError):
+                return {"state": "UNKNOWN", "identity": key(profile), "blocker": "INVALID_SAVED_REOPENING"}
+            references.append({"source": "engagement_reopenings", "source_id": trigger, "kind": "reopened",
+                               "occurred_at": reopened_at})
     try:
         anchor = stored_anchor(database, profile)
     except (ValueError, KeyError, TypeError):
@@ -173,6 +186,10 @@ def plan(database, profile, now=None):
         due = first + dt.timedelta(days=DAYS)
         result.update(state="DUE" if current >= due else "ACTIVE", due_at=due.isoformat(),
                       second_window_from=first.isoformat())
+    elif reopens and max(reopens) == anchor:
+        # Owner R11 b: after a reopen the policy closes again after 27 quiet days, not 54. The reopen
+        # stands in for the first clean read, so the read at the due date is the closing read.
+        result["second_window_from"] = anchor.isoformat()
     return result
 
 

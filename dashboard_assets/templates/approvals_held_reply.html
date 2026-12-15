@@ -1,0 +1,15 @@
+{# A reply Yoursidedoor wrote that waits only because the conversation is closed (owner R7): who, their
+   message, the reply, why it waits and [Reopen conversation]. #}
+{% set r = item %}{% set f = f or {} %}
+<article class="approval-card approval-refused" id="{{ r.dom }}">
+  <p class="approval-m-head"><strong class="approval-who">{% if r.linkedin %}<a href="{{ r.linkedin }}" rel="noopener noreferrer" target="_blank">{{ r.recipient or "Someone" }}</a>{% else %}{{ r.recipient or "Someone" }}{% endif %}</strong>
+    <span class="chip chip-warning">Not sent yet</span> <span class="chip chip-info">Reply</span></p>
+  {% if r.inbound %}<p class="approval-judge"><span class="muted">They wrote{% if r.at %} {{ v.when(r.at) }}{% endif %}:</span> {{ r.inbound }}</p>{% endif %}
+  <blockquote class="approval-text">{{ r.message }}</blockquote>
+  <p class="muted">{{ r.prompt }}</p>
+  {% if f.text %}<p class="note note-{{ f.tone }}" role="alert">{{ f.text }}</p>{% endif %}
+  <form class="approval-actions" method="post" action="/approvals/held-replies/reopen{{ '?' + v.query if v is defined and v.query }}" hx-post="/approvals/held-replies/reopen{{ '?' + v.query if v is defined and v.query }}" hx-target="closest article" hx-swap="outerHTML">
+    <input type="hidden" name="task_id" value="{{ r.task_id }}">
+    <button class="button" type="submit">Reopen conversation</button>
+  </form>
+</article>
