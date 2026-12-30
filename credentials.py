@@ -87,11 +87,11 @@ LOCKED_EXITS = {36, 51, 128}   # interaction not allowed, auth failed, user canc
 INSTALL_ID = re.compile(r"[0-9a-f]{32}")
 
 LOCKED_TEXT = {
-    "darwin": "Keychain locked: unlock your Mac's keychain and Sidedoor carries on.",
-    "win32": "Windows Credential Manager isn't answering: sign in to Windows again and Sidedoor carries on.",
+    "darwin": "Keychain locked: unlock your Mac's keychain and Yoursidedoor carries on.",
+    "win32": "Windows Credential Manager isn't answering: sign in to Windows again and Yoursidedoor carries on.",
 }
-UNAVAILABLE_TEXT = ("Waiting for your Mac's keychain: Sidedoor can't read your keys from it right now. "
-                    "Sidedoor carries on by itself once it answers.")
+UNAVAILABLE_TEXT = ("Waiting for your Mac's keychain: Yoursidedoor can't read your keys from it right now. "
+                    "Yoursidedoor carries on by itself once it answers.")
 
 
 class Unavailable(OSError):
@@ -566,8 +566,8 @@ def put_file(name, value, home=None):
 
 
 SAVE_LOCKED = "Unlock your keychain, then click Save."
-SAVE_BROKEN = ("Sidedoor can't save to your keychain right now. You can save the key in Sidedoor's folder instead "
-               "(a private file only you can read); Sidedoor moves it into the keychain once it works.")
+SAVE_BROKEN = ("Yoursidedoor can't save to your keychain right now. You can save the key in Yoursidedoor's folder instead "
+               "(a private file only you can read); Yoursidedoor moves it into the keychain once it works.")
 
 
 def save_refusal(home=None):
@@ -863,7 +863,7 @@ def migrate(home=None, log=None):
             for name in NAMES:
                 result[name] = _move(name, home, chosen)
                 if result[name].startswith("kept") and log is not None:
-                    log("Sidedoor kept %s in its folder for now (%s); it tries again at the next start."
+                    log("Yoursidedoor kept %s in its folder for now (%s); it tries again at the next start."
                         % (NAMES[name], result[name][6:]))
             return result
         finally:

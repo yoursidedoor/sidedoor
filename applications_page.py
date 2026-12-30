@@ -100,60 +100,60 @@ CODE_WORDS = {
     "RESUME_UPLOAD_FAILED": "The site did not take the résumé upload.",
     "APPLICATION_BROWSER_SHARED_BUDGET_EXHAUSTED": "Today's compute budget ran out.",
     "APPLICATION_BROWSER_BUSY": "The browser was busy with other work.",
-    "APPLICATION_BROWSER_RUNTIME_MISSING": "Sidedoor's browser is not installed on this computer. Reinstall Sidedoor; it tries again on its own.",
-    "APPLICATION_BROWSER_PROFILE_IN_USE": "Sidedoor's browser window was open, so it could not start its own. It tries again once that window is closed.",
-    "LINKEDIN_CONTACTS_BROWSER_RUNTIME_MISSING": "Sidedoor's browser is not installed on this computer. Reinstall Sidedoor; it tries again on its own.",
-    "LINKEDIN_CONTACTS_BROWSER_PROFILE_IN_USE": "Sidedoor's browser window was open, so it could not start its own. It tries again once that window is closed.",
+    "APPLICATION_BROWSER_RUNTIME_MISSING": "Yoursidedoor's browser is not installed on this computer. Reinstall Yoursidedoor; it tries again on its own.",
+    "APPLICATION_BROWSER_PROFILE_IN_USE": "Yoursidedoor's browser window was open, so it could not start its own. It tries again once that window is closed.",
+    "LINKEDIN_CONTACTS_BROWSER_RUNTIME_MISSING": "Yoursidedoor's browser is not installed on this computer. Reinstall Yoursidedoor; it tries again on its own.",
+    "LINKEDIN_CONTACTS_BROWSER_PROFILE_IN_USE": "Yoursidedoor's browser window was open, so it could not start its own. It tries again once that window is closed.",
     "DESKTOP_BROWSER_PENDING": "The browser has not picked this up yet.",
     "PROVIDER_USAGE_LIMIT_WAIT": "The AI provider's usage limit was reached until its reset.",
     "ANSWERING_RETRY": "Some form answers still need to be written.",
-    "SAME_POSTING_CHECK_PENDING": "Sidedoor is checking that this is not a posting you already applied to.",
+    "SAME_POSTING_CHECK_PENDING": "Yoursidedoor is checking that this is not a posting you already applied to.",
     "SAME_POSTING_AWAITING_SETTLEMENT": "It looks like the same posting as another application that is still being confirmed.",
     "EMAIL_APPLICATION_ADDRESS_UNVERIFIED": "The posting's application email address could not be confirmed.",
     "REQUISITION_MISMATCH": "The application page did not match this posting.",
     "REQUISITION_UNKNOWN": "The posting's job number could not be confirmed.",
-    "IDENTITY_MISMATCH": "The posting moved to another page; Sidedoor is following it.",
+    "IDENTITY_MISMATCH": "The posting moved to another page; Yoursidedoor is following it.",
     # Shown only while a listing-link verdict could not be used (FU11 review I3): state and next step only.
-    "LISTING_LINK_IDENTITY": "The apply link leads to a posting Sidedoor could not confirm is this job. It reads the listing again later.",
-    "INSPECTION_INCOMPLETE": "Sidedoor could not finish reading the posting.",
-    "FORM_REVIEW_INCOMPLETE": "Sidedoor could not finish reading the application form.",
-    "REQUIRED_QUESTIONS_UNKNOWN": "Sidedoor could not read all of the form's questions.",
+    "LISTING_LINK_IDENTITY": "The apply link leads to a posting Yoursidedoor could not confirm is this job. It reads the listing again later.",
+    "INSPECTION_INCOMPLETE": "Yoursidedoor could not finish reading the posting.",
+    "FORM_REVIEW_INCOMPLETE": "Yoursidedoor could not finish reading the application form.",
+    "REQUIRED_QUESTIONS_UNKNOWN": "Yoursidedoor could not read all of the form's questions.",
     "MALFORMED_OR_UNAVAILABLE_EVIDENCE": "The page could not be read properly.",
-    "ELIGIBILITY_UNVERIFIED": "Sidedoor is still checking whether the role fits your search.",
-    "ELIGIBILITY_UNKNOWN": "Sidedoor is still checking whether the role fits your search.",
-    "EMPLOYEE_COUNT_UNVERIFIED": "Sidedoor is still checking the company's size.",
-    "SALARY_UNKNOWN": "Sidedoor is still checking the pay.",
-    "CROSSING_BASE_BAND_UNRESOLVED": "Sidedoor is still checking the pay.",
-    "UNSUPPORTED_OFFICIAL_DESTINATION": "Sidedoor is looking for the employer's own application page.",
-    "APPLICATION_DESTINATION_OR_SCOPE_UNKNOWN": "Sidedoor is looking for the employer's own application page.",
-    "APPLICATION_OFFICIAL_DESTINATION_REQUIRED": "Sidedoor is looking for the employer's own application page.",
-    "APPLICATION_OFFICIAL_IDENTITY_REQUIRED": "Sidedoor is confirming which posting this is.",
-    "APPLICATION_HISTORY_UNKNOWN": "Sidedoor is checking whether you applied here before.",
-    "PRIOR_PROCESS_REQUISITION_UNRESOLVED": "Sidedoor is checking whether you applied here before.",
-    "PRIOR_APPLICATION_IDENTITY_UNRESOLVED": "Sidedoor is checking whether you applied here before.",
-    "APPLICATION_BROWSER_INVESTIGATION_EXHAUSTED": "Sidedoor ran out of tries reading this posting.",
-    "BROWSER_CAPABILITY_UNAVAILABLE": "A browser tool Sidedoor needs was not available.",
+    "ELIGIBILITY_UNVERIFIED": "Yoursidedoor is still checking whether the role fits your search.",
+    "ELIGIBILITY_UNKNOWN": "Yoursidedoor is still checking whether the role fits your search.",
+    "EMPLOYEE_COUNT_UNVERIFIED": "Yoursidedoor is still checking the company's size.",
+    "SALARY_UNKNOWN": "Yoursidedoor is still checking the pay.",
+    "CROSSING_BASE_BAND_UNRESOLVED": "Yoursidedoor is still checking the pay.",
+    "UNSUPPORTED_OFFICIAL_DESTINATION": "Yoursidedoor is looking for the employer's own application page.",
+    "APPLICATION_DESTINATION_OR_SCOPE_UNKNOWN": "Yoursidedoor is looking for the employer's own application page.",
+    "APPLICATION_OFFICIAL_DESTINATION_REQUIRED": "Yoursidedoor is looking for the employer's own application page.",
+    "APPLICATION_OFFICIAL_IDENTITY_REQUIRED": "Yoursidedoor is confirming which posting this is.",
+    "APPLICATION_HISTORY_UNKNOWN": "Yoursidedoor is checking whether you applied here before.",
+    "PRIOR_PROCESS_REQUISITION_UNRESOLVED": "Yoursidedoor is checking whether you applied here before.",
+    "PRIOR_APPLICATION_IDENTITY_UNRESOLVED": "Yoursidedoor is checking whether you applied here before.",
+    "APPLICATION_BROWSER_INVESTIGATION_EXHAUSTED": "Yoursidedoor ran out of tries reading this posting.",
+    "BROWSER_CAPABILITY_UNAVAILABLE": "A browser tool Yoursidedoor needs was not available.",
     "CONDITIONAL_QUESTION_UNANSWERED": "The form asked a question the prepared answers did not cover.",
     "INVALID_SUPPLIED_ANSWER": "The application site didn't accept one of the answers.",
     "BROWSER_INTERACTION_FAILED": "The browser could not work the application form.",
     "FIELD_LIMIT_TOO_SHORT_FOR_FACT": "A form field was too short for one of your details.",
     "PREFLIGHT_TRANSIENT": "A temporary problem came up before submitting.",
-    "SUBMISSION_OUTCOME_UNKNOWN": "Sidedoor could not confirm whether the application went through.",
+    "SUBMISSION_OUTCOME_UNKNOWN": "Yoursidedoor could not confirm whether the application went through.",
     "SUBMISSION_REPORTED_FAILED": "The application page reported a problem after Submit.",
-    "SUBMISSION_OBSERVATION_LOST": "Sidedoor lost track of the submit before seeing the result.",
+    "SUBMISSION_OBSERVATION_LOST": "Yoursidedoor lost track of the submit before seeing the result.",
     # Tries that failed and are retried (owner, 2026-10-25: counted on Failures)
     "APPLICATION_BROWSER_EXECUTOR_FAILED": "The AI running the browser stopped with an error before it finished.",
     "APPLICATION_BROWSER_FAILED": "The browser session stopped with an error before it finished.",
     # V13 (owner, 2026-11-12): the guard stopped the session (browser_runtime.SETUP_STOPPED_CODE).
-    "APPLICATION_BROWSER_SETUP_STOPPED": "Sidedoor stopped this session because its browser could not be set up correctly.",
+    "APPLICATION_BROWSER_SETUP_STOPPED": "Yoursidedoor stopped this session because its browser could not be set up correctly.",
     "APPLICATION_TOOL_LIMIT": "The browser session used all of its allowed steps before it finished.",
     "FORM_UNAVAILABLE": "The application form could not be opened.",
-    "RECONCILED_ABSENT": "The submit try did not go through. Sidedoor checked and found no application at the site.",
+    "RECONCILED_ABSENT": "The submit try did not go through. Yoursidedoor checked and found no application at the site.",
     # Holds that need you
-    "REQUIRED_ELIGIBILITY_ANSWER": "Sidedoor is not sure you can work in this role's location.",
+    "REQUIRED_ELIGIBILITY_ANSWER": "Yoursidedoor is not sure you can work in this role's location.",
     "DESIGNATED_RESUME_MISMATCH": "Your résumé file changed since you set it.",
-    "APPLICATION_AUTHORIZATION_REQUIRED": "Sidedoor is not set to submit applications for you.",
-    "UNKNOWN_REQUIRED_ANSWERS": "The form asks something Sidedoor cannot answer for you.",
+    "APPLICATION_AUTHORIZATION_REQUIRED": "Yoursidedoor is not set to submit applications for you.",
+    "UNKNOWN_REQUIRED_ANSWERS": "The form asks something Yoursidedoor cannot answer for you.",
     "AWAITING_APPLICATION_APPROVAL": "Review mode: this application waits for your approval on Approvals.",
     "APPLICATION_APPROVED": "You approved this application.",
     "APPLICATION_REJECTED_BY_YOU": "You rejected this application on Approvals.",
@@ -161,19 +161,19 @@ CODE_WORDS = {
     "OUTSIDE_CONFIRMED_SCOPE": "Outside your search (level, field, funding stage or location).",
     "CLEARANCE_OR_CITIZENSHIP_REQUIRED": "The role needs US citizenship or a security clearance.",
     "BASE_SALARY_BELOW_RELAXED_FLOOR": "The pay is below your floor.",
-    "SAME_POSTING_AS_EXISTING_JOB": "Same posting as another job Sidedoor already has.",
+    "SAME_POSTING_AS_EXISTING_JOB": "Same posting as another job Yoursidedoor already has.",
     "EXISTING_APPLICATION": "You already applied to this posting.",
     "EXISTING_INTERVIEW": "You are already interviewing for this posting.",
-    "RETRIES_EXHAUSTED": "Sidedoor used all of its tries.",
+    "RETRIES_EXHAUSTED": "Yoursidedoor used all of its tries.",
     "ANSWER_REFUSED_TWICE": "The application site refused the same answer twice.",
-    "ANSWERING_GAVE_UP": "Sidedoor's AI could not fill in the same answers in 7 tries.",
-    "ANSWERING_FAILED": "Sidedoor's AI couldn't enter an answer on the form.",
+    "ANSWERING_GAVE_UP": "Yoursidedoor's AI could not fill in the same answers in 7 tries.",
+    "ANSWERING_FAILED": "Yoursidedoor's AI couldn't enter an answer on the form.",
     "DATE_ORDER_UNCLEAR": "The site's date field doesn't show whether it's day/month or month/day.",
     "FILE_UPLOAD_FAILED_3_TIMES": "The site refused the résumé upload three times.",
     "ACCESS_BLOCKED_3_TIMES": "The site asked for a sign-in or a human check three times.",
     # A job that waited on you behind a sign-in or a human check (E15.T1; access_outcomes.CLOSE_WORDS).
     "ACCESS_ABANDONED_BY_YOU": "You abandoned this application.",
-    "ACCESS_WAITED_7_DAYS": "Sidedoor waited 7 days for you and closed this application.",
+    "ACCESS_WAITED_7_DAYS": "Yoursidedoor waited 7 days for you and closed this application.",
     "ACCESS_SKIPPED_BY_SETTING": "Closed by your setting.",
     "ACCESS_POSTING_CLOSED": "The posting closed while this application waited for you.",
     # Closed with no sign-in or check behind it (owner, 2026-11-14; access_outcomes.PLAIN_CLOSE_REASONS).
@@ -181,34 +181,34 @@ CODE_WORDS = {
     "ABANDONED_BY_YOU": "You abandoned this application.",
     # The AI marked the read's stop final (owner's pick Z1 a, 2026-11-14). The fixed sentence is all the
     # page shows; the AI's own sentence stays in the record (Y2 b).
-    "POSTING_CANNOT_TAKE_APPLICATION": "Sidedoor's AI found this posting cannot take your application.",
+    "POSTING_CANNOT_TAKE_APPLICATION": "Yoursidedoor's AI found this posting cannot take your application.",
     # Seen by the submit session before Submit (Y1 a): closed with no Try again.
     "SITE_SHOWS_ALREADY_APPLIED": "The site shows you already applied.",
-    "APPLICATION_RECOVERY_ABANDONED": "Sidedoor looked into a problem and decided it cannot apply.",
+    "APPLICATION_RECOVERY_ABANDONED": "Yoursidedoor looked into a problem and decided it cannot apply.",
     # Closed by the old rule after failed AI calls, and parked for the user (owner, 2026-11-13, G2, G4).
     # The same sentences as application_recovery.NOT_DECIDED_WORDS and NEEDS_YOU_WORDS (a test holds them equal).
     "APPLICATION_RECOVERY_NOT_DECIDED": "This application was closed. Press Try again if you want this job.",
     "APPLICATION_RECOVERY_NEEDS_YOU": "This application is stuck. Press Try again.",
-    "APPLICATION_COORDINATOR_ATTEMPTS_EXHAUSTED": "Sidedoor ran out of tries working out a problem.",
+    "APPLICATION_COORDINATOR_ATTEMPTS_EXHAUSTED": "Yoursidedoor ran out of tries working out a problem.",
 }
 # Codes that show no reason line under "Waiting for confirmation" (owner, 2026-10-29, L3).
 NO_REASON_WHILE_CONFIRMING = frozenset({"SUBMISSION_OBSERVATION_LOST"})
 # The unreadable-form hold reuses the answers prefix, but nothing was asked: the form could not be read.
 FORM_NOT_READABLE = "UNKNOWN_REQUIRED_ANSWERS:" + decision_transport.FORM_NOT_READABLE_FIELD
-FORM_NOT_READABLE_WORDS = "Sidedoor couldn't read the application form (it may need you signed in, or the page didn't load)."
+FORM_NOT_READABLE_WORDS = "Yoursidedoor couldn't read the application form (it may need you signed in, or the page didn't load)."
 ROUTE_WORDS = {"OWNER": "This application needs you.",
-               "RECONCILE": "Sidedoor is checking whether the application went through.",
-               "RECOVER": "Sidedoor is looking into a problem with this posting.",
-               "ORDINARY": "Sidedoor ran into a problem it will retry."}
+               "RECONCILE": "Yoursidedoor is checking whether the application went through.",
+               "RECOVER": "Yoursidedoor is looking into a problem with this posting.",
+               "ORDINARY": "Yoursidedoor ran into a problem it will retry."}
 # The job's stored next step while Sidedoor's own sign-in step is ahead of it (`access_step._go_on`).
 ACCESS_STEP_WORDS = frozenset({access_step.PLANNED_WORDS, access_step.CONFIRM_WORDS})
 PARKED_TODO = "Press Try again if you want this job."
 # A job held behind its site's profile (another job's questions for the user, or its step still to run).
 PROFILE_HELD_STATE = "Waiting"
 PROFILE_HELD_WORDS = {"ASKED": "Waiting for your answers on Approvals.", "STEP": "Waiting for another application on this site."}
-CLOSED_WORDS = {"INELIGIBLE": "Sidedoor judged this role does not fit your search.",
-                "DUPLICATE": "Sidedoor matched this to an application you already have.",
-                "EXHAUSTED": "Sidedoor stopped trying.", "ABANDONED": "Sidedoor stopped trying."}
+CLOSED_WORDS = {"INELIGIBLE": "Yoursidedoor judged this role does not fit your search.",
+                "DUPLICATE": "Yoursidedoor matched this to an application you already have.",
+                "EXHAUSTED": "Yoursidedoor stopped trying.", "ABANDONED": "Yoursidedoor stopped trying."}
 
 ATTEMPT_WORDS = {"SUBMITTING": "Submitting, outcome being checked", "VERIFIED": "Submitted and confirmed",
                  "CONFIRMED_NOT_SUBMITTED": "Not submitted", "CONSUMED": "Ended", "SUPERSEDED_BY_FACT_REQUEST": "Stopped for a question"}
@@ -451,7 +451,7 @@ def _receipt(state, text):
 # Owner, 2026-10-24: "I only need to apply by myself if it requires authentication or captcha, thats all."
 # Shown only once Sidedoor has stopped on a sign-in or human check; while it still retries, the retry
 # wording stands, so the user is never told to apply by hand while Sidedoor may still submit.
-APPLY_YOURSELF = ("The site needs a sign-in or a human check that Sidedoor can't do. If you want this job, open the "
+APPLY_YOURSELF = ("The site needs a sign-in or a human check that Yoursidedoor can't do. If you want this job, open the "
                   "posting and apply yourself.")
 # Closed by the user's Skip setting (E15.T6): their choice, so nothing about what Sidedoor can't do.
 SKIPPED_TODO = "If you want this job, open the posting and apply yourself."
@@ -466,7 +466,7 @@ def _awaits_answers(row, owner_hold):
 
 # K20: a job whose outcome checks are spent (`overview.outcome_check_spent`): no action asked of anyone.
 SPENT_STATE = "Not confirmed"
-SPENT_TODO = "Sidedoor could not confirm whether this application went through. It will not submit it again."
+SPENT_TODO = "Yoursidedoor could not confirm whether this application went through. It will not submit it again."
 
 
 def group(state, needs_owner):
@@ -495,28 +495,28 @@ def _what_to_do(row, company, route, owner_hold, asked, fmt):
     retry = "Will try again automatically" + (" " + fmt(next_at) if next_at else "") + "."
     if owner_hold and overview.approval_hold(row["blocker"]):
         email = (_route_of(row) == "email")
-        return (("Sidedoor wrote this email application%s. It is sent once you approve it on Approvals."
+        return (("Yoursidedoor wrote this email application%s. It is sent once you approve it on Approvals."
                  % (" to " + _route_of(row, "destination") if _route_of(row, "destination") else "")) if email else
-                "Sidedoor filled this application. It is submitted once you approve it on Approvals.",
+                "Yoursidedoor filled this application. It is submitted once you approve it on Approvals.",
                 APPROVE_HREF, APPROVE_LABEL)
     if state == "BLOCKED" and code == "APPLICATION_APPROVED":
-        return ("You approved this application. Sidedoor submits it on its next round.", None, None)
+        return ("You approved this application. Yoursidedoor submits it on its next round.", None, None)
     if owner_hold:
         if code == overview.PARKED_CODE:
             # Never retried on its own (owner, 2026-11-14): the reason line says why; Try again is beside it.
             return (PARKED_TODO, None, None)
         if row["blocker"] == FORM_NOT_READABLE:
-            return ("Sidedoor couldn't read this form's questions and will not guess them, so it holds this application"
+            return ("Yoursidedoor couldn't read this form's questions and will not guess them, so it holds this application"
                     + (". Answer its note on Approvals." if asked else " and asks you on Approvals."),
                     "/approvals" if asked else None, "Open Approvals" if asked else None)
         if asked and _awaits_answers(row, owner_hold):
-            return ("Answer Sidedoor's question about this application on Approvals.", ANSWER_HREF, ANSWER_LABEL)
+            return ("Answer Yoursidedoor's question about this application on Approvals.", ANSWER_HREF, ANSWER_LABEL)
         if asked:
-            return ("Answer Sidedoor's question about this application on Approvals.", "/approvals", "Open Approvals")
+            return ("Answer Yoursidedoor's question about this application on Approvals.", "/approvals", "Open Approvals")
         if code == "UNKNOWN_REQUIRED_ANSWERS":
             # No open question: the owner answered (or a card expired and is asked again). The job is due
             # again and continues on its own; it must never tell the owner to apply by hand (2026-10-24).
-            return ("Your answers are in. Sidedoor continues this application on its next round, and asks again on "
+            return ("Your answers are in. Yoursidedoor continues this application on its next round, and asks again on "
                     "Approvals if anything is still open.", None, None)
         if code == "REQUIRED_ELIGIBILITY_ANSWER":
             return ("Check the posting. If you can work there, update your work authorization in Settings.",
@@ -525,24 +525,24 @@ def _what_to_do(row, company, route, owner_hold, asked, fmt):
             return ("Upload your résumé again in Settings.", "/settings#resume", "Open Settings")
         if code == "APPLICATION_AUTHORIZATION_REQUIRED":
             # The hold is the `preapproved_applications` setting being off; no dashboard control sets it.
-            return ("Sidedoor's settings do not allow it to submit applications, and there is no switch for this on "
+            return ("Yoursidedoor's settings do not allow it to submit applications, and there is no switch for this on "
                     "the dashboard yet. Contact support@yoursidedoor.com to turn it on.", None, None)
         if CODE_WORDS.get(code):
             # The code's own sentence is the line (owner, 2026-11-14): never the generic one beside it.
             return (CODE_WORDS[code], None, None)
-        return ("Sidedoor is holding this application for the reason above.", None, None)
+        return ("Yoursidedoor is holding this application for the reason above.", None, None)
     if state == "BLOCKED" or state == "RETRY_WAIT":
         return (retry, None, None)
     if state == "WAITING_BROWSER":
-        return ("Sidedoor will continue when the browser is free" + (", next check " + fmt(next_at) if next_at else "") + ".",
+        return ("Yoursidedoor will continue when the browser is free" + (", next check " + fmt(next_at) if next_at else "") + ".",
                 None, None)
     if state in ("SUBMITTING", "RECONCILE") and "never_armed" in row.keys() and row["never_armed"]:
-        return ("Sidedoor stopped before sending this application, so nothing was sent. It will try again "
+        return ("Yoursidedoor stopped before sending this application, so nothing was sent. It will try again "
                 "automatically. Nothing to do.", None, None)
     if state in ("SUBMITTING", "RECONCILE"):
-        return ("Sidedoor is checking whether the application went through. Nothing to do.", None, None)
+        return ("Yoursidedoor is checking whether the application went through. Nothing to do.", None, None)
     if state == "QUEUED":
-        return ("Sidedoor reads the posting on its next round.", None, None)
+        return ("Yoursidedoor reads the posting on its next round.", None, None)
     return (None, None, None)
 
 
@@ -756,7 +756,7 @@ def history(reader, key):
             # One line per answering failure (a repeated retry hold writes no new BLOCKED event).
             streak = detail.get("streak")
             text = ("Try %d failed: " % streak if isinstance(streak, int) and not isinstance(streak, bool)
-                    else "A try failed: ") + "Sidedoor's AI couldn't enter an answer on the form"
+                    else "A try failed: ") + "Yoursidedoor's AI couldn't enter an answer on the form"
         elif event == "OUTREACH_STOPPED":
             why = OUTREACH_STOPPED_WORDS.get(detail.get("outcome_code"))
             text = EVENT_WORDS[event] + (": " + why if why else "")
@@ -861,8 +861,8 @@ def _scope_reason(review):
         quote = next((_text(item.get("quote")) for item in review.get("browser_evidence") or []
                       if isinstance(item, dict) and item.get("pointer") == GEOGRAPHY_POINTER and _text(item.get("quote"))), None)
         if quote:
-            return "The posting says: \u201c%s\u201d Sidedoor judged that doesn't include you." % quote.strip()
-        return "The posting says where candidates must be based, and Sidedoor judged that doesn't include you."
+            return "The posting says: \u201c%s\u201d Yoursidedoor judged that doesn't include you." % quote.strip()
+        return "The posting says where candidates must be based, and Yoursidedoor judged that doesn't include you."
     options = applications.location_options(facts)
     places = [option.get("country") for option in options] if options is not None else [facts.get("country")]
     places = [place for place in places if isinstance(place, str) and place.strip()]
@@ -904,7 +904,7 @@ def closed_reason(reader, key, state, code, closing=None):
         blocks = [block for block in detail.get("blocks") or [] if isinstance(block, dict)]
         if blocks:
             nouns = sorted({ACCESS_NOUNS.get(block.get("code"), "a sign-in or a human check") for block in blocks})
-            return ("The application site asked for %s each of the %d times Sidedoor tried, so nothing was submitted."
+            return ("The application site asked for %s each of the %d times Yoursidedoor tried, so nothing was submitted."
                     % (" or ".join(nouns), len(blocks)))
     if root in ACCESS_CLOSE_CODES or root in PLAIN_CLOSE_CODES:
         return None   # the headline already says why and the to-do line says to apply by hand: once each
@@ -926,7 +926,7 @@ def closed_reason(reader, key, state, code, closing=None):
         detail = overview._json(_latest(reader, "SELECT detail FROM application_events WHERE job_key=? AND event='%s' "
                                         "ORDER BY id DESC LIMIT 1" % applications.DATE_ORDER_EVENT, key)) or {}
         label = _text(detail.get("label"))
-        return ("The site's date field for %s doesn't show whether it's day/month or month/day, so Sidedoor didn't "
+        return ("The site's date field for %s doesn't show whether it's day/month or month/day, so Yoursidedoor didn't "
                 "guess and nothing was submitted. Apply by hand if you want this one."
                 % ("\u201c%s\u201d" % " ".join(label.split()) if label else "one question"))
     note = _host_note(_latest(reader, "SELECT next_action FROM application_jobs WHERE job_key=?", key, "application_jobs"))
@@ -960,7 +960,7 @@ def last_try_reason(reader, key):
 
 # Codes that only say a try ended and another may follow, never why it stopped.
 RETRY_ONLY_CODES = frozenset({"RECONCILED_ABSENT"})
-CLOSED_PROBLEM_WORDS = "Sidedoor ran into a problem it could not get past."
+CLOSED_PROBLEM_WORDS = "Yoursidedoor ran into a problem it could not get past."
 NEEDS_WORDS = {"date": "a date", "number": "a number", "choice": "one of its options", "boolean": "yes or no"}
 
 

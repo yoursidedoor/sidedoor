@@ -203,7 +203,7 @@ class Words(unittest.TestCase):
                   if isinstance(value, dict) and "APPLICATION_BROWSER_EXECUTOR_FAILED" in value]
         self.assertEqual(len(tables), 1)
         words = tables[0][browser_runtime.SETUP_STOPPED_CODE]
-        self.assertEqual(words, "Sidedoor stopped this session because its browser could not be set up correctly.")
+        self.assertEqual(words, "Yoursidedoor stopped this session because its browser could not be set up correctly.")
         self.assertNotEqual(words, tables[0]["APPLICATION_BROWSER_EXECUTOR_FAILED"])
         self.assertNotRegex(words, r"[A-Z]{3,}_[A-Z_]+|\u2014|automation|AI\b")
         self.assertIn(browser_runtime.SETUP_STOPPED_CODE, failures_page.EXTRA_FAILURE_CODES)   # a failed try, counted

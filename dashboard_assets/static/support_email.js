@@ -83,7 +83,7 @@ document.addEventListener("DOMContentLoaded", function () {
       })
       .then(function (answer) {
         if (typeof answer.summary !== "string" && !answer.state) {
-          show(typeof answer.error === "string" ? answer.error : "Sidedoor couldn't build the summary. Try again in a moment.");
+          show(typeof answer.error === "string" ? answer.error : "Yoursidedoor couldn't build the summary. Try again in a moment.");
           button.disabled = false;
           return;
         }
@@ -94,7 +94,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
       })
       .catch(function () {
-        show("Sidedoor couldn't start the email. Try again in a moment.");
+        show("Yoursidedoor couldn't start the email. Try again in a moment.");
         button.disabled = false;
       });
   });

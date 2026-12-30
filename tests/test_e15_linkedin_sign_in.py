@@ -27,9 +27,9 @@ import test_linkedin_contacts as finder
 import workflow_tasks
 
 # Owner, 2026-11-13: the action only, never what Sidedoor does with it; Done says what every card says.
-SIGN_IN_WORDS = "Sidedoor's browser needs you to sign in to LinkedIn."
-CHECK_WORDS = "LinkedIn needs you to do a human check in Sidedoor's browser."
-DONE_WORDS = "Done. Sidedoor carries on from here."
+SIGN_IN_WORDS = "Yoursidedoor's browser needs you to sign in to LinkedIn."
+CHECK_WORDS = "LinkedIn needs you to do a human check in Yoursidedoor's browser."
+DONE_WORDS = "Done. Yoursidedoor carries on from here."
 LINKEDIN_VALUE = "l1nk3d1n-signed-in-cookie-91ab"
 CONFIG = {"linkedin_contacts": {"enabled": True}}
 ADA = "https://www.linkedin.com/in/ada"

@@ -75,7 +75,7 @@ class SetupPageTest(unittest.TestCase):
         # S1a: the license key comes first; L2: the engine step is titled "Codex".
         titles = [page.split('id="step-%d"' % number)[1].split("<h2>")[1].split("</h2>")[0] for number in (1, 2, 6)]
         self.assertEqual(titles, ["License key", "Create your OpenRouter key", "Choose your AI"])   # round 1 (9)
-        self.assertIn("<legend>Which AI Sidedoor uses</legend>", self.client.get("/setup?open=6").text)   # L1
+        self.assertIn("<legend>Which AI Yoursidedoor uses</legend>", self.client.get("/setup?open=6").text)   # L1
         self.assertNotIn("Codex and ChatGPT", page)
         self.assertIn('href="/setup"', page)
         self.assertIn("Setup is not finished: 7 steps left.", self.client.get("/settings").text)
@@ -111,7 +111,7 @@ class SetupPageTest(unittest.TestCase):
         with mock.patch.object(setup_steps.text_model, "_post") as post:
             response = self.client.post("/setup/openrouter", data={"key": "SD-SECRETKEY"}, headers=HTMX)
         post.assert_not_called()   # S2: never sent to OpenRouter
-        self.assertIn("That&#39;s your Sidedoor license key. It goes in the License key step.", response.text)
+        self.assertIn("That&#39;s your license key for Yoursidedoor. It goes in the License key step.", response.text)
         self.assertIn("License key", page.split('id="step-1"')[1].split("</h2>")[0])
 
     def test_a_license_key_pasted_over_a_working_openrouter_key_changes_nothing(self):
@@ -126,7 +126,7 @@ class SetupPageTest(unittest.TestCase):
         self.assertEqual((after["done"], after["locked"]), (before["done"], before["locked"]))
         self.assertEqual(setup_steps.saved_openrouter_key(self.home), OPENROUTER_KEY)
         step = response.split('id="step-2"')[1].split('id="step-3"')[0]
-        notice = step.index("That&#39;s your Sidedoor license key. It goes in the License key step.")
+        notice = step.index("That&#39;s your license key for Yoursidedoor. It goes in the License key step.")
         # Next to the saved key, not in the top message slot; no [Test saved key]: this key passed (B3).
         self.assertLess(step.index("A key is saved, ending in <code>"), notice)
         self.assertNotIn(">Test saved key</button>", step)
@@ -142,8 +142,8 @@ class SetupPageTest(unittest.TestCase):
             setup_page = self.client.post("/setup/openrouter/test", headers=HTMX).text
             settings = self.client.post("/settings/openrouter/test", headers=HTMX).text
         post.assert_not_called()
-        self.assertIn("That&#39;s your Sidedoor license key. It goes in the License key step.", setup_page.split('id="step-3"')[0])
-        self.assertIn("That&#39;s your Sidedoor license key. It goes in License, below.", settings)
+        self.assertIn("That&#39;s your license key for Yoursidedoor. It goes in the License key step.", setup_page.split('id="step-3"')[0])
+        self.assertIn("That&#39;s your license key for Yoursidedoor. It goes in License, below.", settings)
         self.assertEqual(setup_steps.load_state(self.home)["steps"]["openrouter"]["status"], "failed")
 
     def test_gr1_a_saved_untested_key_is_tested_without_retyping(self):
@@ -271,7 +271,7 @@ class SetupPageTest(unittest.TestCase):
         with mock.patch.object(setup_steps.unipile_port, "RelayTransport", return_value=transport):
             status = self.client.get("/setup/linkedin/status", headers={"hx-request": "true"})
             self.assertIn("I'm signed in</button>", status.text)
-            self.assertIn("Open Sidedoor's browser</button>", status.text)
+            self.assertIn("Open Yoursidedoor's browser</button>", status.text)
             self.assertNotIn("Unipile", status.text)   # owner, 2026-11-12: no sentence about where the session goes
             self.assertIn("LinkedIn Premium lets you add a note to invitations.", status.text)   # round 2 (14)
             self.assertNotIn("sign-in page", status.text)   # no second sign-in anywhere
@@ -315,10 +315,10 @@ class SetupPageTest(unittest.TestCase):
     def test_mailbox_banner_points_to_settings_once_setup_is_finished(self):
         setup_steps.record(self.home, "email", "done", "Sign in to a@example.com.", mismatch=True)
         setup_steps.update_state(lambda state: state.update(locked_email="a@example.com"), self.home)
-        self.assertIn('href="/setup?open=8#step-8">Open Sidedoor', self.client.get("/sent").text)   # round 1 (5)
+        self.assertIn('href="/setup?open=8#step-8">Open Yoursidedoor', self.client.get("/sent").text)   # round 1 (5)
         setup_steps.update_state(lambda state: state.update(setup_finished_at="2026-10-21T00:00:00Z"), self.home)
         page = self.client.get("/sent").text
-        self.assertIn('href="/settings#connections">Open Sidedoor', page)
+        self.assertIn('href="/settings#connections">Open Yoursidedoor', page)
         self.assertNotIn('href="/setup', page)
 
     def test_linkedin_recovers_after_a_refused_subscription(self):
@@ -393,7 +393,7 @@ class SetupPageTest(unittest.TestCase):
         self.assertNotIn("Sidedoor is not running", self.client.get("/").text)
         setup_steps.update_state(lambda state: state.update(setup_finished_at="2026-10-21T00:00:00Z"), self.home)
         page = self.client.get("/").text
-        self.assertIn("Sidedoor is not running", page)
+        self.assertIn("Yoursidedoor is not running", page)
         self.assertIn('action="/start"', page)
         self.assertNotIn('href="/setup"', page)
         self.assertNotIn("Setup is not finished", page)
@@ -465,7 +465,7 @@ class SetupPageTest(unittest.TestCase):
             self.assertIn('<span class="chip chip-success">Done</span>', step, number)
             self.assertEqual("step-collapsed" in page.split('id="step-%d"' % number)[0][-80:], number not in (5, 10), number)
         self.assertIn(">Change</a>", page.split('id="step-2"')[1].split("</li>")[0])
-        self.assertIn(">Start Sidedoor</button>", page)   # the current step: Start
+        self.assertIn(">Start Yoursidedoor</button>", page)   # the current step: Start
         opened = self.client.get("/setup/step/2", headers={"hx-request": "true"}).text
         self.assertIn('name="key"', opened)   # [Change] opens it
 
@@ -523,7 +523,7 @@ class SetupPageTest(unittest.TestCase):
 
     def test_round1_before_any_email_check_the_step_says_click_check(self):
         self.unlock_browser_step()
-        setup_steps.record(self.home, "browser", "done", "Sidedoor's browser is closed.")
+        setup_steps.record(self.home, "browser", "done", "Yoursidedoor's browser is closed.")
         step = self.client.get("/setup?open=8").text.split('id="step-8"')[1].split('id="step-9"')[0]
         self.assertNotIn("Click <strong>Check</strong>.", step)   # round 3 (18): the button says it
         self.assertIn(">Check</button>", step)
@@ -647,7 +647,7 @@ class SetupPageTest(unittest.TestCase):
         for key in ("openrouter", "resume", "linkedin", "browser"):
             setup_steps.record(self.home, key, "done", "ok")
         setup_steps.update_state(lambda state: state.update(email_check_passed_at="2026-10-01T00:00:00Z"), self.home)
-        started = lambda home: setup_steps.record(home, "start", "done", "Sidedoor is running.")
+        started = lambda home: setup_steps.record(home, "start", "done", "Yoursidedoor is running.")
         with mock.patch.object(setup_steps, "login_on_continue", return_value=None), \
                 mock.patch.object(setup_steps, "start_scheduler", side_effect=started):
             with mock.patch.object(license_clock, "check_now", return_value="ok") as check:
@@ -769,7 +769,7 @@ class SetupPageTest(unittest.TestCase):
     def test_finished_install_without_a_saved_choice_shows_the_box_off_everywhere(self):
         import progress_share
         self.unlock_start_step()
-        setup_steps.record(self.home, "start", "done", "Sidedoor is running.")
+        setup_steps.record(self.home, "start", "done", "Yoursidedoor is running.")
         setup_steps.update_state(lambda state: state.update(setup_finished_at="2026-10-21T00:00:00Z"), self.home)
         self.assertNotIn(progress_share.SETTING, setup_steps.load_state(self.home))
         self.assertFalse(progress_share.shown(self.home))

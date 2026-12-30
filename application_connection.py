@@ -18,6 +18,10 @@ import workflow_tasks
 # the job on an orchestrator hold instead of counting it as a coordinator failure.
 COORDINATOR_ADMISSION_CAP = 5
 COORDINATOR_CAP_CODE = "APPLICATION_COORDINATOR_ATTEMPTS_EXHAUSTED"
+# The purposes the cap is counted by, each on its own (owner's pick Z3 b, 2026-12-29: sign-in recovery and
+# application recovery each get COORDINATOR_ADMISSION_CAP per job and scope, same number and rule).
+COORDINATOR_PURPOSE = "orchestrator_recovery"
+SIGN_IN_PURPOSE = "sign_in_recovery"
 # What one browser operation books against the daily allowance (equal to
 # application_browser.MAX_SECONDS), and how many a submission books up front
 # (`prepare_submission`: the submit session and its verify).
@@ -229,45 +233,51 @@ class HostedDesktopAdapter(desktop_adapter.DesktopAdapter):
             raise CapacityWait("APPLICATION_BROWSER_SHARED_BUDGET_EXHAUSTED", reset.astimezone(dt.timezone.utc).isoformat())
         self.allocated += operations
 
-    def coordinator_admissions(self, job_key, now=None):
+    def coordinator_admissions(self, job_key, now=None, purpose=COORDINATOR_PURPOSE):
         """Coordinator admissions counted against the cap in the job's CURRENT scope.
 
         Same scope as the inspect cap (`inspect_scope_start`: newest unexpired owner reopen
         grant, last recovery supersession, current contract revision): admissions spent in
         an earlier lifecycle do not starve an owner-authorized reopen of every decision.
-        Nothing is erased; the ledger keeps every admission.
+        Nothing is erased; the ledger keeps every admission. `purpose`: whose admissions (Z3 b): application
+        recovery's (COORDINATOR_PURPOSE) or sign-in recovery's (SIGN_IN_PURPOSE), each counted on its own.
         """
+        import access_recovery
         import application_recovery
         since = inspect_scope_start(self.database, job_key, now or self.clock())
         admissions = sum(in_scope(row[0], since) for row in self.database.execute("""SELECT at FROM application_events
             WHERE job_key=? AND event='BROWSER_CAPACITY_RESERVED'
-            AND json_extract(detail,'$.purpose')='orchestrator_recovery'""", (job_key,)))
+            AND json_extract(detail,'$.purpose')=?""", (job_key, purpose)))
         # Each coordinator call the provider refused for usage used one admission and made no
         # decision; it is not counted (recorded waits, plus failures recorded before the
         # refusal was classified whose saved executor log shows it).
         refused = sum(in_scope(row[0], since) for row in self.database.execute("""SELECT at FROM application_events
-            WHERE job_key=? AND event=? AND json_extract(detail,'$.purpose')='orchestrator_recovery'""",
-            (job_key, provider_limits.EVENT)))
+            WHERE job_key=? AND event=? AND json_extract(detail,'$.purpose')=?""",
+            (job_key, provider_limits.EVENT, purpose)))
         # Nor is a call that got no answer back (owner, 2026-11-13: network, timeout, server error, key):
         # it used an admission and made no decision, so an outage never spends the scope's admissions.
+        # Each purpose's own failure records: sign-in recovery's (`access_recovery`) for its admissions.
+        failed = ((access_recovery.FAILED_EVENT,) * 2 if purpose == SIGN_IN_PURPOSE
+                  else ("APPLICATION_RECOVERY_DECISION_FAILED", application_recovery.HOLD_REVIEW_FAILED_EVENT))
         refused += sum(in_scope(row[0], since) and (provider_limits.decision_limited(json.loads(row[1]))
                                                     or application_recovery.unreachable_record(json.loads(row[1])))
                        for row in self.database.execute(
-            "SELECT at,detail FROM application_events WHERE job_key=? AND event IN (?,?)",
-            (job_key, "APPLICATION_RECOVERY_DECISION_FAILED", application_recovery.HOLD_REVIEW_FAILED_EVENT)))
+            "SELECT at,detail FROM application_events WHERE job_key=? AND event IN (?,?)", (job_key,) + failed))
         return admissions - refused
 
-    def coordinator_cap_reached(self, job_key, now=None):
-        return self.coordinator_admissions(job_key, now) >= COORDINATOR_ADMISSION_CAP
+    def coordinator_cap_reached(self, job_key, now=None, purpose=COORDINATOR_PURPOSE):
+        return self.coordinator_admissions(job_key, now, purpose) >= COORDINATOR_ADMISSION_CAP
 
     def recovery_decision(self, packet):
         import application_recovery_decision
+        import access_recovery
         job_key = packet["job"]["job_key"]
-        if self.coordinator_cap_reached(job_key):
+        purpose = SIGN_IN_PURPOSE if packet.get("recovery_kind") == access_recovery.KIND else COORDINATOR_PURPOSE
+        if self.coordinator_cap_reached(job_key, purpose=purpose):
             raise RuntimeError(COORDINATOR_CAP_CODE)
         self.last_reservation = None
         booked_at = self.clock()
-        self.reserve(1, job_key, seconds_per_operation=30, purpose="orchestrator_recovery")
+        self.reserve(1, job_key, seconds_per_operation=30, purpose=purpose)
         booked = self.last_reservation
         try:
             # The coordinator sees the whole raw résumé text saved at upload (owner, 2026-10-21, E4.T2).
@@ -293,7 +303,7 @@ class HostedDesktopAdapter(desktop_adapter.DesktopAdapter):
                         pass   # a credit that cannot be recorded never changes what the failure is
                 raise
             with self.database:
-                self.provider_waited(job_key, limit.detail(), self.clock(), purpose="orchestrator_recovery",
+                self.provider_waited(job_key, limit.detail(), self.clock(), purpose=purpose,
                                      artifacts=getattr(error, "artifacts", None))
             raise desktop_adapter.ProviderUsageWait("coordinator:" + job_key, limit.next_at) from error
         finally:

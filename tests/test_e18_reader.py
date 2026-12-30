@@ -346,7 +346,7 @@ class TheJoin(unittest.TestCase):
         self.assertIn(">Sign in</button>", page)
         self.assertNotIn("Abandon", page)
         self.assertNotIn("· None", page)
-        for wrong in ("Unipile", "I'm signed in", "Open Sidedoor's browser"):   # the card names its own button only
+        for wrong in ("Unipile", "I'm signed in", "Open Yoursidedoor's browser"):   # the card names its own button only
             self.assertNotIn(wrong, access_cards.LINKEDIN_WORDS)
         # Counted where Needs you is counted (the chip, the tray, the desktop notification).
         counted = self.client.get("/").text
@@ -471,7 +471,7 @@ class CardOnlyWhereASignInHelps(TheJoin):
         import overview_page
         lc = self.lc
         setup = self.setup_steps
-        told = [sentence for unused, sentence, offer, card in self.states() if "Open Sidedoor's browser" in sentence]
+        told = [sentence for unused, sentence, offer, card in self.states() if "Open Yoursidedoor's browser" in sentence]
         # The must-hit control: as recorded, each of these names [I'm signed in] (true where the window opens).
         self.assertGreaterEqual(len(told), 6)
         self.assertTrue(all("I'm signed in" in sentence for sentence in told))

@@ -58,7 +58,7 @@ class Banners(unittest.TestCase):
         banner = provider_limits.banners(self.home)[0]
         self.assertEqual((banner["tone"], banner["action_href"], banner["external"]),
                          ("error", provider_limits.CREDITS_URL, True))
-        self.assertEqual(banner["text"], "Your OpenRouter account is out of credits. Sidedoor's AI work is paused "
+        self.assertEqual(banner["text"], "Your OpenRouter account is out of credits. Yoursidedoor's AI work is paused "
                                          "until you add credits.")
         text_model.complete(self.config, "prompt", transport=WORKED)
         self.assertEqual(texts(self.home), [])
@@ -129,7 +129,7 @@ class Banners(unittest.TestCase):
         self.assertIsNone(provider_limits.check_output(1, line, command=CHATGPT).kind)
         banner = provider_limits.banners(self.home)[0]
         self.assertEqual(banner["tone"], "warning")
-        self.assertTrue(banner["text"].startswith("Your ChatGPT usage limit is reached. Sidedoor pauses its AI work "
+        self.assertTrue(banner["text"].startswith("Your ChatGPT usage limit is reached. Yoursidedoor pauses its AI work "
                                                   "and picks up again at about "), banner["text"])
         self.assertEqual(banner["action_href"], provider_limits.CHATGPT_USAGE_URL)
         openai_auth.succeeded(OPENROUTER)   # an OpenRouter success says nothing about ChatGPT

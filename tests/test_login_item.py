@@ -145,7 +145,7 @@ class MacTest(Base):
         result = login_item.enable()
         self.assertFalse(result["ok"] or result["enabled"])
         self.assertIn("System Settings > General > Login Items", result["message"])
-        self.assertIn("Sidedoor still works when you open it", result["message"])
+        self.assertIn("Yoursidedoor still works when you open it", result["message"])
         self.assertFalse(self.plist.exists())
 
     def test_turning_it_off_inside_the_login_started_process_does_not_stop_it(self):
@@ -199,7 +199,7 @@ class OtherSystemsTest(Base):
                                                    "stale": False})
         self.assertFalse(result["ok"])
         self.assertEqual(result["message"],
-                         "Start at login isn't available on this system yet; Sidedoor still works when you open it.")
+                         "Start at login isn't available on this system yet; Yoursidedoor still works when you open it.")
         self.assertEqual(self.runner.calls, [])
         self.assertFalse((self.user_home / ".config").exists())
 
@@ -296,7 +296,7 @@ class QuitTest(Base):
         setup_steps.update_state(lambda state: state.update(setup_finished_at="2026-10-22T00:00:00Z"), self.home)
         for done in (False, True):
             if done:
-                setup_steps.record(self.home, "start", "done", "Sidedoor is running.")
+                setup_steps.record(self.home, "start", "done", "Yoursidedoor is running.")
             loop = mock.Mock()
             with mock.patch.object(dashboard, "bind", return_value=mock.Mock()), \
                     mock.patch.object(dashboard.uvicorn.Server, "run", return_value=None), \
@@ -316,7 +316,7 @@ class QuitTest(Base):
         setup_steps.update_state(lambda state: state.update(setup_finished_at="2026-10-22T00:00:00Z"), self.home)
         for done in (False, True):  # steps 1-9 done throughout; only Setup's Start (step 10) differs
             if done:
-                setup_steps.record(self.home, "start", "done", "Sidedoor is running.")
+                setup_steps.record(self.home, "start", "done", "Yoursidedoor is running.")
             loop = mock.Mock()
             with mock.patch.object(dashboard, "bind", return_value=mock.Mock()), \
                     mock.patch.object(dashboard.uvicorn.Server, "run", return_value=None), \
@@ -780,7 +780,7 @@ class PagesTest(Base):
         self.assertIn('name="enabled" checked', self.step10(self.client.get("/setup?open=9").text))
         off = self.step10(self.client.post("/setup/login", data={}, headers=HTMX).text)
         self.assertNotIn("checked", off)
-        self.assertIn("Open Sidedoor yourself after you log in", off)
+        self.assertIn("Open Yoursidedoor yourself after you log in", off)
         self.assertFalse(self.plist.exists())
         self.assertEqual([call[1] for call in self.runner.calls if call[1] != "print-disabled"],
                          ["enable", "bootstrap", "bootout"])
@@ -815,7 +815,7 @@ class PagesTest(Base):
                       "step 9 is re-sent with the new state")
 
     def started(self, home=None):
-        return setup_steps.record(home, "start", "done", "Sidedoor is running.")
+        return setup_steps.record(home, "start", "done", "Yoursidedoor is running.")
 
     def test_start_that_registers_goes_to_overview(self):
         real = setup_steps.progress
@@ -908,7 +908,7 @@ class PagesTest(Base):
         with mock.patch.object(login_item, "PLATFORM", "linux"):
             step = self.step10(self.client.get("/setup?open=9").text)
             settings = self.client.get("/settings").text
-        line = "Start at login isn&#39;t available on this system yet; Sidedoor still works when you open it."
+        line = "Start at login isn&#39;t available on this system yet; Yoursidedoor still works when you open it."
         self.assertIn(line, step)
         self.assertNotIn('type="checkbox"', step)
         self.assertIn(line, settings)

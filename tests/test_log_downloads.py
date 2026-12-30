@@ -59,7 +59,7 @@ class LogDownloadsTest(unittest.TestCase):
         self.assertEqual([entry["name"] for entry in errors], ["research.stderr.log"])
         page = self.unlocked("/failures", component="research")
         self.assertIn("Research · Automotive · stage 1, search", page.text)   # L1: one row per operation
-        self.assertNotIn("Old", pages.text_of(page.text).split("What Sidedoor did", 1)[1].split("Runs", 1)[0])
+        self.assertNotIn("Old", pages.text_of(page.text).split("What Yoursidedoor did", 1)[1].split("Runs", 1)[0])
 
     def test_session_names_show_the_job_never_a_raw_id(self):
         database = base.database_with_schema(self.root)
@@ -82,7 +82,7 @@ class LogDownloadsTest(unittest.TestCase):
         page = pages.text_of(self.unlocked("/failures").text)
         self.assertRegex(page, r"Application · Acme Motors, Data Analyst · send try 1 \w{3} \d{1,2} \d{2}:\d{2}")
         self.assertRegex(page, r"Application \w{3} \d{1,2} \d{2}:\d{2}")   # nothing names it: its kind and time
-        files = page.split("What Sidedoor did", 1)[1].split("Runs", 1)[0]
+        files = page.split("What Yoursidedoor did", 1)[1].split("Runs", 1)[0]
         for raw in ("k2x9q7", "3f9a2b7c", ATTEMPT, "eb589cfb23"):
             self.assertNotIn(raw, files)
 

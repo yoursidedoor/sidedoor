@@ -140,8 +140,8 @@ class ThePress(Case):
         """Each thing the product knows is in the way, with its line."""
         import workflow_tasks
         return (
-            (mock.patch.object(attended_submit, "_running", lambda: False), "Start Sidedoor, then open this again."),
-            (mock.patch.object(scheduler_control, "paused", return_value=True), "Start Sidedoor, then open this again."),
+            (mock.patch.object(attended_submit, "_running", lambda: False), "Start Yoursidedoor, then open this again."),
+            (mock.patch.object(scheduler_control, "paused", return_value=True), "Start Yoursidedoor, then open this again."),
             (mock.patch.object(scheduler_loop, "load_config", lambda root=None: {"applications_enabled": False}),
              "Applications are off."),
             (mock.patch.object(scheduler_loop, "load_config",
@@ -191,7 +191,7 @@ class ThePress(Case):
         late = desktop_adapter.later(self.now, attended_submit.OPENING_BOUND_SECONDS + 1)
         self.assertIn("every 1s", attended_submit.step(self.database, self.key, late, FakeLive(), poll=True))   # "Not open yet."
         self.assertEqual(self.attended_row()["state"], attended_submit.REQUESTED)
-        self.assertEqual(attended_submit.STUCK_WORDS, ("Start Sidedoor, then open this again.", "Applications are off.",
+        self.assertEqual(attended_submit.STUCK_WORDS, ("Start Yoursidedoor, then open this again.", "Applications are off.",
                                                        "Out of compute today. Open this again tomorrow."))
 
     def test_a_session_whose_compute_could_not_be_booked_says_so_and_the_job_waits_for_its_card_again(self):

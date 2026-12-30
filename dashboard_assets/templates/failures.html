@@ -47,7 +47,7 @@
 <h1 class="title">Failures and logs</h1>
 {% if hidden %}<p class="note note-warning" role="status">{{ hidden }}</p>{% else %}
 {% set v = view %}
-{% if v.unreadable %}<p class="note note-warning fail-unreadable" role="status">Sidedoor couldn't read its records.</p>{% endif %}
+{% if v.unreadable %}<p class="note note-warning fail-unreadable" role="status">Yoursidedoor couldn't read its records.</p>{% endif %}
 
 <section id="needs-you" class="fail-section" aria-labelledby="needs-you-title">
   <h2 id="needs-you-title">Needs you</h2>
@@ -68,7 +68,7 @@
 
 {% if v.nothing %}
 <div id="scheduler" class="card empty fail-nothing">
-  <p>Nothing has failed. When something goes wrong, it shows here with what Sidedoor does next.</p>
+  <p>Nothing has failed. When something goes wrong, it shows here with what Yoursidedoor does next.</p>
 </div>
 {% else %}
 {% for s in v.sections %}
@@ -95,7 +95,7 @@
 {% endfor %}
 {% if not (v.sections | selectattr("key", "equalto", "scheduler") | list) %}
 <section id="scheduler" class="fail-section" aria-labelledby="scheduler-title">
-  <h2 id="scheduler-title">Sidedoor itself</h2>
+  <h2 id="scheduler-title">Yoursidedoor itself</h2>
   <p class="muted">Nothing failed here.</p>
 </section>
 {% endif %}
@@ -111,7 +111,7 @@
 
 <section id="checks" class="fail-section" aria-labelledby="checks-title">
   <h2 id="checks-title">Checks</h2>
-  <p class="muted">Check every part Sidedoor needs. Nothing is sent anywhere.</p>
+  <p class="muted">Check every part Yoursidedoor needs. Nothing is sent anywhere.</p>
   <p><a class="button button-quiet" href="/failures/doctor">Run checks</a></p>
 </section>
 
@@ -119,8 +119,8 @@
 <section id="run" class="fail-section" aria-labelledby="run-title">
   {% set rv = run_view %}
   <h2 id="run-title">{% if rv.missing %}This run's records{% else %}{{ rv.title }}{% endif %}</h2>
-  {% if rv.missing %}<p class="muted">Sidedoor has no records for this run (they may have been removed after their time limit).</p>{% else %}
-  <p class="muted">What Sidedoor recorded for this run, newest first, with secrets removed. <a href="/failures#logs">Back to all logs</a></p>
+  {% if rv.missing %}<p class="muted">Yoursidedoor has no records for this run (they may have been removed after their time limit).</p>{% else %}
+  <p class="muted">What Yoursidedoor recorded for this run, newest first, with secrets removed. <a href="/failures#logs">Back to all logs</a></p>
   {% if rv.records %}<pre class="log-lines run-records">{% for r in rv.records %}{% if r.at %}{{ rv.when(r.at) }}  {% endif %}{{ r.text }}
 {% endfor %}</pre>{% endif %}
   {% if rv.records_paging and rv.records_paging.pages > 1 %}{% if rv.records_paging.page == 1 %}<p class="muted">And {{ rv.records_paging.total - rv.records | length }} older records.</p>{% endif %}{{ pager(rv.records_paging, "run", "Records", "records_page") }}{% endif %}
@@ -173,8 +173,8 @@
   </form>
   <p><a class="button button-quiet" href="/failures/support.zip">Download for a support issue</a>
     <span class="muted">A .zip of every log and report from the last 2 days, with saved keys removed. Send it to support when asked.</span></p>
-  <h3 id="files-title">What Sidedoor did</h3>
-  <p class="muted">One row for each thing Sidedoor did, newest first. Open a row to see its files. Download gives all of them in one .zip, with saved keys removed.</p>
+  <h3 id="files-title">What Yoursidedoor did</h3>
+  <p class="muted">One row for each thing Yoursidedoor did, newest first. Open a row to see its files. Download gives all of them in one .zip, with saved keys removed.</p>
   <form class="log-filters log-find" method="post" action="/failures/find">
     {% if l.component != "all" %}<input type="hidden" name="component" value="{{ l.component }}">{% endif %}
     {% if l.day %}<input type="hidden" name="day" value="{{ l.day }}">{% endif %}
@@ -193,6 +193,7 @@
       <details>
         <summary><span class="log-op-label">{{ op.label }}</span> <span class="muted log-op-when">{{ op.when }}</span>{% if op.outcome %} <span class="log-op-outcome">{{ op.outcome }}</span>{% endif %}
           {% if op.files or op.records %}<a class="button button-quiet log-op-download" href="/failures/operation.zip?id={{ op.id | urlencode }}" aria-label="Download the files of {{ op.label }}, {{ op.when }}">Download</a>{% endif %}</summary>
+        {% if op.href %}<p><a href="{{ op.href }}">See the log</a></p>{% endif %}
         {% if op.files %}
         <table class="metrics-table log-files-table">
           <thead><tr><th scope="col">File</th><th scope="col">Written</th><th scope="col"><span class="visually-hidden">Download</span></th></tr></thead>
@@ -200,7 +201,7 @@
             <tr><td>{{ file.label }}</td><td>{{ file.when }}</td><td><a class="button button-quiet" href="/failures/file?id={{ file.id | urlencode }}" aria-label="Download {{ file.label }}">Download</a></td></tr>
           {% endfor %}</tbody>
         </table>
-        {% elif op.records %}<p class="muted">Sidedoor keeps no files for this. Download gives its saved records, with saved keys removed.</p>
+        {% elif op.records %}<p class="muted">Yoursidedoor keeps no files for this. Download gives its saved records, with saved keys removed.</p>
         {% else %}<p class="muted">Its files are no longer on this computer.</p>{% endif %}
       </details>
     </li>

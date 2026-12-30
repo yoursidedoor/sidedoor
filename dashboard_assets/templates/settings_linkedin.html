@@ -21,7 +21,7 @@
   {% elif signin %}
   <div class="actions">
     {% if l.offer == "sent" %}<button class="button" type="button" hx-get="/settings/linkedin/status" hx-target="#connection-linkedin" hx-swap="outerHTML">Check again</button>{% endif %}
-    <form method="post" action="/settings/linkedin/open" hx-post="/settings/linkedin/open" hx-target="#connection-linkedin" hx-swap="outerHTML"><button class="button" type="submit">Open Sidedoor's browser</button></form>
+    <form method="post" action="/settings/linkedin/open" hx-post="/settings/linkedin/open" hx-target="#connection-linkedin" hx-swap="outerHTML"><button class="button" type="submit">Open Yoursidedoor's browser</button></form>
     <form method="post" action="/settings/linkedin/connect" hx-post="/settings/linkedin/connect" hx-target="#connection-linkedin" hx-swap="outerHTML" hx-disabled-elt="find button"><button class="button button-highlight" type="submit">I'm signed in</button> <span class="htmx-indicator muted">Connecting...</span></form>
   </div>
   {% if x.live_view %}<div class="access-step" hx-get="/settings/linkedin/status?after=done" hx-trigger="live-view-done" hx-target="#connection-linkedin" hx-swap="outerHTML">{{ x.live_view|safe }}</div>{% endif %}

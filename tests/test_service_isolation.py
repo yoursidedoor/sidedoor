@@ -32,10 +32,11 @@ class ServiceIsolationTests(unittest.TestCase):
         self.assertEqual(inbox.call_count, 2)
         report.assert_called_once()
         notifications.assert_called_once()
-        # 11 worker steps complete: the posting-judge step joined the service cycle on
-        # 2026-09-24, the applications step left it on 2026-10-02 (its own job) and the learning
-        # step (source-bound-outcomes) was removed on 2026-10-22.
-        self.assertEqual(self.database.execute("SELECT COUNT(*) FROM workflow_tasks WHERE status='COMPLETE'").fetchone()[0], 11)
+        # 12 worker steps complete: the posting-judge step joined the service cycle on
+        # 2026-09-24, the applications step left it on 2026-10-02 (its own job), the learning
+        # step (source-bound-outcomes) was removed on 2026-10-22 and the follow-ups after a reply
+        # step (guarded-conversation-nudges, E21) joined on 2026-12-28.
+        self.assertEqual(self.database.execute("SELECT COUNT(*) FROM workflow_tasks WHERE status='COMPLETE'").fetchone()[0], 12)
         self.assertEqual(result["new_contact_execution"]["state"], "DISABLED")
         self.assertEqual(result["due_followups"]["state"], "DISABLED")
 

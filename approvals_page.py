@@ -74,13 +74,15 @@ LIST_SIZES = {"messages": PAGE_SIZE, "applications": APPLICATION_LIMIT, "refused
 AUDIT_SCAN = 50             # DECISION rows read per card (newest first) to find the hold's verdict
 PURPOSE_WORDS = {"INVITE": "Invitation note", "PREPARE_CAMPAIGN": "Invitation note",
                  "INITIAL": "First message", "FIRST_MESSAGE": "First message after they accepted",
-                 "FOLLOWUP": "Follow-up", "URGENT": "Follow-up", "REPLY": "Reply"}
+                 "FOLLOWUP": "Follow-up", "URGENT": "Follow-up", "REPLY": "Reply",
+                 # E21 (owner K2 a): a follow-up after the contact replied is a "Follow-up" too.
+                 "NUDGE": "Follow-up"}
 # E14 (owner, 2026-11-10): one label at a time. (URL value, chip words, the message purposes it narrows
 # Messages waiting to); a label without purposes is a section of its own. Any other value reads as All.
 LABELS = (("all", "All", None),
           ("invitation-notes", "Invitation notes", ("INVITE", "PREPARE_CAMPAIGN")),
           ("first-messages", "First messages", ("INITIAL", "FIRST_MESSAGE")),
-          ("follow-ups", "Follow-ups", ("FOLLOWUP", "URGENT")),
+          ("follow-ups", "Follow-ups", ("FOLLOWUP", "URGENT", "NUDGE")),
           ("replies", "Replies", ("REPLY",)),
           ("applications", "Applications", None),
           # E15.T2 (owner, 2026-11-13): the applications waiting on a sign-in or a human check; its
@@ -112,10 +114,10 @@ GATE_WORDS = {
 # Owner-approved copy, 2026-11-06. A read that failed for a moment (outreach.cycle writes
 # INSPECTION_RETRY_WAIT; PROVIDER_SNAPSHOT_INCOMPLETE waits on a later read too), a LinkedIn session
 # or setup hold, and a message whose send result is not known yet.
-PROVIDER_WAIT = "LinkedIn didn't respond. Sidedoor will try again automatically."
-RECONNECT = "Reconnect LinkedIn in Settings. Sidedoor sends it after that."
+PROVIDER_WAIT = "LinkedIn didn't respond. Yoursidedoor will try again automatically."
+RECONNECT = "Reconnect LinkedIn in Settings. Yoursidedoor sends it after that."
 LICENSE = "Your license needs attention. Open Settings, then License."
-CHECKING_SENT = "Checking whether this was sent. Sidedoor won't send it twice."
+CHECKING_SENT = "Checking whether this was sent. Yoursidedoor won't send it twice."
 GATE_WORDS.update({
     "INSPECTION_RETRY_WAIT": PROVIDER_WAIT,
     "PROVIDER_SNAPSHOT_INCOMPLETE": PROVIDER_WAIT,
@@ -123,11 +125,11 @@ GATE_WORDS.update({
     "SENDER_NOT_READY": RECONNECT,       # outreach.provider_gates: the HeyReach LinkedIn sender is not signed in
     "UNRESOLVED_ACTION_NO_RETRY": CHECKING_SENT,
 })
-GENERIC_GATE = "Sidedoor couldn't send this. Dismiss it, or email support@yoursidedoor.com."
-FORM_NOT_READABLE_WORDS = ("Sidedoor cannot read this application form. Make it readable (sign in to the employer's "
-                           "application site in Sidedoor's browser, or check the form loads there), then answer with "
-                           "a short note and Sidedoor reads the form again.")
-BUSY = "Sidedoor is busy with another task. Try again in a moment."
+GENERIC_GATE = "Yoursidedoor couldn't send this. Dismiss it, or email support@yoursidedoor.com."
+FORM_NOT_READABLE_WORDS = ("Yoursidedoor cannot read this application form. Make it readable (sign in to the employer's "
+                           "application site in Yoursidedoor's browser, or check the form loads there), then answer with "
+                           "a short note and Yoursidedoor reads the form again.")
+BUSY = "Yoursidedoor is busy with another task. Try again in a moment."
 FLASH_COOKIE = "sidedoor_approvals_flash"   # a plain "Send these N" post's result line, shown once after its redirect
 
 
@@ -260,7 +262,7 @@ def card_of(database, item):
             "linkedin": linkedin_url(item["profile"]), "why": why, "text": text, "length": len(text), "limit": item["limit"],
             "judge": judge_verdict(database, item["action_id"], item["evidence"] if item["stage"] == "MESSAGE" else None,
                                    held.get("agent_decision")),
-            "conversation": conversation(database, action) if item["purpose"] == "REPLY" else [],
+            "conversation": conversation(database, action) if item["purpose"] in ("REPLY", "NUDGE") else [],
             "edited": edited, "held_at": overview_page._utc(item["held_at"]) if item["held_at"] else None,
             # Not Premium (owner, 2026-10-27): the invitation goes without its note, the note after they accept.
             "note_after_accept": item["purpose"] == "INVITE" and not _premium()}
@@ -498,7 +500,7 @@ def questions(database, now, only=None, page=1):
                       "required": bool(required) and not operational, "hint": None if operational else hint,
                       "site_reason": None if operational else site_reason,
                       # Sidedoor's own note (3 identical answering failures) is not a site refusal.
-                      "own_note": site_reason == applications.ANSWERING_CARD_REASON,
+                      "own_note": site_reason in (applications.ANSWERING_CARD_REASON, *applications.EARLIER_ANSWERING_CARD_REASONS),
                       # Abandon the card's job (owner, 2026-11-16), where the write path would close it.
                       "abandon": _may_abandon(database, known_job),
                       "expires": expires})
@@ -630,7 +632,7 @@ def cleaned(text):
     text = re.sub(r"(?:[/:]\s*){2,}", ": ", text)
     if len(text) > NOTICE_CHARACTERS:
         text = text[:NOTICE_CHARACTERS - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "\u2026"
-    return text or "A notice from Sidedoor."
+    return text or "A notice from Yoursidedoor."
 
 
 def _daily(database, day):
@@ -673,17 +675,17 @@ def notice_view(database, event_key, message, at):
             if _has(database, "user_decisions") else None
         job = _job_of(database, row[0] + ":") if row and row[0] else None
         what = " about " + _named(job) if job else ""
-        return dict(found, text="Sidedoor asked you a question" + what + ".", href="/approvals#questions", link="See questions")
+        return dict(found, text="Yoursidedoor asked you a question" + what + ".", href="/approvals#questions", link="See questions")
     job = _job_of(database, key)
     if job is None:
         if ":HUMAN_CHECK:" in key:
-            return dict(found, text="A site asked for a human check (a CAPTCHA) while Sidedoor was applying.")
+            return dict(found, text="A site asked for a human check (a CAPTCHA) while Yoursidedoor was applying.")
         return dict(found, text=cleaned(message))
     rest = key[len(job[0]) + 1:]
     if rest == "submitted":
         text = "Application submitted and confirmed."
     elif rest.startswith("HUMAN_CHECK:"):
-        text = "A site asked for a human check (a CAPTCHA) while Sidedoor was applying."
+        text = "A site asked for a human check (a CAPTCHA) while Yoursidedoor was applying."
     else:
         text = _code_words(rest)
     return dict(found, text=_named(job) + ": " + text, href=_job_href(job[0]), link="See the application")
@@ -1086,9 +1088,9 @@ def register(app, templates, layout, *, home, root, config):
             # next hourly turn (a run already going takes it after its current list).
             import scheduler_loop
             scheduler_loop.run_soon("applications")
-            return reply({}, {"tone": "success", "text": ("Approved. Sidedoor sends this email application on its next "
+            return reply({}, {"tone": "success", "text": ("Approved. Yoursidedoor sends this email application on its next "
                                                           "round, which starts now." if email else
-                                                          "Approved. Sidedoor submits this application with these answers "
+                                                          "Approved. Yoursidedoor submits this application with these answers "
                                                           "on its next round, which starts now.")})
         if state == "REJECTED":
             return reply({}, {"tone": "success", "text": "Rejected. This application will never be "

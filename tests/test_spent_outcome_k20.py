@@ -56,7 +56,7 @@ class SpentOutcomeChecks(unittest.TestCase):
                                           lambda moment: str(moment))
         self.assertEqual((view["state"], view["todo"], view["todo_href"], view["needs_you"], view["group"], view["problem"]),
                          ("Not confirmed", applications_page.SPENT_TODO, None, False, "progress", None))
-        self.assertEqual(view["todo"], "Sidedoor could not confirm whether this application went through. "
+        self.assertEqual(view["todo"], "Yoursidedoor could not confirm whether this application went through. "
                                        "It will not submit it again.")
         self.assertNotIn("—", view["todo"])
 

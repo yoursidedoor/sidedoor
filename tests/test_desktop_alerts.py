@@ -124,7 +124,7 @@ class Rules(Case):
         with mock.patch.object(notifications, "_desktop_post", None):
             self.watcher = self.make(tray=False)
             self.items = [red(), amber()]
-            self.extra = [{"key": "update:9.9.9", "tone": "info", "title": "Your Sidedoor", "text": "Sidedoor 9.9.9 is available.",
+            self.extra = [{"key": "update:9.9.9", "tone": "info", "title": "Yoursidedoor", "text": "Yoursidedoor 9.9.9 is available.",
                            "href": None, "once": True}]
             self.needs = dict(NO_NEEDS, questions=2)
             before = desktop_alerts.load(self.home)
@@ -132,7 +132,7 @@ class Rules(Case):
                 self.assertEqual(self.tick(DAY), [])
             self.assertEqual(desktop_alerts.load(self.home), before)
         self.watcher = self.make()
-        self.assertEqual(self.tick(), [("Your Sidedoor", "4 things need attention in Sidedoor", "/")])
+        self.assertEqual(self.tick(), [("Yoursidedoor", "4 things need attention in Yoursidedoor", "/")])
 
     def test_u1_the_watcher_waits_for_a_way_to_post_before_its_first_check(self):
         checks = []
@@ -239,7 +239,7 @@ class Rules(Case):
         self.watcher = self.make(combine_over=1)
         self.known()
         self.items = [red(), amber()]
-        self.assertEqual(self.tick(), [("Your Sidedoor", "2 things need attention in Sidedoor", "/")])
+        self.assertEqual(self.tick(), [("Yoursidedoor", "2 things need attention in Yoursidedoor", "/")])
         self.items = [red(), amber(), red("OpenRouter", "Out of credits")]
         self.assertEqual([title for title, _, _ in self.tick()], ["OpenRouter"])   # one alone keeps its own page
         with mock.patch.object(desktop_alerts.os, "name", "nt"):
@@ -248,15 +248,15 @@ class Rules(Case):
     def test_u6_things_need_you_counts_what_waits(self):
         self.known()
         self.needs = dict(NO_NEEDS, questions=2, messages=3, notes=1)
-        self.assertEqual(self.tick(), [("Your Sidedoor", "6 things need you", "/")])
+        self.assertEqual(self.tick(), [("Yoursidedoor", "6 things need you", "/")])
         self.assertEqual(self.watcher.total, 6)              # the tray's number
-        self.assertEqual(tray.count_title(self.watcher.total), "Your Sidedoor: 6 things need you")
+        self.assertEqual(tray.count_title(self.watcher.total), "Yoursidedoor: 6 things need you")
 
     def test_rule_3_three_arriving_together_are_one_notification(self):
         self.known()
         self.items = [red(), amber()]
         self.needs = dict(NO_NEEDS, questions=1)
-        self.assertEqual(self.tick(), [("Your Sidedoor", "3 things need attention in Sidedoor", "/")])
+        self.assertEqual(self.tick(), [("Yoursidedoor", "3 things need attention in Yoursidedoor", "/")])
         self.assertEqual(self.tick(), [])
 
     def test_two_arriving_together_stay_two(self):
@@ -298,10 +298,10 @@ class Rules(Case):
         self.known()
 
         def update(version):
-            return {"key": "update:" + version, "tone": "info", "title": "Your Sidedoor",
-                    "text": "Sidedoor %s is available." % version, "href": None, "once": True}
+            return {"key": "update:" + version, "tone": "info", "title": "Yoursidedoor",
+                    "text": "Yoursidedoor %s is available." % version, "href": None, "once": True}
         self.extra = [update("0.5.0")]
-        self.assertEqual(self.tick(), [("Your Sidedoor", "Sidedoor 0.5.0 is available.", "/")])
+        self.assertEqual(self.tick(), [("Yoursidedoor", "Yoursidedoor 0.5.0 is available.", "/")])
         self.assertEqual(self.tick(DAY), [])
         self.extra = []                                       # dismissed, then offered again
         self.tick()
@@ -485,10 +485,10 @@ class Rules(Case):
         real = self.watcher.provider.post
         self.watcher.provider = notifications.Desktop(post=lambda *a: answers.pop() if answers else real(*a))
         self.items = [amber()]
-        self.extra = [{"key": "update:9.9.9", "tone": "info", "title": "Your Sidedoor", "text": "Sidedoor 9.9.9 is available.",
+        self.extra = [{"key": "update:9.9.9", "tone": "info", "title": "Yoursidedoor", "text": "Yoursidedoor 9.9.9 is available.",
                        "href": None, "once": True}]
         self.assertEqual(self.tick(), [])                    # the tray was stopping: neither was shown
-        self.assertEqual([text for _, text, _ in self.tick()], ["Email check not done yet.", "Sidedoor 9.9.9 is available."])
+        self.assertEqual([text for _, text, _ in self.tick()], ["Email check not done yet.", "Yoursidedoor 9.9.9 is available."])
         self.assertEqual(self.tick(), [])
         self.assertEqual(self.tick(DAY), [])                 # once each
 
@@ -542,7 +542,7 @@ class Rules(Case):
                                                              "action_href": "/setup"}, delay=desktop_alerts.SETUP_SECONDS)]
         self.assertEqual(self.tick(), [])
         self.assertEqual(self.tick(12 * HOUR), [])
-        self.assertEqual(self.tick(12 * HOUR), [("Your Sidedoor", "Setup is not finished: 3 steps left.", "/setup")])
+        self.assertEqual(self.tick(12 * HOUR), [("Yoursidedoor", "Setup is not finished: 3 steps left.", "/setup")])
         self.assertEqual(self.tick(DAY), [])
 
     def test_no_tray_means_unavailable(self):
@@ -720,16 +720,16 @@ class TrayDelivery(unittest.TestCase):
         self.assertFalse(made.notify("T", "B", "/", platform="win32"))
 
     def test_the_count_shows_in_the_hover_text_and_not_at_zero(self):
-        self.assertEqual(tray.count_title(0), "Your Sidedoor")
-        self.assertEqual(tray.count_title(1), "Your Sidedoor: 1 thing needs you")
-        self.assertEqual(tray.count_title(4), "Your Sidedoor: 4 things need you")
+        self.assertEqual(tray.count_title(0), "Yoursidedoor")
+        self.assertEqual(tray.count_title(1), "Yoursidedoor: 1 thing needs you")
+        self.assertEqual(tray.count_title(4), "Yoursidedoor: 4 things need you")
         made, actions = self.icon()
         actions.waiting.return_value = 4
         made._refresh_waiting()
-        self.assertEqual(made.icon.title, "Your Sidedoor: 4 things need you")
+        self.assertEqual(made.icon.title, "Yoursidedoor: 4 things need you")
         actions.waiting.return_value = 0
         made._refresh_waiting()
-        self.assertEqual(made.icon.title, "Your Sidedoor")
+        self.assertEqual(made.icon.title, "Yoursidedoor")
 
 
 @unittest.skipUnless(DASHBOARD, "fastapi/httpx not installed")

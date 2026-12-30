@@ -150,7 +150,7 @@ class GatherTest(unittest.TestCase):
         self.assertFalse(spent["needs_you"])
         self.assertEqual((spent["state"], spent["todo"], spent["todo_href"], spent["problem"]),
                          ("Not confirmed", applications_page.SPENT_TODO, None, None))
-        self.assertNotIn("tell Sidedoor", spent["todo"])     # no control behind it (owner, 2026-10-22)
+        self.assertNotIn("tell Yoursidedoor", spent["todo"])     # no control behind it (owner, 2026-10-22)
         login = jobs["login-1"]
         self.assertFalse(login["needs_you"])
         self.assertEqual(login["state"], "Waiting to retry")
@@ -177,7 +177,7 @@ class GatherTest(unittest.TestCase):
         jobs = {key: item["todo"] for key, item in views.items()}
         self.assertIn("nothing was sent", jobs["stopped"])
         self.assertIn("try again", jobs["stopped"])
-        self.assertEqual(jobs["maybe-sent"], "Sidedoor is checking whether the application went through. Nothing to do.")
+        self.assertEqual(jobs["maybe-sent"], "Yoursidedoor is checking whether the application went through. Nothing to do.")
         self.assertEqual(views["stopped"]["state"], "Waiting to retry")
         self.assertEqual(views["maybe-sent"]["state"], "Waiting for confirmation")
 
@@ -248,7 +248,7 @@ class GatherTest(unittest.TestCase):
         self.assertEqual((jobs["bad"]["company"], jobs["bad"]["role"]), ("acme robotics", "Role not recorded"))
         self.assertEqual(jobs["bad"]["receipt"]["words"], "Receipt not readable")
         self.assertEqual(jobs["bad"]["attempts"], [{"at": None, "outcome": "Ended"}])
-        self.assertEqual(jobs["odd"]["problem"], "Sidedoor ran into a problem it will retry.")
+        self.assertEqual(jobs["odd"]["problem"], "Yoursidedoor ran into a problem it will retry.")
         detail = self.gather(job="bad")["job"]
         self.assertEqual(detail["history"][0]["text"], "Held")
         self.assertEqual(detail["verdict"]["words"], applications_page.ELIGIBLE_WORDS)
@@ -332,7 +332,7 @@ class GatherTest(unittest.TestCase):
         duplicate = self.gather(job="dup")["job"]
         self.assertEqual(duplicate["closing"], {"other": "Acme Robotics, Robotics Engineer (Remote)", "other_key": "original",
                                                  "reason": "Same title and job id."})
-        self.assertEqual(duplicate["history"][0]["text"], "Closed as a duplicate: Same posting as another job Sidedoor already has.")
+        self.assertEqual(duplicate["history"][0]["text"], "Closed as a duplicate: Same posting as another job Yoursidedoor already has.")
         out = self.gather(job="out")["job"]
         self.assertEqual(out["closed"], applications_page.CODE_WORDS["OUTSIDE_CONFIRMED_SCOPE"])
         self.assertIn({"topic": "Location", "fits": False, "reason": "Onsite in Seattle, which you excluded."}, out["verdict"]["reasons"])
@@ -381,11 +381,11 @@ class GatherTest(unittest.TestCase):
         db.commit()
         expected = {
             "scope": "A staff role, above your target levels.",
-            "geo": "The posting says: \u201c" + hubs + "\u201d Sidedoor judged that doesn't include you.",
+            "geo": "The posting says: \u201c" + hubs + "\u201d Yoursidedoor judged that doesn't include you.",
             "shut": "The posting says the role is no longer open.",
             "abroad": "The role is in DE, outside the countries in your search.",
             "citizen": "The posting requires US citizenship, which your recorded answers do not meet.",
-            "walled": "The application site asked for a human check or a sign-in each of the 3 times Sidedoor tried, so nothing was submitted.",
+            "walled": "The application site asked for a human check or a sign-in each of the 3 times Yoursidedoor tried, so nothing was submitted.",
             "recovered": "The posting now redirects to the careers home page.",
             "uploads": "The site did not take the résumé or a required file in 3 tries, each stopped before anything was submitted.",
             "tries": "Its last try stopped on this: " + applications_page.CODE_WORDS["INSPECTION_INCOMPLETE"],
@@ -433,7 +433,7 @@ class GatherTest(unittest.TestCase):
         db.commit()
         item = self.gather(show="waiting_browser")["list"]["jobs"][0]
         self.assertEqual(item["state"], "Waiting for the browser")
-        self.assertTrue(item["todo"].startswith("Sidedoor will continue when the browser is free"))
+        self.assertTrue(item["todo"].startswith("Yoursidedoor will continue when the browser is free"))
         self.assertEqual(self.gather(job="browser")["job"]["history"][0]["text"],
                          "Waiting for the browser: The browser has not picked this up yet.")
         counts = self.gather()["counts"]
@@ -576,7 +576,7 @@ class ApplicationsPageTest(unittest.TestCase):
     def test_fresh_install_says_why_and_what_next(self):
         response = self.get()
         self.assertEqual(response.status_code, 200)
-        self.assertIn("No applications yet. Sidedoor applies once research finds matching roles", response.text)
+        self.assertIn("No applications yet. Yoursidedoor applies once research finds matching roles", response.text)
         self.assertNotIn("This page is not built yet.", response.text)
         self.assertFalse((self.root / "state").exists())   # a GET never creates the database
 
@@ -609,7 +609,7 @@ class ApplicationsPageTest(unittest.TestCase):
         (self.root / "state" / "orchestrator.sqlite3").write_bytes(os.urandom(4096))
         response = self.get()
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Sidedoor couldn't read its records.", response.text)
+        self.assertIn("Yoursidedoor couldn't read its records.", response.text)
         self.assertIn("Not available", response.text)
 
     def test_overview_links_land_on_the_matching_list(self):

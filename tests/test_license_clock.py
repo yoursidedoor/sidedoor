@@ -89,7 +89,7 @@ class WorkedExamples(ClockCase):
         self.assertEqual((value["state"], value["label"]), ("expired", "Expired"))
         self.assertFalse(value["usable"])
         banner = license_clock.banner(value)
-        self.assertEqual(banner["text"], "Sidedoor is paused. Renew to continue.")
+        self.assertEqual(banner["text"], "Yoursidedoor is paused. Renew to continue.")
         self.assertEqual((banner["action_label"], banner["action_href"], banner["external"]),
                          ("Renew", "https://yoursidedoor.com", True))
         self.assertEqual(banner["second"]["label"], "Bought a new key? Paste it here")
@@ -861,7 +861,7 @@ class DashboardTest(ClockCase):
         self.relay.mode, self.relay.status = "ok", "canceled"
         self.heartbeat()
         page = client.get("/sent").text
-        self.assertIn("Sidedoor is paused. Renew to continue.", page)
+        self.assertIn("Yoursidedoor is paused. Renew to continue.", page)
         self.assertIn('href="https://yoursidedoor.com" target="_blank" rel="noopener noreferrer">Renew', page)
         self.assertIn("Bought a new key? Paste it here", page)
         overview = client.get("/").text

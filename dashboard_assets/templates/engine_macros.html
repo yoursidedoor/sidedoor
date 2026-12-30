@@ -9,11 +9,11 @@
   {# B1 (owner, 2026-11-08): the choice saves when it changes, like the mode step. #}
   <form method="post" action="{{ action }}" hx-post="{{ action }}" hx-trigger="change" hx-target="{{ target }}" hx-swap="outerHTML" class="engine-choice">
     <fieldset>
-      <legend>Which AI Sidedoor uses</legend>
+      <legend>Which AI Yoursidedoor uses</legend>
       {% for name, label in options %}
       <label><input type="radio" name="engine" value="{{ name }}"{% if name == engine %} checked{% endif %}> {{ label }}</label>
       {% endfor %}
-      <p class="muted engine-cli-note">Sidedoor needs the command-line version. The Claude, ChatGPT and Antigravity desktop apps aren't enough on their own.</p>
+      <p class="muted engine-cli-note">Yoursidedoor needs the command-line version. The Claude, ChatGPT and Antigravity desktop apps aren't enough on their own.</p>
     </fieldset>
     <noscript><button class="button" type="submit">Save choice</button></noscript> <span class="htmx-indicator muted">Saving...</span>
   </form>
@@ -52,7 +52,7 @@
 
 {% macro claude_signin(base, target, v, input_id, always_check=False) %}
   {% if v.claude_auth_view == "api_key" %}
-  <p class="why">Anthropic bills your API key for what Sidedoor uses. The key stays on this computer.</p>
+  <p class="why">Anthropic bills your API key for what Yoursidedoor uses. The key stays on this computer.</p>
   {% endif %}
   <form method="post" action="{{ base }}/auth" hx-post="{{ base }}/auth" hx-target="{{ target }}" hx-swap="outerHTML" hx-disabled-elt="find button" class="choice">
     <button class="button {{ 'button-highlight' if v.claude_auth_view != 'api_key' else 'button-quiet' }}" type="submit" name="choice" value="subscription" aria-pressed="{{ 'true' if v.claude_auth_view != 'api_key' else 'false' }}">Use my Claude subscription</button>
@@ -72,7 +72,7 @@
     <label for="{{ input_id }}">Anthropic API key</label>
     {{ key_box(input_id) }}
     {% if not v.keychain_wait %}<button class="button" type="submit">Save and test</button>{% endif %}
-    {% if v.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
+    {% if v.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Yoursidedoor's folder instead</button>{% endif %}
     <span class="htmx-indicator muted">Checking...</span>
   </form>
   {% endif %}

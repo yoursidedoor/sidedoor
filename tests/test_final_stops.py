@@ -25,7 +25,7 @@ import tests.test_closed_posting_abandon as closed
 RAW_CODE, view_of = closed.RAW_CODE, closed.view_of
 
 CODE = "POSTING_CANNOT_TAKE_APPLICATION"
-FIXED = "Sidedoor's AI found this posting cannot take your application."
+FIXED = "Yoursidedoor's AI found this posting cannot take your application."
 SAID = "The employer says it only takes applications from people who already live in Germany"
 
 

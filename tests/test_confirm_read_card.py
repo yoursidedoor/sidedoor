@@ -228,7 +228,7 @@ class WhatTheLiveViewSaysOnThisCard(unittest.TestCase):
                                 "jobs.example.com", apply_link=apply_link)
 
     def test_a_failed_start_says_only_try_again(self):
-        self.assertEqual(live_view.said(self.target(), live_view.NOT_SHOWN_WORDS), "Sidedoor couldn't open its browser. Try again.")
+        self.assertEqual(live_view.said(self.target(), live_view.NOT_SHOWN_WORDS), "Yoursidedoor couldn't open its browser. Try again.")
         # An application card keeps its sentence.
         self.assertEqual(live_view.said(self.target(apply_link=True), live_view.NOT_SHOWN_WORDS), live_view.NOT_SHOWN_WORDS)
         self.assertEqual(live_view.said(None, live_view.NOT_SHOWN_WORDS), live_view.NOT_SHOWN_WORDS)
@@ -357,7 +357,7 @@ class OnTheDashboard(unittest.TestCase):
                     self.assertIn(shown, card, path)
                 for absent in ("Abandon", "Apply yourself", "apply yourself", "Open the posting", "jobs.example.com",
                                'action="/access/done"', 'action="/access/abandon"', "closes", "may already have reached",
-                               "If you do nothing", "while Sidedoor was", "finish checking"):
+                               "If you do nothing", "while Yoursidedoor was", "finish checking"):
                     self.assertNotIn(absent, card, path)
                 self.assertNotRegex(card, cards_fixture.RAW_CODE)
             self.assertEqual(self.needs()["sign_ins"], 1)

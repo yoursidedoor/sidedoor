@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sidedoor"
-version = "1.0.10"
+version = "1.1.0"
 description = "Referral-first job-search agent for engineers that runs on your machine."
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
@@ -63,6 +63,7 @@ sidedoor = "orchestrator:cli"
 py-modules = [
     "access_cards",
     "access_outcomes",
+    "access_recovery",
     "access_step",
     "agent_worker",
     "answering_agent",
@@ -152,6 +153,8 @@ py-modules = [
     "model_calls",
     "networking_page",
     "notifications",
+    "nudge_execution",
+    "nudge_review",
     "openai_auth",
     "orchestrator",
     "outreach",

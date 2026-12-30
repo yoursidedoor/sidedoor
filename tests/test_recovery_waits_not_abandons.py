@@ -356,7 +356,7 @@ class OnlyTheAIsDecisionAbandons(Case):
         self.cycle(15)                                                       # the relabel never touches a real decision
         view = self.view()
         self.assertEqual((view["state"], view["closed"], view["try_again"]),
-                         ("Given up", "Sidedoor looked into a problem and decided it cannot apply.", None))
+                         ("Given up", "Yoursidedoor looked into a problem and decided it cannot apply.", None))
         self.assertEqual(self.try_again()["why"], "NOT_CLOSED_BY_A_WALL")
         self.assertEqual(self.job()["state"], "ABANDONED")
 
@@ -377,7 +377,7 @@ class ClosedByTheOldRule(Case):
             applications.event(self.db, self.key, "APPLICATION_RECOVERY_STARTED", {"blocker": job["blocker"], "started_at": rehearsal.NOW, "max_attempts": 3}, rehearsal.NOW)
             lifecycle = {"blocker": job["blocker"], "started_at": rehearsal.NOW, "max_attempts": 3}
             self.assertTrue(application_recovery.abandon(self.db, job, lifecycle, [], application_recovery.OLD_FAILED_REASON, [], rehearsal.NOW))
-        self.assertEqual(self.view()["closed"], "Sidedoor looked into a problem and decided it cannot apply.")   # the untrue line
+        self.assertEqual(self.view()["closed"], "Yoursidedoor looked into a problem and decided it cannot apply.")   # the untrue line
 
     def test_it_says_what_is_true_and_can_be_tried_again(self):
         self.close_the_old_way()

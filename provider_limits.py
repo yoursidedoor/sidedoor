@@ -92,13 +92,13 @@ CLAUDE_WAIT_FILES = {CLAUDE_NOT_FOUND: "claude-not-found.json", CLAUDE_SIGNED_OU
                      CLAUDE_KEY_REFUSED: "claude-key-refused.json"}
 # (words in Setup, words once Setup is finished, Overview > Health's words) per Claude wait, most urgent first.
 CLAUDE_WORDS = {
-    CLAUDE_NOT_FOUND: ("Sidedoor can't find Claude. Open Setup to find it again.",
-                       "Sidedoor can't find Claude. Open Settings to find it again.", "Can't find Claude"),
-    CLAUDE_KEY_REFUSED: ("Anthropic refused your API key. Sidedoor's AI work is paused until you add a key that works.",
-                         "Anthropic refused your API key. Sidedoor's AI work is paused until you add a key that works.",
+    CLAUDE_NOT_FOUND: ("Yoursidedoor can't find Claude. Open Setup to find it again.",
+                       "Yoursidedoor can't find Claude. Open Settings to find it again.", "Can't find Claude"),
+    CLAUDE_KEY_REFUSED: ("Anthropic refused your API key. Yoursidedoor's AI work is paused until you add a key that works.",
+                         "Anthropic refused your API key. Yoursidedoor's AI work is paused until you add a key that works.",
                          "Anthropic refused your key"),
-    CLAUDE_SIGNED_OUT: ("Claude is signed out. Sidedoor's AI work is paused until you sign in to Claude again.",
-                        "Claude is signed out. Sidedoor's AI work is paused until you sign in to Claude again.",
+    CLAUDE_SIGNED_OUT: ("Claude is signed out. Yoursidedoor's AI work is paused until you sign in to Claude again.",
+                        "Claude is signed out. Yoursidedoor's AI work is paused until you sign in to Claude again.",
                         "Claude is signed out"),
 }
 ANTIGRAVITY_NOT_FOUND = "antigravity_not_found"    # setup_steps.with_antigravity found no usable agy (U1 4)
@@ -106,10 +106,10 @@ ANTIGRAVITY_SIGNED_OUT = "antigravity_signed_out"  # `agy models` or a run says 
 ANTIGRAVITY_WAIT_FILES = {ANTIGRAVITY_NOT_FOUND: "antigravity-not-found.json",
                           ANTIGRAVITY_SIGNED_OUT: "antigravity-signed-out.json"}
 ANTIGRAVITY_WORDS = {
-    ANTIGRAVITY_NOT_FOUND: ("Sidedoor can't find Antigravity. Open Setup to find it again.",
-                            "Sidedoor can't find Antigravity. Open Settings to find it again.", "Can't find Antigravity"),
-    ANTIGRAVITY_SIGNED_OUT: ("Antigravity is signed out. Sidedoor's AI work is paused until you sign in to Antigravity again.",
-                             "Antigravity is signed out. Sidedoor's AI work is paused until you sign in to Antigravity again.",
+    ANTIGRAVITY_NOT_FOUND: ("Yoursidedoor can't find Antigravity. Open Setup to find it again.",
+                            "Yoursidedoor can't find Antigravity. Open Settings to find it again.", "Can't find Antigravity"),
+    ANTIGRAVITY_SIGNED_OUT: ("Antigravity is signed out. Yoursidedoor's AI work is paused until you sign in to Antigravity again.",
+                             "Antigravity is signed out. Yoursidedoor's AI work is paused until you sign in to Antigravity again.",
                              "Antigravity is signed out"),
 }
 # A1 (2026-10-29): agy's usage limit with a stated reset ("Individual quota reached. ... Resets in 166h8m9s"):
@@ -123,8 +123,8 @@ ANTIGRAVITY_USAGE_WAIT_FILE = "antigravity-usage-wait.json"
 # after a switch back.
 CLAUDE_USAGE_WAIT_FILE = "claude-usage-wait.json"
 CLAUDE_USAGE_URL = "https://claude.ai/settings/usage"
-CODEX_WORDS = "Sidedoor can't find Codex. Open Setup to find it again."
-CODEX_WORDS_FINISHED = "Sidedoor can't find Codex. Open Settings to find it again."
+CODEX_WORDS = "Yoursidedoor can't find Codex. Open Setup to find it again."
+CODEX_WORDS_FINISHED = "Yoursidedoor can't find Codex. Open Settings to find it again."
 CREDIT_WAIT_FILE = "openrouter-credit-wait.json"
 CREDITS_URL = "https://openrouter.ai/settings/credits"
 CHATGPT_USAGE_URL = "https://chatgpt.com/codex/settings/usage"
@@ -612,7 +612,7 @@ def waits(home=None, now=None, finished=False):
                                   "health": "Can't find Codex"}
     if _recorded(CREDIT_WAIT_FILE, home):
         found["out_of_credit"] = {"banner": {
-            "tone": "error", "text": "Your OpenRouter account is out of credits. Sidedoor's AI work is paused "
+            "tone": "error", "text": "Your OpenRouter account is out of credits. Yoursidedoor's AI work is paused "
             "until you add credits.", "action_label": "Add credits", "action_href": CREDITS_URL, "external": True},
             "health": "Out of credits"}
     usage = _recorded(CHATGPT_WAIT_FILE, home)
@@ -629,7 +629,7 @@ def waits(home=None, now=None, finished=False):
             reset = None
         if reset is not None and reset > now:
             until = _local_clock(reset.isoformat())
-            banner = {"tone": "warning", "text": "Your %s usage limit is reached. Sidedoor pauses its AI work "
+            banner = {"tone": "warning", "text": "Your %s usage limit is reached. Yoursidedoor pauses its AI work "
                       "and picks up again at about %s." % (provider, until)}
             if page:
                 banner.update(action_label="See your usage", action_href=page, external=True)
@@ -645,7 +645,7 @@ def waits(home=None, now=None, finished=False):
         if reset is not None and reset > now:
             until = _local_clock(reset.isoformat())
             found["usage_limit"] = {"banner": {
-                "tone": "warning", "text": "Your ChatGPT usage limit is reached. Sidedoor pauses its AI work "
+                "tone": "warning", "text": "Your ChatGPT usage limit is reached. Yoursidedoor pauses its AI work "
                 "and picks up again at about %s." % until,
                 "action_label": "See your usage", "action_href": CHATGPT_USAGE_URL, "external": True},
                 "health": "Usage limit reached until %s" % until}

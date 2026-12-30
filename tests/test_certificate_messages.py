@@ -32,7 +32,7 @@ class LicenseTest(ClockCase):
     def test_license_step_says_certificate_not_internet(self):
         state = setup_steps.activate_license(KEY, self.home, "https://relay.test", post=raising(CERTIFICATE))
         self.assertEqual(state["steps"]["license"]["message"],
-                         "Sidedoor couldn't verify the license server's secure connection on this computer. " + PLAIN)
+                         "Yoursidedoor couldn't verify the license server's secure connection on this computer. " + PLAIN)
         state = setup_steps.activate_license(KEY, self.home, "https://relay.test", post=raising(FLAKY))
         self.assertIn("Check your internet", state["steps"]["license"]["message"])
 
@@ -44,7 +44,7 @@ class LicenseTest(ClockCase):
                                              now=self.local), "offline")
         value = self.view()
         self.assertEqual(value["state"], "grace")
-        self.assertEqual(value["text"], "Sidedoor couldn't verify the license server's secure connection on this "
+        self.assertEqual(value["text"], "Yoursidedoor couldn't verify the license server's secure connection on this "
                                         "computer. It keeps working for 23 hours more. " + PLAIN)
         self.assertIn("secure connection", license_clock.check_message("offline", value))
         self.assertNotIn("internet", license_clock.check_message("offline", value))
@@ -69,7 +69,7 @@ class LinkedInTest(unittest.TestCase):
         (self.home / "license.key").write_text("SD-TESTKEY\n")
 
     def test_status_and_link_say_certificate_not_internet(self):
-        expected = "Sidedoor couldn't verify the LinkedIn service's secure connection on this computer. " + PLAIN
+        expected = "Yoursidedoor couldn't verify the LinkedIn service's secure connection on this computer. " + PLAIN
         step = setup_steps.linkedin_status(self.home, transport=raising(CERTIFICATE))["steps"]["linkedin"]
         self.assertEqual((step["message"], step["error_class"]), (expected, "URLError"))
         step = setup_steps.linkedin_status(self.home, transport=raising(FLAKY))["steps"]["linkedin"]
@@ -89,7 +89,7 @@ class DoctorAndOpenAITest(unittest.TestCase):
         with mock.patch.object(openai_auth, "models_used", return_value=["gpt-test"]):
             ok, kind, words = openai_auth.test_key("sk-test", config, raising(CERTIFICATE))
             self.assertEqual((ok, kind), (False, "network"))
-            self.assertEqual(words, "Sidedoor couldn't verify OpenAI's secure connection on this computer. " + PLAIN)
+            self.assertEqual(words, "Yoursidedoor couldn't verify OpenAI's secure connection on this computer. " + PLAIN)
             self.assertIn("Check your internet", openai_auth.test_key("sk-test", config, raising(FLAKY))[2])
 
 

@@ -28,7 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var answer = reply.answer || {};
         if (!reply.ok || typeof answer.summary !== "string") {
           // Refused (it couldn't be made safe) or failed: nothing is copied or opened.
-          say(typeof answer.error === "string" ? answer.error : "Sidedoor couldn't build the summary. Try again in a moment.");
+          say(typeof answer.error === "string" ? answer.error : "Yoursidedoor couldn't build the summary. Try again in a moment.");
           return;
         }
         var text = answer.summary;
@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", function () {
           finish(copyByHand());
         }
       })
-      .catch(function () { say("Sidedoor couldn't build the summary. Try again in a moment."); })
+      .catch(function () { say("Yoursidedoor couldn't build the summary. Try again in a moment."); })
       .then(function () { button.disabled = false; });
   });
 });

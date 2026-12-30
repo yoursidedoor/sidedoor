@@ -400,6 +400,11 @@ class Adapter(outreach.HeyReachActionAdapter):
     def judgment_context(self, action, config, now):
         return {}
 
+    def judge_assets(self, action):
+        """(prompt, schema, validator) of the send judge for this action: the shared ones. A subclass may
+        answer its own purpose's (nudge_execution.Adapter: the same prompt, the schema plus block_about)."""
+        return resources.read_text("outreach-agent-prompt.md"), resources.read_text("outreach-agent-schema.json"), _validate
+
     def collect(self, action, phase, claim=None, **named):
         """The provider read the judge sees: the port read on the Unipile path (reply_execution reads a
         Unipile REPLY over the port itself), else Provider.collect."""
@@ -507,8 +512,7 @@ class Adapter(outreach.HeyReachActionAdapter):
                   **({"type_fit_rewrite": True} if initial and phase == "INSPECTION"
                      and (type_fit_rewrite or self._type_fit_rewrite(action)) else {}),
                   **self.judgment_context(action, config, now)}
-        template = resources.read_text("outreach-agent-prompt.md")
-        schema = resources.read_text("outreach-agent-schema.json")
+        template, schema, validate = self.judge_assets(action)
         source_hash = digest(packet)
         prompt = template + "\n\nUNTRUSTED_SOURCE_JSON:\n" + encoded({"source_sha256": source_hash, **packet})
         provenance = {"model": text_model.model(config), "executable": config["codex"], "auth": text_model.auth(config),
@@ -571,7 +575,7 @@ class Adapter(outreach.HeyReachActionAdapter):
                         config.get("daily_compute_seconds", 10800)))
 
             decision, packet = _output_with_repair_turns(
-                execute, config, template, schema, timeout, packet, raw, _validate,
+                execute, config, template, schema, timeout, packet, raw, validate,
                 record=_record, reserve=_reserve)
             current = self.database.execute("SELECT payload FROM outreach_actions WHERE action_id=?", (action["action_id"],)).fetchone()
             if current and json.loads(current[0]) != action:

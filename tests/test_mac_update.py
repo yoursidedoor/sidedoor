@@ -196,11 +196,11 @@ class BannerTest(Base):
         self.store()
         (self.home / mac_update.NOTICE_FILE).write_text("Sidedoor 2.0.0 didn't install: why.\n")
         banner = self.banner()
-        self.assertEqual((banner["lead"], banner["text"]), ("Sidedoor 2.0.0 didn't install: why.", "Sidedoor 2.0.0 is available."))
+        self.assertEqual((banner["lead"], banner["text"]), ("Sidedoor 2.0.0 didn't install: why.", "Yoursidedoor 2.0.0 is available."))
         self.assertEqual((banner["dismiss"], banner["dismiss_notice"]), ("2.0.0", True))  # one Dismiss sends both
         update_check.dismiss_notice(self.home)
         banner = self.banner()
-        self.assertEqual(banner["text"], "Sidedoor 2.0.0 is available.")
+        self.assertEqual(banner["text"], "Yoursidedoor 2.0.0 is available.")
         self.assertEqual(banner["forms"][0]["label"], "Update now")  # never a dead end
         self.assertNotIn("dismiss_notice", banner)
 
@@ -229,7 +229,7 @@ class BannerTest(Base):
             banner = update_check.banner(self.home)
         self.assertEqual(mac_update.status(), {})   # no thread, no download, no second helper
         # This copy did not start the helper: it was opened again, and it is what the helper waits for.
-        self.assertEqual(banner["text"], "Updating. Quit Sidedoor to finish.")
+        self.assertEqual(banner["text"], "Updating. Quit Yoursidedoor to finish.")
         self.assertEqual(banner["text"], mac_update.QUIT_TO_FINISH_LINE)
         self.assertNotIn("forms", banner)   # no button to press again
         self.assertEqual((banner["poll"], banner["dismiss"]), (True, None))
@@ -250,7 +250,7 @@ class BannerTest(Base):
         with mock.patch.object(mac_update, "can_install", return_value=True), \
                 mock.patch.object(mac_update, "machine_arch", return_value="arm64"):   # the real ps sees the helper
             banner = update_check.banner(self.home)
-            self.assertEqual(banner["text"], "Updating. Sidedoor restarts when it is ready.")
+            self.assertEqual(banner["text"], "Updating. Yoursidedoor restarts when it is ready.")
             self.assertEqual(banner["text"], mac_update.UPDATING_LINE)
             self.assertNotIn("forms", banner)
             mac_update._started.clear()   # the same live record, seen from a copy that did not start it
@@ -586,10 +586,10 @@ exec /bin/mv "$@"
         self.assertFalse((self.old / trashed.name).exists())
         notice = (self.home / mac_update.NOTICE_FILE).read_text()
         self.assertNotIn("not changed", notice)
-        self.assertIn("Your old Sidedoor is at %s" % trashed, notice)
+        self.assertIn("Your old copy of Yoursidedoor is at %s" % trashed, notice)
         # Nothing of Sidedoor runs to show the notice: the helper says it on screen and, on Show in
         # Finder, reveals the old app. Nothing is reopened (the target is not the old app).
-        self.assertIn("Your previous Sidedoor is in the Bin. Drag it back into", self.dialogs.read_text())
+        self.assertIn("Your previous copy of Yoursidedoor is in the Bin. Drag it back into", self.dialogs.read_text())
         self.assertEqual(self.opens(), ["-R %s" % trashed])
 
     def test_success_clears_an_earlier_notice(self):
@@ -644,7 +644,7 @@ class OfferMoveTest(Base):
         runner = FakeMac(lsof="4242\n", ps=command)
         self.assertTrue(self.offer(runner, running=True))
         dialog = runner.used("osascript")[0]
-        self.assertIn("Replace Sidedoor 1.0.0 with 1.1.0", dialog[3])
+        self.assertIn("Replace Yoursidedoor 1.0.0 with 1.1.0", dialog[3])
         self.assertEqual(dialog[4:], ["Not now", "Replace"])
         env, = self.spawned
         self.assertEqual((env["SD_TARGET"], env["SD_NEW"]), (str(old), str(self.copy)))
@@ -660,13 +660,13 @@ class OfferMoveTest(Base):
     def test_no_installed_copy_offers_a_move(self):
         runner = FakeMac(button="Move")
         self.assertTrue(self.offer(runner))
-        self.assertIn("Move Sidedoor to", runner.used("osascript")[0][3])
+        self.assertIn("Move Yoursidedoor to", runner.used("osascript")[0][3])
         self.assertEqual(self.spawned[0]["SD_HAD_OLD"], "0")
         self.assertEqual(self.kills, [])
 
     def test_a_newer_installed_copy_is_opened_instead(self):
         installed = make_app(self.applications, version="1.2.0")
-        runner = FakeMac(button="Open Sidedoor 1.2.0")
+        runner = FakeMac(button="Open Yoursidedoor 1.2.0")
         self.assertTrue(self.offer(runner))
         self.assertIn("newer than this copy", runner.used("osascript")[0][3])
         self.assertEqual(runner.used("open"), [["/usr/bin/open", str(installed)]])
@@ -705,7 +705,7 @@ class DashboardTest(Base):
         return client
 
     def test_overview_shows_the_installed_version(self):
-        self.assertIn('title="Sidedoor 1.1.0">v1.1.0</span>', self.client().get("/").text)   # the tag beside the title
+        self.assertIn('title="Yoursidedoor 1.1.0">v1.1.0</span>', self.client().get("/").text)   # the tag beside the title
 
     def test_banner_renders_update_now_and_download(self):
         body = {"latest": "2.0.0", "download_url": "https://yoursidedoor.com/download", "notes": "",
@@ -792,7 +792,7 @@ class DashboardTest(Base):
             page = client.get("/applications").text
             fragment = client.get("/update/banner", params={"next": "/applications"}).text
         for text in (page, fragment):
-            self.assertIn("Updating. Quit Sidedoor to finish.", text)
+            self.assertIn("Updating. Quit Yoursidedoor to finish.", text)
             self.assertIn('id="update-banner"', text)
             self.assertNotIn('action="/update/install"', text)
             self.assertNotIn(">Update now</button>", text)

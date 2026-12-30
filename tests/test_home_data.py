@@ -337,7 +337,7 @@ class MigrationTest(Folders):
         with mock.patch.object(paths, "_old_dashboard_running", return_value=True):
             with self.assertRaises(paths.MigrationPending) as pending:
                 paths.prepare()
-            self.assertIn("Quit Sidedoor", str(pending.exception))
+            self.assertIn("Quit Yoursidedoor", str(pending.exception))
             self.assertFalse((self.home / "state").exists())
             # The dashboard itself holds the port: no other dashboard can be open.
             self.quiet(paths.prepare, serving=True)
@@ -659,7 +659,7 @@ class OpenDashboardTest(Folders):
                 mock.patch.dict(os.environ, {paths.DASHBOARD_PID_VARIABLE: str(os.getppid())}):
             with self.assertRaises(paths.MigrationPending) as pending:
                 paths.prepare()
-        self.assertIn("The open Sidedoor moves your data", str(pending.exception))
+        self.assertIn("The open Yoursidedoor moves your data", str(pending.exception))
         self.assertNotIn("previous version", str(pending.exception))
 
 

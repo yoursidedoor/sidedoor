@@ -606,10 +606,10 @@ DASHBOARD_REFUSALS = {
     "QUESTION_NOT_FOUND": "This question is no longer on record. The list below is up to date.",
     "QUESTION_CHANGED": "This question changed since it was shown. Review it again below.",
     "QUESTION_NOT_PENDING": "This question was already answered or closed. The list below is up to date.",
-    "QUESTION_EXPIRED": "This question expired. The application stays held; Sidedoor asks again if it still needs the answer.",
+    "QUESTION_EXPIRED": "This question expired. The application stays held; Yoursidedoor asks again if it still needs the answer.",
     "PROFILE_MISSING": "Your profile is missing, so this answer cannot be checked. Finish Profile and search in Settings, then answer again.",
     "QUESTION_STALE": ("The application or your settings changed since this was asked, so this answer would no longer "
-                       "be about the same thing. Sidedoor asks again if it still needs it."),
+                       "be about the same thing. Yoursidedoor asks again if it still needs it."),
 }
 
 
@@ -666,7 +666,7 @@ def answer_locally(database, decision_id, raw, *, shown_payload_hash, policy=Non
         return {"state": "REFUSED", "reason": reason, "message": DASHBOARD_REFUSALS[reason]}
     if state == "INVALID_ANSWER":
         return {"state": state, "reason": state,
-                "message": "That answer does not fit this question. Sidedoor asks it again: reload this page to answer the new one."}
+                "message": "That answer does not fit this question. Yoursidedoor asks it again: reload this page to answer the new one."}
     return {"state": state, "reason": None, "message": "Answer saved. The application goes on at its next turn."}
 
 

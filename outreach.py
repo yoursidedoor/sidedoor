@@ -941,6 +941,8 @@ SITUATION_WAIT = "JUDGE_BLOCKED_ON_SITUATION"
 SITUATION_NOT_CLEARED = "FOLLOWUP_SITUATION_NOT_CLEARED"
 SITUATION_RECHECK_MINUTES = 60
 SITUATION_BLOCK_LIMIT = 6
+# E21 (owner, 2026-12-28): a nudge its send judge blocked for the SITUATION ends unsent (no re-ask).
+NUDGE_SITUATION_BLOCKED = "NUDGE_SITUATION_BLOCKED"
 
 
 def _read_backoff(attempts, now):
@@ -1148,6 +1150,11 @@ def _immutable_claim_gates(database, identity, action_id=None, *, continuation=F
         # claim, only CANCELLED. The cancelled action itself is never resent: dispatch takes only
         # PENDING/BLOCKED rows and retry_reply only UNCERTAIN_NO_RETRY ones.
         if continuation and reply and row[1] == "CANCELLED" and _claim_purpose(row[2]) == "REPLY":
+            continue
+        # E21: a nudge claim stopped by its final checks before any request (CANCELLED_BEFORE_SEND: the
+        # contact wrote meanwhile, or the rule no longer held) sent nothing, so it never stops the reply
+        # to their new message, or any later message to them.
+        if continuation and row[1] == "CANCELLED_BEFORE_SEND" and _claim_purpose(row[2]) == "NUDGE":
             continue
         return ["IMMUTABLE_OUTREACH_CLAIM_EXISTS"]
     return []
@@ -1594,6 +1601,54 @@ def reply_slot(action):
     return "REPLY:" + hashlib.sha256(binding.encode()).hexdigest()
 
 
+def nudge_slot(action):
+    """One nudge per message of ours in a silence (E21): account, conversation, the silence it was
+    planned for (engagement.nudge_silence's silence_key: their latest message) and our latest message."""
+    for field in ("nudge_silence_key", "nudge_review_task_id", "conversation_id"):
+        if not isinstance(action.get(field), str) or not action[field].strip():
+            raise ValueError("Missing nudge binding " + field)
+    if type(action.get("sender_id")) is not int or action["sender_id"] <= 0:
+        raise ValueError("Nudge requires a positive sender_id")
+    ours = action.get("nudge_our_message")
+    if (not isinstance(ours, dict) or not isinstance(ours.get("source"), str) or not ours["source"].strip()
+            or not isinstance(ours.get("source_id"), str) or not ours["source_id"].strip()):
+        raise ValueError("Missing nudge binding nudge_our_message")
+    binding = json.dumps([action["sender_id"], action["conversation_id"], action["nudge_silence_key"],
+                          ours["source"], ours["source_id"]],
+                         ensure_ascii=False, separators=(",", ":"))
+    return "NUDGE:" + hashlib.sha256(binding.encode()).hexdigest()
+
+
+def _nudge_gates(database, config, action, proof, now):
+    """A NUDGE's own checks at inspection and claim: the feature is on, the fresh read and judgment bind
+    this silence, and the rule still says this very nudge is due (nudge_execution.binding_gates)."""
+    try:
+        nudge_slot(action)
+    except (ValueError, TypeError):
+        return ["NUDGE_BINDING_INVALID"]
+    gates = []
+    if (config.get("nudge_execution") or {}).get("enabled") is not True:
+        gates.append("NUDGE_EXECUTION_NOT_ENABLED")
+    if action["sender_id"] != config.get("sender_id"):
+        gates.append("NUDGE_SENDER_MISMATCH")
+    if proof.get("nudge_silence_key") != action["nudge_silence_key"]:
+        gates.append("NUDGE_PROOF_BINDING_MISMATCH")
+    for field, expected in (("nudge_latest_ours", True), ("nudge_context_verified", True),
+                            ("nudge_transport_supported", True), ("provider_restriction_observed", False)):
+        if proof.get(field) is not expected:
+            gates.append(field.upper() + "_UNVERIFIED")
+    if proof.get("agent_decision") not in PROCEED_DECISIONS:
+        gates.append("AGENT_DECISION_NOT_READY")
+    if proof.get("provider_snapshot_complete") is not True:
+        gates.append("PROVIDER_SNAPSHOT_INCOMPLETE")
+    try:
+        import nudge_execution
+        gates.extend(nudge_execution.binding_gates(database, config, action, now))
+    except Exception as error:
+        gates.append("NUDGE_BINDING_UNAVAILABLE:" + type(error).__name__)
+    return gates
+
+
 def _reply_gates(database, config, action, proof, now):
     try:
         slot = reply_slot(action)
@@ -1679,15 +1734,16 @@ def enqueue_action(database, action, *, replacing=None):
     # sequence.send_invite after the same claim and gates as any new-contact send.
     # A follow-up to a Unipile-invited person, a reply to a message read from the Unipile inbox, and an
     # initial or first message on Unipile go over the port too (provider 'unipile').
-    providers = {"unipile"} if purpose == "INVITE" else {"heyreach", "unipile"} if purpose in {"FOLLOWUP", "URGENT", "REPLY", "FIRST_MESSAGE", "INITIAL"} else {"heyreach"}
+    # A NUDGE (E21) goes into the person's Unipile chat only, as the product's inbox is Unipile.
+    providers = {"unipile"} if purpose in {"INVITE", "NUDGE"} else {"heyreach", "unipile"} if purpose in {"FOLLOWUP", "URGENT", "REPLY", "FIRST_MESSAGE", "INITIAL"} else {"heyreach"}
     if action.get("channel") != "linkedin" or action.get("provider") not in providers:
         raise ValueError("Only existing LinkedIn/HeyReach integration is authorized")
-    if purpose not in {"INITIAL", "FIRST_MESSAGE", "FOLLOWUP", "URGENT", "PREPARE_CAMPAIGN", "REPLY", "INVITE"}:
+    if purpose not in {"INITIAL", "FIRST_MESSAGE", "FOLLOWUP", "URGENT", "PREPARE_CAMPAIGN", "REPLY", "INVITE", "NUDGE"}:
         raise ValueError("Unsupported outbound purpose")
     if purpose == "INVITE" and (not isinstance(action.get("provider_id"), str) or not action["provider_id"]
                                 or action.get("note") != action["message"]):
         raise ValueError("Invitation provider ID and note required")
-    if purpose in {"FOLLOWUP", "URGENT"} and (type(action.get("ordinal")) is not int or action["ordinal"] not in (1, 2)):
+    if purpose in {"FOLLOWUP", "URGENT", "NUDGE"} and (type(action.get("ordinal")) is not int or action["ordinal"] not in (1, 2)):
         raise ValueError("Followup ordinal must be 1 or 2")
     if purpose == "PREPARE_CAMPAIGN" and (type(action.get("list_id")) is not int or action["list_id"] <= 0
             or not isinstance(action.get("campaign_name"), str) or not 1 <= len(action["campaign_name"]) <= 50):
@@ -1698,16 +1754,18 @@ def enqueue_action(database, action, *, replacing=None):
         slot = "INVITE"
     if purpose == "REPLY":
         slot = reply_slot(action)
+    if purpose == "NUDGE":
+        slot = nudge_slot(action)
     payload = json.dumps(action, sort_keys=True)
     payload_hash = hashlib.sha256(payload.encode()).hexdigest()
     with engagement.transaction(database):
         if engagement.closure_status(database, identity):
             raise ValueError("OUTREACH_CLOSED")
         import outreach_campaign
-        continuation = purpose in {"FIRST_MESSAGE", "FOLLOWUP", "URGENT", "REPLY"}
+        continuation = purpose in {"FIRST_MESSAGE", "FOLLOWUP", "URGENT", "REPLY", "NUDGE"}
         reservations = outreach_campaign.reservation_gates(database, identity, action["action_id"], continuation=continuation)
         reservations.extend(_immutable_claim_gates(database, identity, action["action_id"], continuation=continuation,
-                                                   reply=purpose == "REPLY"))
+                                                   reply=purpose in {"REPLY", "NUDGE"}))
         if reservations:
             raise ValueError(";".join(reservations))
         existing = database.execute("SELECT action_id,payload_hash FROM outreach_actions WHERE action_id=? OR (slot=? AND (identity=? OR ?='REPLY'))",
@@ -1760,10 +1818,14 @@ def action_gates(database, config, action, proof, now):
     if unresolved and not names:
         gates.append("RECIPIENT_IDENTITY_UNRESOLVED")
     purpose = action["purpose"]
-    reply = purpose == "REPLY"
+    # A NUDGE (E21) follows a conversation the contact already answered, as a REPLY does: the reply
+    # path's send rules apply to it (no first-contact checks, the reply suppressions, their reply is
+    # expected), with its own rule checks in _nudge_gates instead of _reply_gates.
+    nudge = purpose == "NUDGE"
+    reply = purpose in {"REPLY", "NUDGE"}
     contextual_followup = purpose == "FOLLOWUP" and ("followup_action_ref" in action
         or config.get("followup_execution", {}).get("enabled") is True)
-    continuation = purpose in {"FIRST_MESSAGE", "FOLLOWUP", "URGENT", "REPLY"}
+    continuation = purpose in {"FIRST_MESSAGE", "FOLLOWUP", "URGENT", "REPLY", "NUDGE"}
     confirmed_campaign = continuation and _confirmed_campaign(database, identity)
     import outreach_campaign
     gates.extend(outreach_campaign.reservation_gates(database, identity, action["action_id"], continuation=continuation))
@@ -1795,7 +1857,7 @@ def action_gates(database, config, action, proof, now):
     elif reply:
         gates.append("OUTREACH_PURPOSE_NOT_ALLOWED")
     unipile = config.get("linkedin_provider") == "unipile"
-    providers = {"unipile"} if purpose == "INVITE" and unipile else \
+    providers = {"unipile"} if purpose in {"INVITE", "NUDGE"} and unipile else set() if nudge else \
         {"heyreach", "unipile"} if purpose in {"FOLLOWUP", "URGENT", "REPLY", "FIRST_MESSAGE", "INITIAL"} and unipile else {"heyreach"}
     if action.get("provider") not in providers or action.get("channel") != "linkedin":
         gates.append("UNAUTHORIZED_CHANNEL")
@@ -1859,8 +1921,10 @@ def action_gates(database, config, action, proof, now):
     stop = engagement.stop_state(database, identity)
     if stop and not (reply and stop == "REPLY_REQUIRES_CONTEXT"):
         gates.append(engagement.stop_label(database, identity))
-    if reply:
+    if reply and not nudge:
         gates.extend(_reply_gates(database, config, action, proof, now))
+    if nudge:
+        gates.extend(_nudge_gates(database, config, action, proof, now))
     if contextual_followup:
         import followup_execution
         gates.extend(followup_execution.proof_gates(database, config, action, proof, now))
@@ -2004,6 +2068,11 @@ class HeyReachActionAdapter:
                 # the full guard ran at inspection moments ago. See reply_execution.stop_gates.
                 import reply_execution
                 gates = reply_execution.stop_gates(database, config, action, proof)
+            elif action.get("purpose") == "NUDGE":
+                # E21: the rule is checked again right before the send (they wrote meanwhile, a WAIT or
+                # END, an opt-out or closure now applies: nothing goes out).
+                import nudge_execution
+                gates = nudge_execution.final_gates(database, config, action, proof)
             else:
                 gates = action_gates(database, config, action, proof, engagement.timestamp(now or dt.datetime.now(dt.timezone.utc)))
             if gates:
@@ -2131,7 +2200,7 @@ def _reconcile_action(database, row, action, config, client, now, read_token=Non
         if not not_sent and operation == "send_message":
             engagement._record(database, {"source": "unipile" if action.get("provider") == "unipile" else "heyreach",
                 "source_id": str(receipt["receipt_id"]),
-                "profile": action["profile"], "kind": "outbound_observed" if action["purpose"] == "REPLY" else "followup_sent" if action["purpose"] in {"FOLLOWUP", "URGENT"} else "initial_sent",
+                "profile": action["profile"], "kind": "outbound_observed" if action["purpose"] in {"REPLY", "NUDGE"} else "followup_sent" if action["purpose"] in {"FOLLOWUP", "URGENT"} else "initial_sent",
                 "occurred_at": occurred.isoformat(), "observed_at": receipt["observed_at"], "verified": True,
                 "evidence": receipt["evidence"], "raw": receipt, "purpose": action["purpose"]})
         database.execute("UPDATE outreach_actions SET state=?,result=? WHERE action_id=?",
@@ -2177,7 +2246,7 @@ def _repair_in_run(database, row, action, proof, now, repair, repaired):
     so replacing the text behind one could send a message the judge never saw. One repair per
     recipient per cycle.
     """
-    if repair is None or action.get("purpose") not in {"FOLLOWUP", "REPLY"}:
+    if repair is None or action.get("purpose") not in {"FOLLOWUP", "REPLY", "NUDGE"}:
         return None
     try:
         identity = profile_key(action["profile"])
@@ -2236,7 +2305,7 @@ def cycle(database, config, client, now=None, *, purpose=None, repair=None, type
     settled only by sequence.reconcile_invite (orchestrator.new_contact_execution_cycle).
     """
     initialize_actions(database)
-    if purpose not in {None, "INITIAL", "FIRST_MESSAGE", "FOLLOWUP", "URGENT", "PREPARE_CAMPAIGN", "REPLY", "INVITE"}:
+    if purpose not in {None, "INITIAL", "FIRST_MESSAGE", "FOLLOWUP", "URGENT", "PREPARE_CAMPAIGN", "REPLY", "INVITE", "NUDGE"}:
         raise ValueError("Unsupported action purpose filter")
     if config.get("outreach_actions_enabled") is not True:
         return {"state": "DISABLED", "items": [], "attempts": 0}
@@ -2328,6 +2397,19 @@ def cycle(database, config, client, now=None, *, purpose=None, repair=None, type
                          row["action_id"]))
                 item.update(state="CLOSED", blocker=engagement.FOLLOWUP_TOO_LATE)
                 continue
+            if row["state"] in {"PENDING", "BLOCKED"} and action.get("purpose") == "NUDGE":
+                # E21: the rule is read again before any read or judge call. A nudge whose silence ended
+                # (they wrote), that the review ended, or that is past its window is closed unsent.
+                import nudge_execution
+                stale = nudge_execution.no_longer_due(database, action, now)
+                if stale:
+                    with database:
+                        database.execute("""UPDATE outreach_actions SET state='CLOSED',result=? WHERE action_id=?
+                            AND state IN ('PENDING','BLOCKED') AND claimed_at IS NULL""",
+                            (json.dumps({"closed_before_send": {"reason": stale, "closed_at": now.isoformat()}}),
+                             row["action_id"]))
+                    item.update(state="CLOSED", blocker=stale)
+                    continue
             if (action.get("purpose") == "REPLY" and row["state"] == "UNCERTAIN_NO_RETRY"
                     and hasattr(client, "retry_reply")):
                 # A reply send that hit an error is retried, at most 3 attempts in all, each after a
@@ -2344,9 +2426,10 @@ def cycle(database, config, client, now=None, *, purpose=None, repair=None, type
                     item.update(state="PACING_WAIT", reason=pace["reason"], wait_until=pace["wait_until"])
                     continue
             phase = "INSPECTION" if row["state"] in {"PENDING", "BLOCKED"} else "RECONCILIATION"
-            if phase == "INSPECTION" and action.get("purpose") == "FOLLOWUP":
+            if phase == "INSPECTION" and action.get("purpose") in {"FOLLOWUP", "NUDGE"}:
                 import outreach_agent
-                if outreach_agent.situation_blocks(database, row["action_id"]) >= SITUATION_BLOCK_LIMIT:
+                if (action.get("purpose") == "FOLLOWUP"
+                        and outreach_agent.situation_blocks(database, row["action_id"]) >= SITUATION_BLOCK_LIMIT):
                     # The sixth SITUATION verdict is already saved (the run stopped before it was
                     # closed): the judge is not asked again, whatever it would answer now.
                     _close_situation(database, row, now, item)
@@ -2416,6 +2499,9 @@ def cycle(database, config, client, now=None, *, purpose=None, repair=None, type
                 if action["purpose"] == "REPLY":
                     required_booleans = ("sender_ready", "reply_transport_supported", "provider_restriction_observed", "negative_reply", "opt_out",
                                          "reply_latest_inbound", "reply_already_answered", "reply_context_verified")
+                elif action["purpose"] == "NUDGE":
+                    required_booleans = ("sender_ready", "nudge_transport_supported", "provider_restriction_observed",
+                                         "negative_reply", "opt_out", "nudge_latest_ours", "nudge_context_verified")
                 elif action["purpose"] == "FOLLOWUP" and ("followup_action_ref" in action
                         or config.get("followup_execution", {}).get("enabled") is True):
                     required_booleans = ("sender_ready", "followup_transport_supported", "followup_context_verified",
@@ -2449,6 +2535,18 @@ def cycle(database, config, client, now=None, *, purpose=None, repair=None, type
                 # wording is never read). No objection, no repair, no failed try: the read waits on
                 # the read backoff, at least SITUATION_RECHECK_MINUTES apart, and the queued text is
                 # judged again. Still BLOCKED until a READY, so nothing is sent meanwhile.
+                if (action.get("purpose") == "NUDGE" and not invalid_proof and "AGENT_DECISION_NOT_READY" in gates
+                        and proof.get("agent_block_about") == "SITUATION"):
+                    # E21: a judge's block about the SITUATION ends this nudge: no send, no rewrite. The
+                    # judge says which kind of block it is (an enum); its reason's words are never read.
+                    _finish_read(database, row["action_id"], phase, read_token, now, "READY")
+                    with database:
+                        database.execute("""UPDATE outreach_actions SET state='CLOSED',result=? WHERE action_id=?
+                            AND state IN ('PENDING','BLOCKED') AND claimed_at IS NULL""",
+                            (json.dumps({"closed_before_send": {"reason": NUDGE_SITUATION_BLOCKED, "closed_at": now.isoformat(),
+                                                                "gates": gates}}), row["action_id"]))
+                    item.update(state="CLOSED", gates=gates, blocker=NUDGE_SITUATION_BLOCKED)
+                    continue
                 situation = (action.get("purpose") == "FOLLOWUP" and not invalid_proof
                              and "AGENT_DECISION_NOT_READY" in gates and proof.get("agent_block_about") == "SITUATION")
                 if situation:

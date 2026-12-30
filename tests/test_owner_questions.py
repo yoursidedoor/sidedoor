@@ -171,7 +171,7 @@ class OwnerQuestions(fixtures.ApplicationEndToEndTests):
         overview = self.page("/")
         self.assertIn("/approvals#questions", overview)
         applications_page = self.page("/applications")
-        self.assertIn("Answer Sidedoor's question about this application on Approvals.", applications_page)
+        self.assertIn("Answer Yoursidedoor's question about this application on Approvals.", applications_page)
         failures = self.page("/failures")
         self.assertNotIn("UNKNOWN_REQUIRED_ANSWERS", failures)
 
@@ -353,6 +353,12 @@ class OwnerQuestions(fixtures.ApplicationEndToEndTests):
         shown = self.card(self.page(), self.OFFICE["label"])
         self.assertIn(applications.ANSWERING_CARD_REASON, shown)
         self.assertNotIn("site didn't accept", shown)                                  # Sidedoor's note, not a site refusal
+        [earlier] = applications.EARLIER_ANSWERING_CARD_REASONS                        # M1: a card saved before the rename
+        with self.database:
+            self.database.execute("UPDATE user_decisions SET site_reason=? WHERE id=?", (earlier, card["id"]))
+        shown = self.card(self.page(), self.OFFICE["label"])
+        self.assertIn(earlier, shown)
+        self.assertNotIn("site didn't accept", shown)
         job = self.answering_fails(dedalus, 8 * 24)                                          # card expired; failure 4: no new card
         self.assertEqual(job["blocker"], "ANSWERING_RETRY:" + field)
         self.assertEqual([row["id"] for row in self.pending(dedalus)], [card["id"]])   # the expired one only
@@ -378,7 +384,7 @@ class OwnerQuestions(fixtures.ApplicationEndToEndTests):
         self.assertNotIn("still need to be written", failures)                          # a closed job has nothing pending
         detail = self.page("/applications?job=" + dedalus)
         for number in range(2, 8):   # each try in its History (try 1 is past the 50-line limit, after the 25 waits above)
-            self.assertIn("Try %d failed: Sidedoor's AI couldn't enter an answer on the form" % number, detail)
+            self.assertIn("Try %d failed: Yoursidedoor's AI couldn't enter an answer on the form" % number, detail)
         self.assertNotIn("same required answers", detail)                               # the reason once, then what to do
         self.assertIn("Apply by hand if you want this one.", detail)
         self.assertNotIn("still need to be written", detail)                            # each try's own line instead

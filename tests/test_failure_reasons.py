@@ -97,7 +97,7 @@ class Reasons(pages.GatherBase):
         self.assertEqual(item["log_href"], "/failures?run=finder%3Af2#run")
         finder_run(self.database, "f4", "FAILED", at(9), blocker="LINKEDIN_CONTACTS_RESULT_BINDING_INVALID")
         [item] = self.items(self.gather(), "outreach")
-        self.assertEqual(item["text"], "Finding people to contact at Acme failed 3 of 3 tries, so Sidedoor stopped trying.")
+        self.assertEqual(item["text"], "Finding people to contact at Acme failed 3 of 3 tries, so Yoursidedoor stopped trying.")
         self.assertIn("FINDER_RETRIES_EXHAUSTED", [reason["code"] for reason in item["reasons"]])
         finder_run(self.database, "f5", "COMPLETE", at(9, 30), outcome="FOUND")   # settled: no longer a failure
         self.assertEqual(self.items(self.gather(), "outreach"), [])
@@ -358,7 +358,7 @@ class Page(unittest.TestCase):
         self.assertIn("the model said no", pages.text_of(run.text))
         self.assertIn("Runs", pages.text_of(run.text))
         self.assertIn("Nothing is recorded for this run any more.", pages.text_of(self.get(run="task:nope").text))
-        self.assertIn("Sidedoor has no records for this run", pages.text_of(self.get(run="bogus:x").text))
+        self.assertIn("Yoursidedoor has no records for this run", pages.text_of(self.get(run="bogus:x").text))
 
     def test_only_the_codex_not_found_banner_while_codex_is_missing(self):
         import provider_limits

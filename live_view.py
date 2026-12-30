@@ -124,43 +124,43 @@ USER_REASONS = (DONE, CANCEL)      # what the buttons may send
 # --- Every sentence a person can see (house style: plain words, the action only) ---------------------------------
 READY_WORDS = "Opening the page."
 # Owner, 2026-11-13: no "Connected." in front. In a LinkedIn step it read as "LinkedIn is connected".
-LIVE_WORDS = "This is the page in Sidedoor's browser."
+LIVE_WORDS = "This is the page in Yoursidedoor's browser."
 SLOW_WORDS = "The page is slow to respond. Your clicks and keys are still being sent."
 NO_PICTURE_WORDS = "No new picture for %d seconds. The page may be loading."
 NO_PAGE_WORDS = "The page closed. Press Done or Cancel."
 RECONNECTING_WORDS = "Connection lost. Reconnecting."
 # "%s" in a sentence is the button the person presses to open the step again: the step's own name (F7).
 OVER_WORDS = "This page has closed. Press %s when you're ready."
-BUSY_WORDS = "Sidedoor's browser is busy with other work. Try again shortly."
-ONE_AT_A_TIME_WORDS = "Another page is already open in Sidedoor. Finish or cancel it first."
+BUSY_WORDS = "Yoursidedoor's browser is busy with other work. Try again shortly."
+ONE_AT_A_TIME_WORDS = "Another page is already open in Yoursidedoor. Finish or cancel it first."
 GONE_WORDS = "This application is no longer waiting for you."   # the card's own sentence for a stale press
-NOT_AVAILABLE_WORDS = ("This step can't be done inside Sidedoor on this computer yet. "
+NOT_AVAILABLE_WORDS = ("This step can't be done inside Yoursidedoor on this computer yet. "
                        "Apply yourself with the link on the card.")
 SITE_WORDS = "Now showing: %s"
 SITE_OTHER_WORDS = "Now showing: %s (opened from %s)"
 SITE_NOT_SECURE_WORDS = "Not secure. "
 SITE_BLANK_WORDS = "Now showing: a blank page"
 SITE_OPENED_BY_WORDS = "Now showing: a window opened by %s"
-NO_BACKGROUND_WORDS = ("Sidedoor couldn't open its browser in the background on this computer. "
+NO_BACKGROUND_WORDS = ("Yoursidedoor couldn't open its browser in the background on this computer. "
                        "Apply yourself with the link on the card.")
 PASTE_TOO_LONG_WORDS = "That paste is too long for this view. Type it, or paste it in smaller parts."
 QUIT_SECONDS = 10   # Quit ends a live session first, and never waits longer than this for it
 SETTLE_SECONDS = 10   # how long an ending waits to keep or drop the site's captured session before it lets the browser go
 HOOK_SECONDS = 60   # how long an ending waits for a card's hook (on_user_step_finished, on_ended); then it goes on
-NOT_SHOWN_WORDS = "Sidedoor couldn't open its browser. Try again, or apply yourself with the link on the card."
+NOT_SHOWN_WORDS = "Yoursidedoor couldn't open its browser. Try again, or apply yourself with the link on the card."
 ENDED_WORDS = {
-    DONE: "Done. Sidedoor carries on from here.",
-    FINISHED: "Done. Sidedoor carries on from here.",
+    DONE: "Done. Yoursidedoor carries on from here.",
+    FINISHED: "Done. Yoursidedoor carries on from here.",
     CANCEL: "Cancelled.",
     LEASE: "Timed out. Press %s when you're ready.",
     LEFT: "Closed because you left the page. Press %s when you're ready.",
-    CLOSED: "Sidedoor's browser closed. Press %s when you're ready.",
+    CLOSED: "Yoursidedoor's browser closed. Press %s when you're ready.",
 }
 
 
 # An attached view (E16.T2) whose session's Chrome went away: the session is over (sent, stopped or failed),
 # so pressing the button again is not what comes next. PROPOSED wording (a part of the sentence above).
-ATTACHED_CLOSED_WORDS = "Sidedoor's browser closed."
+ATTACHED_CLOSED_WORDS = "Yoursidedoor's browser closed."
 
 
 def ended_words(reason, purpose=None, attached=False):
@@ -171,15 +171,15 @@ def ended_words(reason, purpose=None, attached=False):
     return words % START_LABELS.get(purpose, START_LABEL) if "%s" in words else words
 
 
-FAILURE_WORDS = "Sidedoor couldn't open its browser for a step that needs you."
+FAILURE_WORDS = "Yoursidedoor couldn't open its browser for a step that needs you."
 FAILURE_TODO = "Open the card and try again, or apply yourself with the link on the card."
 # A card with no posting link, for an application that may already have reached the employer
 # (`Target.apply_link` false; confirm_read), and the LinkedIn card, which has no posting: no sentence
 # the view can show there may tell the person to apply, so each one that does has a form without it.
 # Everything else the view says is shared.
-NO_LINK_WORDS = {NOT_SHOWN_WORDS: "Sidedoor couldn't open its browser. Try again.",
-                 NOT_AVAILABLE_WORDS: "This step can't be done inside Sidedoor on this computer yet.",
-                 NO_BACKGROUND_WORDS: "Sidedoor couldn't open its browser in the background on this computer."}
+NO_LINK_WORDS = {NOT_SHOWN_WORDS: "Yoursidedoor couldn't open its browser. Try again.",
+                 NOT_AVAILABLE_WORDS: "This step can't be done inside Yoursidedoor on this computer yet.",
+                 NO_BACKGROUND_WORDS: "Yoursidedoor couldn't open its browser in the background on this computer."}
 FAILURE_TODO_NO_LINK = "Open the card and try again."
 
 
@@ -1005,6 +1005,7 @@ class Target:
     before_stop: object = None  # optional: before_stop(endpoint), on Done only, while this step's Chrome still runs
     apply_link: bool = True    # False: the card has no posting link and must never say "apply yourself" (`said`)
     attach: object = None      # E16.T2: the folder of a RUNNING session whose Chrome this view shows (attach mode)
+    also: tuple = ()           # Y2: other sites whose sessions the step also restores and, on Done, keeps (the wall's)
 
     @property
     def start_label(self):
@@ -1258,7 +1259,7 @@ class LiveView:
 
     # --- the seam for cards (E15.T2) ---
     def offer(self, job, url, purpose, domain=None, check=None, on_ended=None, cleared=None, before_stop=None,
-              apply_link=True):
+              apply_link=True, also=()):
         """Register a step that waits on the person; returns the id the fragment and the routes use, or None
         when this computer cannot show it (`available`). The address comes from the server's own record of the
         job, never from a request."""
@@ -1269,10 +1270,10 @@ class LiveView:
         for known in self.targets.values():   # a card offers its step on every render: one target, one id
             if (known.job, known.url, known.purpose) == (job, url, purpose):
                 known.check, known.on_ended, known.cleared, known.before_stop = check, on_ended, cleared, before_stop
-                known.apply_link = apply_link
+                known.apply_link, known.also = apply_link, tuple(also or ())
                 return known.id
         target = Target(secrets.token_urlsafe(16), job, url, purpose, domain or domain_of(url), check, on_ended, cleared,
-                        before_stop, apply_link)
+                        before_stop, apply_link, also=tuple(also or ()))
         self.targets[target.id] = target
         return target.id
 
@@ -1320,7 +1321,16 @@ class LiveView:
         import site_sessions
         site = site_sessions.site_key(target.url)
         if site:
-            site_sessions.settle(site, signed_in=False, home=self.home)
+            for name in (site, *self._also(target)):
+                site_sessions.settle(name, signed_in=False, home=self.home)
+
+    @staticmethod
+    def _also(target):
+        """Y2: the target's other sites (valid host names, never its own page's site)."""
+        import site_sessions
+        own = site_sessions.site_key(target.url)
+        return [site for site in dict.fromkeys(target.also or ()) if isinstance(site, str)
+                and site_sessions.SITE.fullmatch(site) and site != own]
 
     def target(self, target_id):
         return self.targets.get(target_id)
@@ -1331,7 +1341,12 @@ class LiveView:
         application read is started). Cookies stay inside the guard and the encrypted store; none comes here."""
         import site_sessions
         site = site_sessions.site_key(target.url)
-        return dict(self.config or {}, **{site_sessions.CONFIG_KEY: site}) if site else self.config
+        if not site:
+            return self.config
+        made = dict(self.config or {}, **{site_sessions.CONFIG_KEY: site})
+        if self._also(target):   # Y2: the wall's site, restored and captured beside the page's own
+            made[site_sessions.ALSO_CONFIG_KEY] = self._also(target)
+        return made
 
     # --- starting ---
     def _locks(self):
@@ -1774,9 +1789,15 @@ class LiveView:
         expired = threading.Event()   # set at the cap: from then the thread writes nothing (D13)
 
         def settle():
-            return site_sessions.settle(site, signed_in=finished, home=self.home, own_only=True,
-                                        wall=session.target.cleared if finished else None,
-                                        proceed=lambda: not expired.is_set()) == "saved"
+            saved = site_sessions.settle(site, signed_in=finished, home=self.home, own_only=True,
+                                         wall=session.target.cleared if finished else None,
+                                         proceed=lambda: not expired.is_set()) == "saved"
+            # Y2: on Done the wall's site is kept too (its own capture, as its own); any other ending drops it.
+            for other in self._also(session.target):
+                site_sessions.settle(other, signed_in=finished, home=self.home, own_only=True,
+                                     wall=session.target.cleared if finished else None,
+                                     proceed=lambda: not expired.is_set())
+            return saved
         task = asyncio.ensure_future(asyncio.to_thread(settle))
         try:
             return bool(await asyncio.wait_for(asyncio.shield(task), SETTLE_SECONDS))

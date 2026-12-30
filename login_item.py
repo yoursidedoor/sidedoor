@@ -85,24 +85,24 @@ PLATFORM = None   # None: sys.platform
 USER_HOME = None  # None: Path.home()
 UID = None        # None: os.getuid()
 
-ON = "Registered. Sidedoor starts when you log in and restarts by itself if it crashes."
-OFF = "Off. Open Sidedoor yourself after you log in."
-STALE = ("Start at login needs updating: Sidedoor moved or changed since it was registered. Click Update; Sidedoor "
+ON = "Registered. Yoursidedoor starts when you log in and restarts by itself if it crashes."
+OFF = "Off. Open Yoursidedoor yourself after you log in."
+STALE = ("Start at login needs updating: Yoursidedoor moved or changed since it was registered. Click Update; Yoursidedoor "
          "still works when you open it.")
 # macOS and Windows first (owner, 2026-10-22: "We can do Macos and windows only bETA FIRST. Linux can
 # come later"); Linux and any other system get this line and the box does nothing else.
-UNAVAILABLE = "Start at login isn't available on this system yet; Sidedoor still works when you open it."
+UNAVAILABLE = "Start at login isn't available on this system yet; Yoursidedoor still works when you open it."
 # Plain messages only (the OS's own words go to the log, `_log`). A failure offers [Try again].
-MAC_REFUSED = ("Your Mac didn't let Sidedoor start at login. Turn Sidedoor on in System Settings > General > Login "
-               "Items, then click Try again. Sidedoor still works when you open it.")
+MAC_REFUSED = ("Your Mac didn't let Yoursidedoor start at login. Turn Sidedoor on in System Settings > General > Login "
+               "Items, then click Try again. Yoursidedoor still works when you open it.")
 MAC_DISABLED = ("Your Mac has Sidedoor turned off in System Settings > General > Login Items. Turn it on there, "
-                "then tick the box again. Sidedoor still works when you open it.")
-WINDOWS_DISABLED = ("Sidedoor's start-at-login task is turned off in Task Scheduler. Turn it on there, then tick "
-                    "the box again. Sidedoor still works when you open it.")
-WINDOWS_REFUSED = ("Windows didn't let Sidedoor start at login. Click Try again; Sidedoor still works when you "
+                "then tick the box again. Yoursidedoor still works when you open it.")
+WINDOWS_DISABLED = ("Yoursidedoor's start-at-login task is turned off in Task Scheduler. Turn it on there, then tick "
+                    "the box again. Yoursidedoor still works when you open it.")
+WINDOWS_REFUSED = ("Windows didn't let Yoursidedoor start at login. Click Try again; Yoursidedoor still works when you "
                    "open it.")
-REMOVE_REFUSED = "Sidedoor couldn't turn off start at login. Click Try again."
-SAVE_REFUSED = ("Sidedoor couldn't save its start-at-login entry on this computer. Click Try again; Sidedoor still "
+REMOVE_REFUSED = "Yoursidedoor couldn't turn off start at login. Click Try again."
+SAVE_REFUSED = ("Yoursidedoor couldn't save its start-at-login entry on this computer. Click Try again; Yoursidedoor still "
                 "works when you open it.")
 # The login entry's PATH (L1): what the old install.py gave its jobs, plus the saved Codex's folder and
 # the node next to it (an npm Codex is a node script: "env: node: No such file or directory" otherwise).
@@ -118,12 +118,12 @@ NOTICE_FILE = "login-notice"
 # Launches more than this far apart belong to different logins: each login gets its own 3 tries.
 SESSION_GAP_SECONDS = 600
 NOTICES = {
-    "port_busy": ("Sidedoor couldn't start when you logged in: another program was using port 47823. If it "
-                  "happens again, close that program and open Sidedoor."),
-    "missing": ("Sidedoor couldn't start when you logged in: it was registered from a place it is no longer in. "
+    "port_busy": ("Yoursidedoor couldn't start when you logged in: another program was using port 47823. If it "
+                  "happens again, close that program and open Yoursidedoor."),
+    "missing": ("Yoursidedoor couldn't start when you logged in: it was registered from a place it is no longer in. "
                 "Untick and tick Start at login in Settings to register it again."),
-    "crashed": ("Sidedoor stopped when you logged in because it kept closing with an error. See Failures and "
-                "logs; Sidedoor still works when you open it."),
+    "crashed": ("Yoursidedoor stopped when you logged in because it kept closing with an error. See Failures and "
+                "logs; Yoursidedoor still works when you open it."),
 }
 # Windows supervisor: wait before a restart; a run this long resets the crash count.
 RESTART_DELAY_SECONDS = 30
@@ -200,7 +200,7 @@ def _program():
     return [sys.executable, *portable.UTF8_FLAGS, str(scheduler_loop.ENTRY)]
 
 
-MOVE_TO_APPLICATIONS = "Move Sidedoor to your Applications folder, then open it again."
+MOVE_TO_APPLICATIONS = "Move Yoursidedoor to your Applications folder, then open it again."
 TEMPORARY_PARTS = ("/AppTranslocation/", "/private/var/folders/", "/var/folders/")
 
 

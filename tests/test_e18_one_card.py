@@ -17,8 +17,8 @@ import test_e15_join as join
 import test_e15_linkedin_sign_in as finder_card
 
 # Owner, 2026-11-13: one sentence whichever need raised the card, the action only.
-WORDS = "Sidedoor's browser needs you to sign in to LinkedIn."
-CHECK_WORDS = "LinkedIn needs you to do a human check in Sidedoor's browser."
+WORDS = "Yoursidedoor's browser needs you to sign in to LinkedIn."
+CHECK_WORDS = "LinkedIn needs you to do a human check in Yoursidedoor's browser."
 OUTREACH_WORDS = BOTH_WORDS = WORDS
 MARKER = "AQEDAT-ONE-CARD-MARKER-77"
 
@@ -135,7 +135,7 @@ class OneLinkedInCard(_Fixture):
         self.no_card()
         self.assertEqual((access_cards.LINKEDIN_WORDS, finder_card.SIGN_IN_WORDS), (WORDS, WORDS))
         # After Done the redraw says what every card says.
-        self.assertIn("Done. Sidedoor carries on from here.", self.page("/access/section?at=approvals&ended=done&what=contacts"))
+        self.assertIn("Done. Yoursidedoor carries on from here.", self.page("/access/section?at=approvals&ended=done&what=contacts"))
 
     def test_no_shown_sentence_says_what_sidedoor_does_with_the_users_action(self):
         # Owner, 2026-11-13 ("overexposure"): name the action only. Every sentence the LinkedIn card, step,
@@ -163,7 +163,7 @@ class OneLinkedInCard(_Fixture):
         for name in ("setup_step.html", "settings_linkedin.html", "access_cards.html", "linkedin.html", "overview_needs.html"):
             self.assertEqual(hits([shown[name]]), [], name)
         import live_view
-        self.assertEqual(live_view.LIVE_WORDS, "This is the page in Sidedoor's browser.")
+        self.assertEqual(live_view.LIVE_WORDS, "This is the page in Yoursidedoor's browser.")
 
     def test_both_with_a_human_check_is_worded_for_both(self):
         self.wall("HUMAN_CHECK")
@@ -214,7 +214,7 @@ class WhatTheLiveViewSaysOnTheLinkedInCard(unittest.TestCase):
     def test_a_failed_start_says_only_try_again(self):
         import live_view
         for target in self.targets():
-            self.assertEqual(live_view.said(target, live_view.NOT_SHOWN_WORDS), "Sidedoor couldn't open its browser. Try again.")
+            self.assertEqual(live_view.said(target, live_view.NOT_SHOWN_WORDS), "Yoursidedoor couldn't open its browser. Try again.")
 
     def test_no_sentence_the_view_can_show_here_says_to_apply_abandon_or_open_the_posting(self):
         import live_view

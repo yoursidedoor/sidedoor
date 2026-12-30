@@ -63,7 +63,7 @@ TIMEOUT_SECONDS = 600
 MAX_TOKENS = 32000
 CONTENT_LIMIT = 262144
 ATS_MAX_CHARACTERS = CONTENT_LIMIT
-TOO_LONG = ("Your résumé is too long for Sidedoor to read in one pass. Shorten it (for example to "
+TOO_LONG = ("Your résumé is too long for Yoursidedoor to read in one pass. Shorten it (for example to "
             "five pages or fewer) and upload it again.")
 WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MARKUP = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
@@ -74,14 +74,14 @@ RELATIONSHIP = "{http://schemas.openxmlformats.org/package/2006/relationships}Re
 HYPERLINK_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"
 LINK_TEXT_LIMIT = 200
 
-UNSUPPORTED = ("Sidedoor reads PDF and Word (.docx) files only. Save your résumé as PDF or .docx "
+UNSUPPORTED = ("Yoursidedoor reads PDF and Word (.docx) files only. Save your résumé as PDF or .docx "
                "and upload it again.")
 # A scanned résumé (owner, 2026-11-16, M5 a): a PDF whose pages are pictures has no text to read. It used
 # to reach both paid model calls and then fail with NO_CLAIMS.
 PICTURE_PDF = "This PDF is a picture of your résumé. Upload one with selectable text or a Word file."
 PICTURE_PDF_CHARACTERS = 20
-NO_CLAIMS = "Sidedoor could not find sentences in your résumé to use in outreach."
-ALL_REMOVED = ("Every sentence Sidedoor found in this résumé was removed in Settings. Upload a different "
+NO_CLAIMS = "Yoursidedoor could not find sentences in your résumé to use in outreach."
+ALL_REMOVED = ("Every sentence Yoursidedoor found in this résumé was removed in Settings. Upload a different "
                "résumé to find new ones.")
 
 
@@ -635,13 +635,13 @@ def _save_locked(database, root, updates, claims, text, counted=None):
         before = path.read_text() if path.is_file() else None
         previous = (json.loads(before).get("resume") or {}).get("path") if before else None
     except (OSError, ValueError) as error:
-        return _failed(IntakeError("SAVE_FAILED", "Sidedoor could not save the résumé: " + _detail(error)))
+        return _failed(IntakeError("SAVE_FAILED", "Yoursidedoor could not save the résumé: " + _detail(error)))
     code, what = ("CLAIMS_NOT_SAVED", "the claims") if claims is not None else ("SAVE_FAILED", "the résumé")
     owned = database is None
     try:
         database = database if database is not None else _database(paths.data(root))
     except (OSError, sqlite3.Error) as error:
-        return _failed(IntakeError(code, "Sidedoor could not save " + what + ": " + _detail(error)))
+        return _failed(IntakeError(code, "Yoursidedoor could not save " + what + ": " + _detail(error)))
     try:
         with research_workflow.transaction(database):
             if claims is not None:
@@ -668,7 +668,7 @@ def _save_locked(database, root, updates, claims, text, counted=None):
                 path.write_text(before)
         except OSError:
             pass
-        return _failed(IntakeError(code, "Sidedoor could not save " + what + ": " + _detail(error)))
+        return _failed(IntakeError(code, "Yoursidedoor could not save " + what + ": " + _detail(error)))
     finally:
         if owned:
             database.close()
@@ -709,7 +709,7 @@ def ingest(config, path, *, database=None, root=None, transport=None, now=None):
         try:
             _database(paths.data(root)).close()
         except (OSError, sqlite3.Error) as error:
-            return _failed(IntakeError("SAVE_FAILED", "Sidedoor could not open its database: " + _detail(error)))
+            return _failed(IntakeError("SAVE_FAILED", "Yoursidedoor could not open its database: " + _detail(error)))
     try:
         text, page_count, extraction, links = (_pdf_text if kind == "pdf" else _docx_text)(source)
         raw_sha256 = hashlib.sha256(content).hexdigest()
@@ -733,7 +733,7 @@ def ingest(config, path, *, database=None, root=None, transport=None, now=None):
     except IntakeError as error:
         return _failed(error)
     except OSError as error:
-        return _failed(IntakeError("SAVE_FAILED", "Sidedoor could not save the résumé: " + _detail(error)))
+        return _failed(IntakeError("SAVE_FAILED", "Yoursidedoor could not save the résumé: " + _detail(error)))
     raw = {"path": str(raw_path), "sha256": raw_sha256, "format": kind, "file_name": source.name,
            "text_path": str(text_path), "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
            "page_count": page_count, "extraction": extraction, "links": links,
@@ -817,7 +817,7 @@ def keep_links_of_saved_resume(config, *, database=None, root=None, transport=No
                 return None   # a newer upload took over while the model was writing
             failed = _save(database, root, updates) if links else _write_profile(updates)
         except (OSError, ValueError, user_profile.ProfileMissing) as error:
-            failed = _failed(IntakeError("SAVE_FAILED", "Sidedoor could not save the résumé: " + _detail(error)))
+            failed = _failed(IntakeError("SAVE_FAILED", "Yoursidedoor could not save the résumé: " + _detail(error)))
     if failed:
         LOG.warning("resume links: the saved résumé's links were not saved (%s)", failed["code"])
         return failed

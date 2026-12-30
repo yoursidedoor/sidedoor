@@ -496,7 +496,7 @@ class ConfirmFixesTest(Base):
         typed = "sk-or-v1-typed-while-broken"
         response = client.post("/setup/openrouter", data={"key": typed}, headers=self.headers)   # first write attempt
         page = response.text.replace("&#39;", "'")
-        self.assertIn("Save in Sidedoor's folder instead", page)
+        self.assertIn("Save in Yoursidedoor's folder instead", page)
         self.assertIn('value="%s"' % typed, page)            # the typed key stays in its box
         self.assertFalse(self.exists("openrouter"))
         with mock.patch.object(text_model, "_post", return_value=(200, OK_ANSWER)):
@@ -504,7 +504,7 @@ class ConfirmFixesTest(Base):
         self.assertEqual(stat.S_IMODE((self.home / "openrouter.key").stat().st_mode), PRIVATE)
         self.assertEqual(credentials.get("openrouter", self.home), typed)
         self.assertEqual(credentials.status("openrouter", self.home), "file_chosen")
-        self.assertIn("Sidedoor's folder instead", doctor.check_credentials(self.home)["todo"])   # the license still waits
+        self.assertIn("Yoursidedoor's folder instead", doctor.check_credentials(self.home)["todo"])   # the license still waits
         credentials.put_file("license", LICENSE, self.home)
         line = doctor.check_credentials(self.home)["line"]
         self.assertIn("private file", line)

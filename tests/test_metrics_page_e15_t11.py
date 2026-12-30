@@ -202,11 +202,11 @@ class SupportTest(Store, unittest.TestCase):
         self.assertEqual((check["status"], check["name"]), ("OK", "Sign-ins and checks"))
         self.assertEqual(check["line"], "Last 30 days: %s. All time: %s." % (
             metrics_page.counts_line(view["recent"]), metrics_page.counts_line(view["total"])))
-        self.assertIn("All time: a site asked 6 times (Sidedoor handled 0, You handled 1, Still waiting for you 2, "
+        self.assertIn("All time: a site asked 6 times (Yoursidedoor handled 0, You handled 1, Still waiting for you 2, "
                       "Closed after 7 days 1, You closed 1, Skipped by your setting 0, Posting closed first 0, "
                       "Ended another way 1).", check["line"])
         self.assertIn("Last 30 days: a site asked 3 times (", check["line"])
-        self.assertTrue(metrics_page.counts_line(counts(met=1, you=1)).startswith("a site asked 1 time (Sidedoor handled 0, You handled 1,"))
+        self.assertTrue(metrics_page.counts_line(counts(met=1, you=1)).startswith("a site asked 1 time (Yoursidedoor handled 0, You handled 1,"))
         self.assertTrue(metrics_page.counts_line(counts()).startswith("a site asked 0 times ("))
         text = report_problem.summary("1.0.0", "macOS Apple chip", [check], [], personal=["Acme Robotics", "Acme", "Robotics"])
         self.assertIn("OK  Sign-ins and checks: " + check["line"] + "\n", text)   # the scrubs change nothing in it

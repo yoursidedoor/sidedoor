@@ -118,7 +118,7 @@ class TheSitting(unittest.TestCase):
         self.assertNotIn(live_view.GONE_WORDS, fragment.text)
         # Done closes the view on the press itself (owner, 2026-11-13, every live view): the page has the done
         # line at hand and its script hides the picture before the server answers.
-        self.assertIn('data-done="Done. Sidedoor carries on from here."', fragment.text)
+        self.assertIn('data-done="Done. Yoursidedoor carries on from here."', fragment.text)
         script = self.client.get("/static/live_view.js").text
         self.assertIn('if (closedEarly) { live(false);', script)
         self.assertIn('"live-view-over"', script)
@@ -178,19 +178,19 @@ class TheSitting(unittest.TestCase):
             for path in ("/approvals", "/"):
                 card = self.card(path)
                 # In the green of the success banner (owner, 2026-11-13), the same classes the flash uses.
-                self.assertIn('<p class="access-need note note-success">Done. Sidedoor carries on from here.', card)
+                self.assertIn('<p class="access-need note note-success">Done. Yoursidedoor carries on from here.', card)
                 # Nothing is kept under the green line (owner, 2026-11-13: an empty gap of about 30 px): no row of
                 # actions, and the place of the view takes no space.
                 self.assertNotIn("access-actions", card)
                 self.assertIn('class="access-step access-step-quiet"', card)
-                for absent in ("</button>", "access-warning", "Sidedoor's browser closed", "The site needs a human check"):
+                for absent in ("</button>", "access-warning", "Yoursidedoor's browser closed", "The site needs a human check"):
                     self.assertNotIn(absent, card, absent)
         self.assertIn('hx-trigger="every 1s"', polled)                         # it keeps asking, and shows nothing
         self.assertNotIn("live-view", polled)
         self.assertNotIn("<p", polled)
         # The redraw after Done says the sentence once: the card says it, so the section's flash does not.
         section = self.client.get("/access/section", params={"at": "approvals", "ended": "done"}, headers=cards.HTMX).text
-        self.assertEqual(section.count("Done. Sidedoor carries on from here."), 1)
+        self.assertEqual(section.count("Done. Yoursidedoor carries on from here."), 1)
 
     def test_the_hold_opening_again_after_done_brings_the_view_and_the_instruction_back(self):
         folder = self.attached()
@@ -211,7 +211,7 @@ class TheSitting(unittest.TestCase):
         with mock.patch.object(live_view, "session_page", return_value="https://careers.example.com/jobs/1001/apply"):
             self.assertNotIn("live-view", self.poll())
             card = self.card()
-        self.assertIn('<p class="access-need note note-success">Done. Sidedoor carries on from here.', card)
+        self.assertIn('<p class="access-need note note-success">Done. Yoursidedoor carries on from here.', card)
         self.assertNotIn("</button>", card)
         self.assertNotIn("access-warning", card)
 

@@ -260,13 +260,13 @@ def research(reader, config, now, running):
     elif state in ("COMPLETE", "EXHAUSTED"):
         upcoming = {"at": workflow_tasks.next_day_start(now, zone, hour)}
     elif state == "CODEX_WAIT":   # no usable Codex: starts once it is found again (daily_schedule.codex_wait)
-        upcoming = {"label": "Once Sidedoor finds Codex"}
+        upcoming = {"label": "Once Yoursidedoor finds Codex"}
     elif state == "RETRY_WAIT" and _utc(today[0]["next_retry_at"]) and _utc(today[0]["next_retry_at"]) > now:
         upcoming = {"at": _utc(today[0]["next_retry_at"])}
     elif config.get("research_enabled") is False:
         upcoming = {"label": "Off"}
     else:  # today's research has not run: the scheduler starts it on its next pass
-        upcoming = {"label": "As soon as Sidedoor runs" if not running else "Now"}
+        upcoming = {"label": "As soon as Yoursidedoor runs" if not running else "Now"}
     companies = reader.count("SELECT COUNT(*) FROM rw_companies WHERE day=? AND plan_id NOT LIKE 'unplanned:%'",
                              (day,), "rw_companies")
     found_today = _research_found(reader, day) if (today or companies) else None
@@ -361,7 +361,7 @@ def outreach(reader, config, now, start, end):
             continue
         if _invitation(kind, payload):
             invitations += 1
-        elif kind in ("initial_sent", "followup_sent") or (kind == "outbound_observed" and payload.get("purpose") == "REPLY"):
+        elif kind in ("initial_sent", "followup_sent") or (kind == "outbound_observed" and payload.get("purpose") in ("REPLY", "NUDGE")):
             messages += 1
     # The people Networking & Referrals lists who wrote today (its "Replied today" filter): a stranger
     # who wrote first is not on that page, so not counted here either (E6.T5 N11).
@@ -782,7 +782,7 @@ def scheduler_item(scheduler, cycle, pause, fmt):
     flags = pause if isinstance(pause, dict) else {}
     notes = []
     if scheduler.get("last_error"):
-        notes.append({"text": "Sidedoor ran into a problem keeping its schedule.", "detail": str(scheduler["last_error"])})
+        notes.append({"text": "Yoursidedoor ran into a problem keeping its schedule.", "detail": str(scheduler["last_error"])})
     for job, failure in sorted((scheduler.get("job_failures") or {}).items()):
         moment = _utc(failure.get("at")) if isinstance(failure, dict) else None
         notes.append({"text": "%s last stopped with an error%s." % (JOB_NAMES.get(job, "A background task"),
@@ -792,7 +792,7 @@ def scheduler_item(scheduler, cycle, pause, fmt):
     if scheduler.get("data_hold"):  # E9.T1: a wait, not a failure
         notes.append({"text": "Waiting to move your data.", "detail": str(scheduler["data_hold"])})
     if pause == UNAVAILABLE:
-        notes.append({"text": "Whether Sidedoor is paused is not available."})
+        notes.append({"text": "Whether Yoursidedoor is paused is not available."})
     if not scheduler.get("running"):
         if flags.get("user_paused_at"):
             notes.append({"text": "Also paused by you since %s." % fmt(_utc(flags["user_paused_at"]))})
@@ -977,7 +977,7 @@ def health(home, progress, scheduler, cycle, pause=None, fmt=None, now=None, liv
                            fix={"label": "Open Settings", "href": SETTINGS_CONNECTIONS}, state="PROFILE_IN_USE"))
     elif email.get("mismatch"):  # the same fix as the mailbox banner
         items.append(_item("Browser profile", "error", "Signed in to a different mailbox",
-                           fix={"label": "Open Sidedoor's browser", "href": SETTINGS_CONNECTIONS}, banner=True,
+                           fix={"label": "Open Yoursidedoor's browser", "href": SETTINGS_CONNECTIONS}, banner=True,
                            state="mailbox_mismatch"))
     elif setup_steps.email_locked(state):
         at = _good_at(email) or _utc(state.get("email_check_passed_at"))
@@ -1012,7 +1012,7 @@ def loop_state(running):
 
 # --- [Start] ------------------------------------------------------------------------------------
 
-NOT_STARTABLE_YET = "Sidedoor can't be started from this page yet. That comes in an update."
+NOT_STARTABLE_YET = "Yoursidedoor can't be started from this page yet. That comes in an update."
 
 
 def start_message(saved, running):
@@ -1020,10 +1020,10 @@ def start_message(saved, running):
     product cannot do yet says so without its internal name; a failure shows the start function's
     own message, which is written for the user."""
     if running or saved.get("status") == "done":
-        return "Sidedoor is running."
+        return "Yoursidedoor is running."
     if saved.get("status") == setup_steps.NOT_BUILT:
         return NOT_STARTABLE_YET
-    return saved.get("message") or "Sidedoor could not start. Try again."
+    return saved.get("message") or "Yoursidedoor could not start. Try again."
 
 
 # --- Formatting ---------------------------------------------------------------------------------

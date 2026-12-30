@@ -132,7 +132,7 @@ class SettingsPageTest(unittest.TestCase):
         self.assertNotIn("This page is not built yet.", page)
         self.assertNotIn("<script>", page)
         if sys.platform in ("darwin", "win32"):   # Start at login is offered on the shipped systems only
-            self.assertIn("Start Sidedoor when I log in", page)     # E5.T2 (tests/test_login_item.py)
+            self.assertIn("Start Yoursidedoor when I log in", page)     # E5.T2 (tests/test_login_item.py)
         self.assertNotIn("Telegram", page)                       # E6.T9, out of scope
         self.assertEqual(1, sum(1 for route in self.client.app.router.routes if getattr(route, "path", None) == "/settings"))
 
@@ -354,7 +354,7 @@ class SettingsPageTest(unittest.TestCase):
         """Setup's step-9 prerequisites done: profile saved, Codex signed in, webmail, browser closed."""
         self.client.post("/settings/profile", data=FORM, headers=HTMX)
         setup_steps.record(self.home, "codex", "done", "Codex is installed and signed in.")
-        setup_steps.record(self.home, "browser", "done", "Sidedoor's browser is closed.")
+        setup_steps.record(self.home, "browser", "done", "Yoursidedoor's browser is closed.")
         values = {"codex_path": "/codex", "webmail": {"label": "Gmail", "url": "https://mail.google.com/"}}
         if email_locked:
             values.update(email_check_passed_at="2026-10-22T00:00:00Z", locked_email="alex@example.com")
@@ -441,7 +441,7 @@ class SettingsPageTest(unittest.TestCase):
             self.assertIn("I'm done", first)
             self.browser.open_outcome = "brought_forward"
             second = self.client.post("/settings/browser/open", headers=HTMX).text
-            self.assertIn("Sidedoor&#39;s browser is in front.", second)
+            self.assertIn("Yoursidedoor&#39;s browser is in front.", second)
             self.client.post("/settings/browser/done", headers=HTMX)
         self.assertEqual(["open", "open", "close"], self.browser.calls)
 
@@ -450,7 +450,7 @@ class SettingsPageTest(unittest.TestCase):
             self.ready_for_email_check(email_locked=True)
             with mock.patch.object(setup_steps, "read_signed_in_account", return_value="other@example.com"):
                 response = self.client.post("/settings/email", headers=HTMX).text
-            self.assertIn("Sign in to alex@example.com in Sidedoor&#39;s browser.", response)
+            self.assertIn("Sign in to alex@example.com in Yoursidedoor&#39;s browser.", response)
             self.assertIn("different mailbox", response)  # banner 5, out of band
             page = self.client.get("/settings").text
             self.assertIn(setup_steps.LOCKED_LINE, page.split('id="connection-webmail"')[1])
@@ -497,15 +497,15 @@ class SettingsPageTest(unittest.TestCase):
                 response = self.client.post("/settings/browser/open", headers=HTMX).text
             self.assertNotIn("click Try again", response)
             self.browser.open_now = False
-        self.assertIn("Click Open Sidedoor&#39;s browser to try again.", response)
-        setup_steps.record(self.home, "email", "failed", "We could not see which mailbox is signed in. Open Sidedoor's "
+        self.assertIn("Click Open Yoursidedoor&#39;s browser to try again.", response)
+        setup_steps.record(self.home, "email", "failed", "We could not see which mailbox is signed in. Open Yoursidedoor's "
                            "browser and check you are signed in to your inbox, then click I'm done.", reason="unreadable")
         with mock.patch.object(setup_steps, "chrome_path", return_value="/chrome"):
             page = self.client.get("/settings").text
             self.assertIn("signed in to your inbox, then click I&#39;m done.", page)   # round 2: Settings has I'm done too
         # Setup's own wording is unchanged (the stored message and Setup's step 8).
         self.assertIn("then click I'm done.", setup_steps.load_state(self.home)["steps"]["email"]["message"])
-        self.assertIn("Sidedoor could not start Google Chrome. Click Open Sidedoor&#39;s browser to try again.",
+        self.assertIn("Yoursidedoor could not start Google Chrome. Click Open Yoursidedoor&#39;s browser to try again.",
                       self.client.get("/setup?open=8").text)   # round 2: the same words as Settings
 
     def test_linkedin_reconnect_shown_while_connected(self):
@@ -548,7 +548,7 @@ class SettingsPageTest(unittest.TestCase):
         self.assertIn('id="s-share-progress">', self.client.get("/settings").text)
         self.assertEqual(progress_share.heartbeat_fields(self.home), {"milestones_opt_out": True})
         setup_steps.update_state(lambda state: state.pop(progress_share.SETTING), self.home)
-        setup_steps.record(self.home, "start", "done", "Sidedoor is running.")              # Start done, no choice: off
+        setup_steps.record(self.home, "start", "done", "Yoursidedoor is running.")              # Start done, no choice: off
         self.assertIn('id="s-share-progress">', self.client.get("/settings").text)
 
     def test_license_shows_the_key_masked_and_reactivates_with_the_stored_key(self):
@@ -582,7 +582,7 @@ class SettingsPageTest(unittest.TestCase):
         entitlement_file(self.home, valid=False)
         page = self.client.get("/settings").text
         self.assertIn('Status: <span class="chip chip-error">Expired</span> <span class="license-status-error">'
-                      'Sidedoor is paused. Renew to continue.</span></p>', page)
+                      'Yoursidedoor is paused. Renew to continue.</span></p>', page)
         self.assertIn('action="/settings/license/activate"', page)
         self.assertEqual(None, settings_page.status_detail({"label": "Trial: 3 days left", "text": "Trial: 3 days left."}))
 
@@ -703,13 +703,13 @@ class SettingsPageTest(unittest.TestCase):
         with mock.patch.object(setup_steps.text_model, "_post") as post:
             response = self.client.post("/settings/openrouter", data={"key": "SD-SECRETKEY"}, headers=HTMX).text
         post.assert_not_called()
-        self.assertIn("That&#39;s your Sidedoor license key. It goes in License, below.", response)
+        self.assertIn("That&#39;s your license key for Yoursidedoor. It goes in License, below.", response)
         self.assertEqual(setup_steps.saved_openrouter_key(self.home), OPENROUTER_KEY)
         self.assertEqual(setup_steps.load_state(self.home)["steps"]["openrouter"]["status"], "done")   # U1: nothing changed
         self.assertNotIn("Key works.", response)   # the notice is shown in place of the saved message
         page = self.client.get("/settings").text
         self.assertIn("<h3>Codex</h3>", page)   # L2
-        self.assertIn("<legend>Which AI Sidedoor uses</legend>", page)   # L1
+        self.assertIn("<legend>Which AI Yoursidedoor uses</legend>", page)   # L1
 
     def test_an_activated_license_unlocks_linkedin_out_of_band(self):
         # T4

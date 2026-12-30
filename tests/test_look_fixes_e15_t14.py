@@ -24,7 +24,7 @@ DEPENDENCIES = cards.DEPENDENCIES
 ROOT = Path(__file__).resolve().parent.parent
 STUCK = "This application is stuck. Press Try again."
 WAS_CLOSED = "This application was closed. Press Try again if you want this job."
-GENERIC = "Sidedoor is holding this application for the reason above."
+GENERIC = "Yoursidedoor is holding this application for the reason above."
 TRY_FORM = 'action="/access/try-again"'
 
 
@@ -162,7 +162,7 @@ class OneSentenceOnce(Case):   # L2, L3, L6
 
     def test_a_job_that_cannot_be_tried_again_still_says_so_on_failures(self):
         self.ai_abandoned()
-        self.assertIn("Sidedoor will not try this one again.", self.failure("Decided Co"))
+        self.assertIn("Yoursidedoor will not try this one again.", self.failure("Decided Co"))
 
 
 class _Row(dict):
@@ -199,7 +199,7 @@ class WaitingBehindACard(Case):   # L4
     needs = cards.AccessCardsTest.needs
 
     def test_a_released_job_says_only_what_happens(self):
-        self.assertEqual(access_outcomes.HOST_RELEASED_WORDS, "Sidedoor tries this application on its next round.")
+        self.assertEqual(access_outcomes.HOST_RELEASED_WORDS, "Yoursidedoor tries this application on its next round.")
 
 
 class OverviewLayoutAndWords(Case):   # L7, L8
@@ -226,9 +226,9 @@ class OverviewLayoutAndWords(Case):   # L7, L8
 
     def test_the_browser_rows_say_the_state_and_the_instruction_only(self):
         said = dict(browser_runtime.UNAVAILABLE_WORDS), dict(browser_runtime.UNAVAILABLE_TODO)
-        self.assertEqual(said, ({"RUNTIME_MISSING": "Sidedoor's browser component is missing.",
-                                 "PROFILE_IN_USE": "The Sidedoor Chrome window is open."},
-                                {"RUNTIME_MISSING": "Reinstall Sidedoor.", "PROFILE_IN_USE": "Close the Sidedoor Chrome window."}))
+        self.assertEqual(said, ({"RUNTIME_MISSING": "Yoursidedoor's browser component is missing.",
+                                 "PROFILE_IN_USE": "The Yoursidedoor Chrome window is open."},
+                                {"RUNTIME_MISSING": "Reinstall Yoursidedoor.", "PROFILE_IN_USE": "Close the Yoursidedoor Chrome window."}))
 
     def test_the_run_line_is_one_sentence(self):
         page = self.page("/")
@@ -239,7 +239,7 @@ class OverviewLayoutAndWords(Case):   # L7, L8
             self.assertNotIn("·", line)
             self.assertNotIn("next:", line)
             self.assertTrue(line.endswith(".") and line.count(".") == 1 or "(" in line, line)
-        self.assertIn("Not run yet, starts when Sidedoor is running.", lines)
+        self.assertIn("Not run yet, starts when Yoursidedoor is running.", lines)
 
 
 class SidedoorHandled(Case):   # L9

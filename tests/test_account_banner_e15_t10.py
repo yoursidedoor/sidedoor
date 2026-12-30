@@ -14,7 +14,7 @@ import access_outcomes
 import setup_steps
 import test_settings_page as settings_tests
 
-SENTENCE = "New: Sidedoor can sign in to job sites for you."
+SENTENCE = "New: Yoursidedoor can sign in to job sites for you."
 PAGES = ("/", "/approvals", "/sent", "/applications", "/failures", "/metrics", "/settings")
 
 
@@ -204,7 +204,7 @@ class AccountBannerTests(unittest.TestCase):
             self.assertNotIn("—", words)
             self.assertNotIn("automation", words.lower())
         self.assertEqual(access_outcomes.BANNER_TEXT + " " + access_outcomes.BANNER_ACTION + ".",
-                         "New: Sidedoor can sign in to job sites for you. Choose how.")
+                         "New: Yoursidedoor can sign in to job sites for you. Choose how.")
 
 
 if __name__ == "__main__":

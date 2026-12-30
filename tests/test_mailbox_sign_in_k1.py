@@ -63,7 +63,7 @@ class MailboxSignIn(unittest.TestCase):
         wait = self.assert_waiting(access_outcomes.MAILBOX, "AUTHENTICATION_REQUIRED")   # attempts 0: no try spent
         self.assertEqual(wait["host"], "mail.google.com")                    # the mailbox's site, not the posting's
         self.assertEqual(self.events("ACCESS_STEP_PLANNED"), [])             # never Sidedoor's own step
-        words = "Sign in to %s in Sidedoor's browser." % MAILBOX
+        words = "Sign in to %s in Yoursidedoor's browser." % MAILBOX
         card = access_outcomes.waiting(self.database)
         self.assertEqual([item["words"] for item in card], [words])
         self.assertTrue(self.row()["next_action"].startswith(words))
@@ -104,7 +104,7 @@ class MailboxSignIn(unittest.TestCase):
         wait = self.assert_waiting(access_outcomes.MAILBOX, "MFA_REQUIRED")
         self.assertEqual(wait["host"], "mail.google.com")
         self.assertEqual(self.events("ACCESS_STEP_PLANNED"), [])
-        words = "Finish signing in to %s in Sidedoor's browser." % MAILBOX
+        words = "Finish signing in to %s in Yoursidedoor's browser." % MAILBOX
         card = access_outcomes.waiting(self.database)
         self.assertEqual([item["words"] for item in card], [words])
         self.assertTrue(self.row()["next_action"].startswith(words))
@@ -144,9 +144,9 @@ class ReceiptCheckOnTheMailbox(unittest.TestCase):
         [wait] = confirm_read.waiting(self.database)
         self.assertEqual((wait["host"], wait["mailbox"]), ("mail.google.com", MAILBOX))
         [card] = self.view()[0]["cards"]
-        self.assertEqual(card["need"], "Sign in to %s in Sidedoor's browser. Do not apply again." % MAILBOX)
+        self.assertEqual(card["need"], "Sign in to %s in Yoursidedoor's browser. Do not apply again." % MAILBOX)
         # K18: the job's hold says the same, never "The site needs you to sign in".
-        self.assertEqual(self.row()["next_action"], "Sign in to %s in Sidedoor's browser. Do not apply again" % MAILBOX)
+        self.assertEqual(self.row()["next_action"], "Sign in to %s in Yoursidedoor's browser. Do not apply again" % MAILBOX)
         url, site, wall, _ = user_step._page(self.database, confirm_read.key(self.key))
         self.assertEqual((site, wall), ("mail.google.com", "AUTHENTICATION_REQUIRED"))
         self.assertTrue(url.startswith("https://mail.google.com/") and MAILBOX in url)
@@ -174,8 +174,8 @@ class ReceiptCheckOnTheMailbox(unittest.TestCase):
         [wait] = confirm_read.waiting(self.database)
         self.assertEqual((wait["host"], wait["mailbox"]), ("mail.google.com", candidate))
         [card] = self.view()[0]["cards"]
-        self.assertEqual(card["need"], "Sign in to %s in Sidedoor's browser. Do not apply again." % candidate)
-        self.assertEqual(self.row()["next_action"], "Sign in to %s in Sidedoor's browser. Do not apply again" % candidate)
+        self.assertEqual(card["need"], "Sign in to %s in Yoursidedoor's browser. Do not apply again." % candidate)
+        self.assertEqual(self.row()["next_action"], "Sign in to %s in Yoursidedoor's browser. Do not apply again" % candidate)
         self.assertTrue(self.finish_step(wait["id"], user_step.SIGN_IN))
         self.assertEqual(self.row()["state"], "RECONCILE")
         self.assertEqual(self.next_read()["payload"]["operation"], "reconcile")   # never a fresh submit

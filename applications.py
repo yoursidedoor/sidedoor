@@ -711,13 +711,13 @@ def log_stop(database, key, state, code, next_at):
             if str(code).split(":", 1)[0] == "ACCESS_SKIPPED_BY_SETTING":
                 LOG.info("%s: %s%s", name, words, (" " + last) if last else "")   # its words say it was closed, and why
             else:
-                LOG.info("%s: Sidedoor gave up on this application. %s%s", name, words, (" " + last) if last else "")
+                LOG.info("%s: Yoursidedoor gave up on this application. %s%s", name, words, (" " + last) if last else "")
         else:
             try:
                 when = dt.datetime.fromisoformat(next_at).astimezone(dt.timezone.utc).strftime(" at %Y-%m-%d %H:%M UTC")
             except (TypeError, ValueError):
                 when = ""
-            LOG.info("%s: this try failed. %s Sidedoor will try again%s.", name, words, when)
+            LOG.info("%s: this try failed. %s Yoursidedoor will try again%s.", name, words, when)
     except Exception as error:
         LOG.warning("Could not write the stop line for an application (%s)", type(error).__name__)
 
@@ -4159,10 +4159,13 @@ ANSWERING_CARD_AFTER = 3
 ANSWERING_GIVE_UP_AFTER = 7
 ANSWERING_FAILED_EVENT = "ANSWERING_FAILED"
 ANSWERING_GAVE_UP_CODE = "ANSWERING_GAVE_UP"
-ANSWERING_GAVE_UP_ACTION = ("Sidedoor's AI could not fill in the same required answers in 7 tries, so nothing was "
+ANSWERING_GAVE_UP_ACTION = ("Yoursidedoor's AI could not fill in the same required answers in 7 tries, so nothing was "
                             "submitted; apply by hand if you want this one")
-ANSWERING_CARD_REASON = ("Sidedoor's AI tried 3 times but couldn't enter an answer on the form. Pick the answer and "
-                         "Sidedoor will fill it in.")
+ANSWERING_CARD_REASON = ("Yoursidedoor's AI tried 3 times but couldn't enter an answer on the form. Pick the answer and "
+                         "Yoursidedoor will fill it in.")
+# Rename (owner, 2026-12-29, M1): a card saved before the rename still carries the earlier wording.
+EARLIER_ANSWERING_CARD_REASONS = ("Sidedoor's AI tried 3 times but couldn't enter an answer on the form. Pick the answer and "
+                                  "Sidedoor will fill it in.",)
 
 
 def answering_streak(database, job, blocker):
@@ -4479,7 +4482,7 @@ AWAITING_APPLICATION_APPROVAL = "AWAITING_APPLICATION_APPROVAL"
 APPLICATION_APPROVED = "APPLICATION_APPROVED"
 APPLICATION_REJECTED = "APPLICATION_REJECTED_BY_YOU"
 OWNER_APPROVED_SOURCE = "owner-approved-application:"
-FORM_CHECK_ACTION = "The application is ready; the user does the form's human check while Sidedoor submits it"
+FORM_CHECK_ACTION = "The application is ready; the user does the form's human check while Yoursidedoor submits it"
 APPROVAL_HOLD_ACTION = "Approve or reject this application on Approvals; nothing is submitted until you approve it"
 
 
@@ -4747,6 +4750,12 @@ def process(database, job, adapter, policy, root, now, clock=None, config=None):
         # on the owner (owner, 2026-11-12): that hold, its card and its count stand.
         if route != "OWNER" and access_outcomes.wait_on_host(database, job, live, config):
             return
+    # Owner's pick R1, 2026-12-29: a sign-in step that did not get in (or said it did, and the same wall came
+    # back) is put to the recovery coordinator before the job's next session; after
+    # the host-hold checks above, so no coordinator call is spent on a job held behind its site's card (`access_recovery`).
+    import access_recovery
+    if access_recovery.decide(database, job, adapter, clock() if clock else now):
+        return
     gate = local_gate(database, job, now, policy)
     if gate and gate[0] != "DUPLICATE" and route == "OWNER":
         return

@@ -472,6 +472,11 @@ def _stopped(database, action, now=None):
             return None
         if planned.get("blocker") == engagement.FOLLOWUP_TOO_LATE and planned.get("ordinal") == action.get("ordinal"):
             return engagement.FOLLOWUP_TOO_LATE
+    if action.get("purpose") == "NUDGE":
+        # E21: a follow-up after they replied waits only while the rule still holds for it: they wrote
+        # meanwhile, the silence ended, or it is past its window, and it can never be sent.
+        import nudge_execution
+        return nudge_execution.no_longer_due(database, action, engagement.timestamp(now or dt.datetime.now(dt.timezone.utc)))
     return None
 
 

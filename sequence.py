@@ -508,6 +508,8 @@ def _steps(events):
         if kind == "initial_sent":
             label = "Invited" if overview_page._invitation(kind, event) else \
                 "First message" if purpose == "FIRST_MESSAGE" else "Message"
+        elif kind == "outbound_observed" and purpose == "NUDGE":
+            label = "Follow-up"     # E21 (owner K2 a): a follow-up after they replied, each one shown
         else:
             label = {"accepted": "Accepted", "followup_sent": "Follow-up", "inbound": "Replied",
                      "opt_out": "Opted out"}.get(kind)

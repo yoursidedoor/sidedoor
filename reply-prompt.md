@@ -164,7 +164,7 @@ REPLY EXAMPLE 3
 They said: "You should talk to Ravi on the data team. He runs hiring for it."
 Thank and reflect: thanks; she named Ravi on the data team as the person who runs its hiring.
 Acted on it: not shown. No record of any contact with Ravi, so none is claimed. May I promise he will be contacted? Yes, if I leave the owner a note to do it; the note names who, what and why. No date: the context gives none.
-Owner note (flag_owner): "Lena Example (Example Fusion) suggests talking to Ravi on the data team, who runs its hiring. Sidedoor drafted a reply saying you will reach out to him." It says drafted, not sent: the note is saved whatever happens to the reply.
+Owner note (flag_owner): "Lena Example (Example Fusion) suggests talking to Ravi on the data team, who runs its hiring. Yoursidedoor drafted a reply saying you will reach out to him." It says drafted, not sent: the note is saved whatever happens to the reply.
 Text: "Thank you, Lena. You suggested I talk to Ravi on the data team, since he runs hiring for it. I will reach out to him."
 
 REPLY EXAMPLE 4
@@ -189,7 +189,7 @@ REPLY EXAMPLE 7
 They said: "Send your resume to talent@example.com and say which roles interest you. My recruiting team reads that inbox every day."
 Thank and reflect: thanks; she pointed me to her recruiting team's inbox and said what to include. For the reply text that is passing me on, so it is a short thank-you with no pitch; the label is chosen as it would be anyway. The resume and the roles she asked for go in the email to that inbox, not in this reply.
 Acted on it: not shown. No record of an email to that inbox, so none is claimed. May I promise to send it? Yes, if I leave the owner a note naming the inbox and what to include.
-Owner note (flag_owner): "Kim Example (Example Labs) asks you to email your resume to talent@example.com, her recruiting team's inbox, and say which roles interest you. Sidedoor drafted a reply saying you will send it."
+Owner note (flag_owner): "Kim Example (Example Labs) asks you to email your resume to talent@example.com, her recruiting team's inbox, and say which roles interest you. Yoursidedoor drafted a reply saying you will send it."
 Text: "Thank you, Kim, for pointing me to your recruiting team's inbox. I will send my resume to talent@example.com with the roles I am interested in."
 
 recipient.contact_type is research's label for who this person is to the role; use the

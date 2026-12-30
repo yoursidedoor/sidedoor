@@ -113,8 +113,10 @@ def _page(database, job_key):
     except (ValueError, TypeError, KeyError, AttributeError):
         return None
     site = site_sessions.site_key(url)
-    if not site or site != access_outcomes.site(wait["host"]):
+    if not site or (site != access_outcomes.site(wait["host"]) and not wait.get("origin")):
         return None
+    # S1 a (2026-12-29): a wall met on another site than the posting's (its Apply led there; the wait's
+    # `origin` says so) is still reached from the job's own address: never a page a session reported.
     return url, site, wait["wall"], wait["id"]
 
 
@@ -173,6 +175,20 @@ def _card_wait(database, job_key):
     return access_cards._has_card(database, job_key)
 
 
+def _wall_sites(live, job_key, posting_site):
+    """Owner's pick Y2, 2026-12-29: the wall's site when it is not the page's own (S1 keeps a wait under the
+    site where its wall was met), so Done saves that site's session too. The page opened stays the job's own
+    address (`_page`). Empty for the mailbox, the confirming read and the contact finder."""
+    import access_outcomes
+    try:
+        with contextlib.closing(live["database"]()) as database:
+            wait = access_outcomes.open_wait(database, job_key)
+        host = access_outcomes.site(wait["host"]) if wait and wait.get("reason") != access_outcomes.MAILBOX else None
+    except Exception:
+        return ()
+    return (host,) if host and host != posting_site else ()
+
+
 async def _check(page):
     """The live view's `check` hook, used only to notice a job that stopped waiting while its view is
     open (`sync`). It reads nothing of the page and never says the step is finished."""
@@ -207,6 +223,7 @@ def start(job_key, purpose):
         before_stop = linkedin_connection.capture_if_due if job_key == linkedin_contacts.CARD_KEY else None
         import confirm_read
         target = live["view"].offer(job_key, page[0], purpose, domain=page[1], check=_check, cleared=page[2],
+                                    also=_wall_sites(live, job_key, page[1]),
                                     on_ended=functools.partial(_ended, wait_id=page[3]), before_stop=before_stop,
                                     # The confirming read's card has no posting link, and its application may
                                     # already be with the employer: the view never says "apply yourself" there.

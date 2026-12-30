@@ -461,7 +461,7 @@ class ComputerSide(unittest.TestCase):
         self.accounts = LOST_ACCOUNT
         self.signed_in()
         seen = []
-        for answer, words in (((409, {"error": "ACCOUNT_LINKED_ELSEWHERE"}), "already connected to another Sidedoor license"),
+        for answer, words in (((409, {"error": "ACCOUNT_LINKED_ELSEWHERE"}), "already connected to another Yoursidedoor license"),
                               ((502, {"error": "SESSION_ACCOUNT_MISMATCH"}), "signed in to a different LinkedIn account"),
                               ((409, {"error": "SESSION_ACCOUNT_GONE"}), "no longer exists")):
             self.session_answer = answer
@@ -927,7 +927,7 @@ class SetupAndSettingsRound5(ComputerSide):
             self.assertNotIn("linkedin_link_kind", state)
             for shown in (self.setup_step(client), self.settings_row(client)):
                 self.assertIn("I'm signed in</button>", shown)
-                self.assertIn("Open Sidedoor's browser</button>", shown)
+                self.assertIn("Open Yoursidedoor's browser</button>", shown)
                 for gone in ("this link", "Unipile page", "Connect again", "Waiting for LinkedIn"):
                     self.assertNotIn(gone, shown)
 
@@ -1163,7 +1163,7 @@ class SetupAndSettingsRound5(ComputerSide):
         self.assertNotIn(dashboard.STATUS["needs_you"][0], ("Checking", "Waiting"))
         # [Open Sidedoor's browser] while the browser is taken: a full sentence.
         busy = linkedin_connection.browser_opened(self.home, "busy")["steps"]["linkedin"]["message"]
-        self.assertEqual(busy, "Sidedoor's browser is busy with a scheduled task. Try again in a few minutes.")
+        self.assertEqual(busy, "Yoursidedoor's browser is busy with a scheduled task. Try again in a few minutes.")
         # Only a state that asks nothing of the user says it is waiting.
         linkedin_session.set_reader(lambda home: (_ for _ in ()).throw(linkedin_session.Busy()))
         linkedin_connection.keep(self.home, transport=self.transport)

@@ -227,10 +227,10 @@ class IntakeTests(unittest.TestCase):
         with patch.object(resume_intake, "_database", side_effect=sqlite3.OperationalError("unable to open database file")):
             unopened = resume_intake.ingest(CONFIG, path, transport=model)
         self.assertEqual(("FAILED", "CLAIMS_NOT_SAVED"), (locked["state"], locked["code"]))
-        self.assertTrue(locked["reason"].startswith("Sidedoor could not save the claims: OperationalError"))
+        self.assertTrue(locked["reason"].startswith("Yoursidedoor could not save the claims: OperationalError"))
         # A database that cannot be opened at all fails before the two paid model calls.
         self.assertEqual(("FAILED", "SAVE_FAILED"), (unopened["state"], unopened["code"]))
-        self.assertTrue(unopened["reason"].startswith("Sidedoor could not open its database: OperationalError"))
+        self.assertTrue(unopened["reason"].startswith("Yoursidedoor could not open its database: OperationalError"))
         self.assertEqual(model.calls, [])
 
     def test_a_fresh_install_without_state_opens_the_database(self):

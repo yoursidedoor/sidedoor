@@ -364,7 +364,7 @@ class ProfileOwnedBySidedoor(unittest.TestCase):
             line = doctor.check_browser_runtime(self.config, ps(["/usr/bin/vim"]), self.root)
         self.assertIn(browser_runtime.OFFSCREEN_WORDS, line["line"])  # version unreadable: it runs minimized
         self.assertEqual(browser_runtime.OFFSCREEN_WORDS,
-                         "Sidedoor's browser runs minimized in the Dock. When a site asks for a human check "
+                         "Yoursidedoor's browser runs minimized in the Dock. When a site asks for a human check "
                          "before an application is sent, the job waits for you under Needs you.")
         with mock.patch.object(browser_runtime, "offscreen", lambda config=None, platform=None: True):
             line = doctor.check_browser_runtime(dict(self.config, browser_driver=dict(
@@ -390,7 +390,7 @@ class OverviewSaysNothingWhileASessionRuns(unittest.TestCase):
             health = {entry["name"]: entry for entry in self.gather()["health"]}
         texts = json.dumps(health, default=str)
         self.assertNotIn(browser_runtime.UNAVAILABLE_WORDS["PROFILE_IN_USE"], texts)
-        self.assertNotIn("Close the Sidedoor Chrome window", texts)
+        self.assertNotIn("Close the Yoursidedoor Chrome window", texts)
         self.assertEqual(health["Browser window"]["text"], browser_runtime.HEADLESS_WORDS)   # config.json: all headless
         with mock.patch.object(setup_steps, "chrome_path", return_value="/chrome"):
             self.assertNotIn("Browser window", {entry["name"] for entry in self.gather()["health"]})   # tests: off

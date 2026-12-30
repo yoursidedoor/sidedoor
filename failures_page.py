@@ -108,6 +108,8 @@ WORKERS = {
     "guarded-new-contact-execution": ("outreach", "Contacting new people"),
     "guarded-contextual-replies": ("outreach", "Sending replies"),
     "guarded-due-followups": ("outreach", "Sending follow-ups"),
+    "guarded-conversation-nudges": ("outreach", "Following up after a reply"),
+    "conversation_nudge_review": ("outreach", "Deciding whether to follow up after a reply"),
     "reply-classification": ("outreach", "Reading replies"),
     "engagement_review": ("outreach", "Reviewing a reply"),
     "pipeline_routing_review": ("outreach", "Reviewing a reply"),
@@ -176,7 +178,7 @@ ACTION_RETRYING = ("INVITE_RETRY_WAIT", "WRITE_RETRY_WAIT")
 ACTION_FINAL = ("CONFIRMED_NOT_SENT", "WRITE_FAILED", "UNCERTAIN_NO_RETRY")
 PURPOSE_WORDS = {"INVITE": ("invitation", "invitations"), "INITIAL": ("invitation", "invitations"),
                  "PREPARE_CAMPAIGN": ("invitation", "invitations"), "FIRST_MESSAGE": ("first message", "first messages"),
-                 "FOLLOWUP": ("follow-up", "follow-ups"), "REPLY": ("reply", "replies")}
+                 "FOLLOWUP": ("follow-up", "follow-ups"), "NUDGE": ("follow-up", "follow-ups"), "REPLY": ("reply", "replies")}
 MESSAGE_WORDS = ("message", "messages")
 
 
@@ -226,40 +228,40 @@ REASON_LIMIT = 3
 ERROR_CHARACTERS = 300
 # Plain words for codes the Applications page has no wording for; any other code shows alone.
 CAUSE_WORDS = {
-    "WORKER_EXCEPTION": "The step stopped with an error in Sidedoor's code.",
+    "WORKER_EXCEPTION": "The step stopped with an error in Yoursidedoor's code.",
     "SUBSCRIPTION_EXECUTOR_FAILED": "The AI call failed.",
-    "SUBSCRIPTION_EXECUTOR_UNAVAILABLE": "Sidedoor couldn't read your OpenRouter key.",
+    "SUBSCRIPTION_EXECUTOR_UNAVAILABLE": "Yoursidedoor couldn't read your OpenRouter key.",
     "CLASSIFICATION_TIMEOUT": "The AI took too long to answer.",
-    "CLASSIFICATION_INTERRUPTED": "The AI call was interrupted (Sidedoor was closed or restarted).",
+    "CLASSIFICATION_INTERRUPTED": "The AI call was interrupted (Yoursidedoor was closed or restarted).",
     "CLASSIFICATION_OUTPUT_MISSING": "The AI gave no answer.",
     "CLASSIFICATION_OUTPUT_EXCEEDS_LIMIT": "The AI's answer was too long.",
     "CLASSIFICATION_FIELD_TOO_LONG": "Part of the AI's answer was too long.",
-    "CLASSIFICATION_LOCAL_VALIDATION_FAILED": "The AI's answer did not pass Sidedoor's checks.",
+    "CLASSIFICATION_LOCAL_VALIDATION_FAILED": "The AI's answer did not pass Yoursidedoor's checks.",
     "OUTREACH_AI_TRANSIENT_FAILURE": "The AI check could not finish.",
-    "FOLLOWUP_MESSAGE_INVALID": "The AI's follow-up answer did not pass Sidedoor's checks.",
+    "FOLLOWUP_MESSAGE_INVALID": "The AI's follow-up answer did not pass Yoursidedoor's checks.",
     "FOLLOWUP_DECISION_BINDING_INVALID": "The AI's follow-up answer did not match what was asked.",
     "FOLLOWUP_REASON_REQUIRED": "The AI's follow-up answer gave no reason.",
     "FOLLOWUP_OUTPUT_TOO_LARGE": "The AI's follow-up answer was too long.",
     "FOLLOWUP_OUTPUT_INVALID": "The AI's follow-up answer could not be read.",
     # followup_execution.repair_rejected: each rejection of a follow-up is one failed try of its writing.
-    "FOLLOWUP_JUDGE_REJECTED": "Sidedoor's check rejected the follow-up before it was sent. Nothing went out.",
-    "LINKEDIN_CONTACTS_INTERRUPTED": "The search was interrupted (Sidedoor was closed or restarted).",
+    "FOLLOWUP_JUDGE_REJECTED": "Yoursidedoor's check rejected the follow-up before it was sent. Nothing went out.",
+    "LINKEDIN_CONTACTS_INTERRUPTED": "The search was interrupted (Yoursidedoor was closed or restarted).",
     "LINKEDIN_CONTACTS_RESULT_BINDING_INVALID": "The search's answer did not match what was asked.",
     "LINKEDIN_CONTACTS_LIMITS_INVALID": "The search went past its limits.",
     "LINKEDIN_CONTACTS_CONTACT_CONTROL_CLICKED": "The search clicked a button that contacts someone, so its result was thrown away.",
     "LINKEDIN_CONTACTS_UNKNOWN": "The search could not finish on LinkedIn.",
-    "FINDER_RETRIES_EXHAUSTED": "The search failed 3 times for this research run, so Sidedoor stopped trying.",
+    "FINDER_RETRIES_EXHAUSTED": "The search failed 3 times for this research run, so Yoursidedoor stopped trying.",
     "RESEARCH_DEADLINE_EXHAUSTED": "The run hit its time limit before this industry finished.",
     "RECOVERY_DECISIONS_EXHAUSTED": "Its steps kept failing and recovery gave up.",
     "RECOVERY_DECISION_FAILED": "Working out another way to search failed.",
     "NO_SUPPORTED_ALTERNATIVE": "No other way to search was left to try.",
     "NO_SUPPORTED_RECOVERY_EXECUTOR": "No way to recover was available.",
     "RECOVERY_UNAVAILABLE": "Recovery could not run.",
-    "RESEARCH_INTERRUPTED": "It was stopped before it finished (Sidedoor was closed or restarted).",
+    "RESEARCH_INTERRUPTED": "It was stopped before it finished (Yoursidedoor was closed or restarted).",
     "SERVICE_DAY_CHANGED": "The research day ended before it finished. The next day's research starts it again.",
     "RESEARCH_FAILED": "It stopped with an error.",
-    "NOTIFICATION_RECONCILIATION_EXHAUSTED": "Sidedoor checked 5 times and could not confirm delivery.",
-    "AGENT_DECISION_NOT_READY": "Sidedoor's check rejected the note before it was sent.",
+    "NOTIFICATION_RECONCILIATION_EXHAUSTED": "Yoursidedoor checked 5 times and could not confirm delivery.",
+    "AGENT_DECISION_NOT_READY": "Yoursidedoor's check rejected the note before it was sent.",
 }
 
 
@@ -276,7 +278,7 @@ def cause_words(code):
     if _EXCEPTION_NAME.fullmatch(root):
         if root.startswith("LINKEDIN_CONTACTS_"):
             return "The contact finder hit an internal error."
-        return "Sidedoor hit an internal error."
+        return "Yoursidedoor hit an internal error."
     return "Something went wrong."
 
 
@@ -535,37 +537,37 @@ def task_failures(reader, now, fmt, secrets=()):
     for ((group, name), kind, hourly, *person), entry in grouped.items():
         if kind == "judge_gave_up":
             whom = person[0] if person and person[0] else "someone"
-            text = ("Sidedoor tried a few times, but its check kept rejecting the note to %s, so it stopped trying. "
+            text = ("Yoursidedoor tried a few times, but its check kept rejecting the note to %s, so it stopped trying. "
                     "Nothing was sent." % whom)
-            todo = "Nothing you need to do. Sidedoor moves on to its other work."
+            todo = "Nothing you need to do. Yoursidedoor moves on to its other work."
         elif kind == "retry":
             text = "%s didn't work." % name
-            todo = ("Nothing you need to do. Sidedoor will try again %s." % _at(fmt, entry["retry_at"]) if entry["retry_at"]
-                    else "Nothing you need to do. Sidedoor will try again on its own.")
+            todo = ("Nothing you need to do. Yoursidedoor will try again %s." % _at(fmt, entry["retry_at"]) if entry["retry_at"]
+                    else "Nothing you need to do. Yoursidedoor will try again on its own.")
         elif kind == "gave_up":
-            text = "%s kept failing, so Sidedoor stopped trying." % name
-            todo = "Nothing you need to do. Sidedoor moves on to its other work."
+            text = "%s kept failing, so Yoursidedoor stopped trying." % name
+            todo = "Nothing you need to do. Yoursidedoor moves on to its other work."
         elif kind == "out_of_time_waiting":
-            text = "%s ran out of time while waiting for compute, so Sidedoor stopped trying." % name
-            todo = "Nothing you need to do. Sidedoor moves on to its other work."
+            text = "%s ran out of time while waiting for compute, so Yoursidedoor stopped trying." % name
+            todo = "Nothing you need to do. Yoursidedoor moves on to its other work."
         elif kind == "out_of_time":
-            text = "%s ran out of time before it could run, so Sidedoor stopped trying." % name
-            todo = "Nothing you need to do. Sidedoor moves on to its other work."
+            text = "%s ran out of time before it could run, so Yoursidedoor stopped trying." % name
+            todo = "Nothing you need to do. Yoursidedoor moves on to its other work."
         elif kind == "interrupted_write" and hourly:
             text = "%s was interrupted before it finished." % name
             todo = ("Nothing you need to do. The next round runs it again; the interrupted run is not repeated, so "
                     "nothing is done twice.")
         elif kind == "interrupted_write":
-            text = "%s was interrupted while making a change, and Sidedoor can't tell whether the change went through." % name
-            todo = ("Sidedoor won't repeat it on its own, so nothing happens twice. If it was a message to someone, look "
+            text = "%s was interrupted while making a change, and Yoursidedoor can't tell whether the change went through." % name
+            todo = ("Yoursidedoor won't repeat it on its own, so nothing happens twice. If it was a message to someone, look "
                     "at that conversation on LinkedIn.")
         elif kind == "interrupted":
             text = "%s was interrupted before it finished." % name
-            todo = "Nothing you need to do. Sidedoor will try again on its own."
+            todo = "Nothing you need to do. Yoursidedoor will try again on its own."
         else:
             text = "%s stopped with an error." % name
-            todo = ("Nothing you need to do. It runs again on Sidedoor's next round." if hourly
-                    else "Nothing you need to do. Sidedoor moves on to its other work.")
+            todo = ("Nothing you need to do. It runs again on Yoursidedoor's next round." if hourly
+                    else "Nothing you need to do. Yoursidedoor moves on to its other work.")
         oldest = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         newest = max(entry["tasks"], key=lambda pair: pair[0] or oldest)[1]
         item = _item(group, text, todo, entry["at"], entry["count"], entry["retry_at"], job=entry["job"],
@@ -661,7 +663,7 @@ def scheduler_failures(loop, config, now, fmt, log_tail=None, secrets=()):
                     else "Nothing you need to do. It runs again at its next scheduled time.")
             fix = None
         else:
-            todo, fix = "It runs again once Sidedoor is running. Start it on Overview.", {"label": "Open Overview", "href": "/"}
+            todo, fix = "It runs again once Yoursidedoor is running. Start it on Overview.", {"label": "Open Overview", "href": "/"}
         stem = scheduler_loop.LOG_NAMES.get(job)
         log = log_tail(stem + ".stderr.log") if log_tail and stem else None
         component = {"run": "launchd", "invites": "launchd"}.get(job, job if job in ("research", "applications") else "sidedoor")
@@ -670,7 +672,7 @@ def scheduler_failures(loop, config, now, fmt, log_tail=None, secrets=()):
         entry["exited"] = job
         found.append(entry)
     if loop.get("last_error"):
-        found.append(_item("scheduler", "Sidedoor ran into a problem keeping its schedule.",
+        found.append(_item("scheduler", "Yoursidedoor ran into a problem keeping its schedule.",
                            "Nothing you need to do if it goes away on its own. If it stays, download the logs below and "
                            "send them to %s." % SUPPORT_EMAIL, detail=redact_text(loop["last_error"], secrets),
                            code="SCHEDULE_ERROR"))
@@ -833,7 +835,7 @@ def research_failures(reader, config, now, fmt, secrets=()):
                 todo = "Nothing you need to do."
             elif day["state"] == "RETRY_WAIT":
                 text = "Research will try again soon: today's last try didn't finish because %s." % reason
-                todo = "It will try again on Sidedoor's next research check, within a few minutes while Sidedoor runs."
+                todo = "It will try again on Yoursidedoor's next research check, within a few minutes while Yoursidedoor runs."
                 retry = None
             else:
                 text = "Research didn't finish today: %s." % reason
@@ -941,7 +943,7 @@ def application_failures(reader, now, fmt, secrets=()):
         if key in owner_keys and key in asked:
             # Owner 2026-10-24: a question on Approvals is not a failure; a calm item points there.
             many = pending[key] > 1
-            found.append(_item("applications", "Answer Sidedoor's question%s about %s." % ("s" if many else "", name),
+            found.append(_item("applications", "Answer Yoursidedoor's question%s about %s." % ("s" if many else "", name),
                                "The application goes on after you answer.", at, href=_job_link(key),
                                fix={"label": "Answer on Approvals", "href": "/approvals#questions"},
                                code="QUESTION_PENDING", refs={"job_key": key}, calm="question"))
@@ -956,7 +958,7 @@ def application_failures(reader, now, fmt, secrets=()):
         if key in owner_keys and not overview.blocked_on_owner(True, False, row["blocker"]):
             # Answered (no open question): not a failure, it waits for its next round (owner 2026-10-24).
             found.append(_item("applications", "%s: your answers are in." % name,
-                               "Waiting for its next round. Nothing you need to do; Sidedoor asks on Approvals if "
+                               "Waiting for its next round. Nothing you need to do; Yoursidedoor asks on Approvals if "
                                "anything is still open.", at, href=_job_link(key), code="ANSWERS_IN",
                                refs={"job_key": key}, calm="waiting"))
             continue
@@ -990,6 +992,48 @@ def application_failures(reader, now, fmt, secrets=()):
                                at, counts.get(key, 1), retry if retry is not None and retry > now else None, fix=link,
                                href=_job_link(key), code=code, all_time=all_time, **extra))
     return found + given_up_failures(reader, now, fmt, secrets)
+
+
+def access_step_failures(reader, now, fmt):
+    """Sidedoor's own sign-in steps that did not get a job through (owner's pick S2 a, 2026-12-29), in the
+    window: one that ended not signed in, and one that said it got in while the job then met the same
+    site's sign-in again (`access_step.not_through`). The wall itself is not a failure (D6): it is the
+    step's unsuccessful run that is listed, with its own session's Logs link."""
+    import access_step
+    if not reader.has(access_step.TABLE, "application_jobs"):
+        return []
+    since = _since(now)
+    waiting = {row[0] for row in reader.rows("SELECT job_key FROM application_access_waits WHERE state='WAITING'", (),
+                                             "application_access_waits")}
+    found = []
+    for step, contradicted in access_step.not_through(reader.database, overview._prefilter(since)):
+        at = overview._utc(step["ended_at"])
+        if at is None or at < since:
+            continue
+        job = reader.rows("SELECT job_key,employer,payload,state,blocker,next_at,updated_at,receipt FROM application_jobs "
+                          "WHERE job_key=?", (step["job_key"],), "application_jobs")
+        if not job:
+            continue
+        view = applications_page.job_view(job[0], set(), set(), set(), fmt)
+        name = "%s, %s" % (view["company"], view["role"]) if view["role"] != "Role not recorded" else view["company"]
+        site = step["site"]
+        text = (ACCESS_STEP_AGAIN_WORDS if contradicted else ACCESS_STEP_FAILED_WORDS) % (name, site)
+        if step["job_key"] in waiting:
+            import access_cards
+            todo, fix = ACCESS_STEP_WAITING_TODO, {"label": "Open on Approvals", "href": access_cards.APPROVALS_HREF}
+        else:
+            todo, fix = ACCESS_STEP_GOES_ON_TODO, {"label": "Open application", "href": _job_link(step["job_key"])}
+        found.append(_item("applications", text, todo, at, fix=fix, href=_job_link(step["job_key"]),
+                           code="ACCESS_STEP_" + ("SIGNED_OUT_AGAIN" if contradicted else str(step["outcome"])),
+                           refs={"job_key": step["job_key"]},
+                           log_href=access_step.log_href(step) or run_href("job", step["job_key"])))
+    return found
+
+
+ACCESS_STEP_FAILED_WORDS = "%s: Yoursidedoor could not sign in on %s."
+ACCESS_STEP_AGAIN_WORDS = "%s: Yoursidedoor signed in on %s, but the site asked for the sign-in again."
+ACCESS_STEP_WAITING_TODO = "The application waits for you to sign in. Its card is on Approvals."
+ACCESS_STEP_GOES_ON_TODO = "Nothing you need to do."
 
 
 # Attempt states that mean nothing reached the employer (`applications`: a submit the guard never
@@ -1055,7 +1099,7 @@ def given_up_failures(reader, now, fmt, secrets=()):
             if not why:
                 causes.add(row["blocker"] or "APPLICATION_" + str(row["state"]), at, log_href=log_link)
         # "Sidedoor will not try this one again." only where that is true: never for a job with Try again.
-        last = view["todo"] or (None if view["try_again"] else "Sidedoor will not try this one again.")
+        last = view["todo"] or (None if view["try_again"] else "Yoursidedoor will not try this one again.")
         todo = " ".join(part for part in (why, "Nothing was sent." if nothing_sent(reader, key) else None, last) if part)
         found.append(_item("applications", "%s: %s" % (name, view["closed"]), todo, at, max(1, tries),
                            fix={"label": "Open application", "href": _job_link(key)}, href=_job_link(key),
@@ -1133,38 +1177,38 @@ def outreach_failures(reader, now, secrets=()):
         count = entry["count"]
         if state == "INVITE_RETRY_WAIT":
             text = "%s didn't go through." % _plural(count, words)
-            todo = "Nothing you need to do. Sidedoor checks LinkedIn and tries again on its next round, up to 3 tries."
+            todo = "Nothing you need to do. Yoursidedoor checks LinkedIn and tries again on its next round, up to 3 tries."
         elif state == "WRITE_RETRY_WAIT":
             text = "Preparing %s didn't work." % _plural(count, words)
-            todo = "Nothing you need to do. Sidedoor will try again on its own, up to 3 tries."
+            todo = "Nothing you need to do. Yoursidedoor will try again on its own, up to 3 tries."
         elif state == "CONFIRMED_NOT_SENT":
             text = "%s couldn't be sent after 3 tries." % _plural(count, words)
-            todo = "Nothing you need to do. Sidedoor won't try these again."
+            todo = "Nothing you need to do. Yoursidedoor won't try these again."
         elif state == "CONTACTED_ELSEWHERE":
-            text = ("You'd already invited or connected with them yourself, so Sidedoor didn't count this as its invitation."
-                    if count == 1 else "You'd already invited or connected with %d people yourself, so Sidedoor didn't "
+            text = ("You'd already invited or connected with them yourself, so Yoursidedoor didn't count this as its invitation."
+                    if count == 1 else "You'd already invited or connected with %d people yourself, so Yoursidedoor didn't "
                     "count these as its invitations." % count)
             todo = "Nothing you need to do."
         elif state == "REPLY_RETRYING":
             text = "%s didn't go through." % _plural(count, words)
-            todo = ("Nothing you need to do. Sidedoor checks the conversation and sends it again only if it isn't there, "
+            todo = ("Nothing you need to do. Yoursidedoor checks the conversation and sends it again only if it isn't there, "
                     "up to 3 tries.")
         elif state == "WRITE_FAILED":
             text = "Preparing %s failed 3 times." % _plural(count, words)
-            todo = "Nothing you need to do. Sidedoor won't try these again."
+            todo = "Nothing you need to do. Yoursidedoor won't try these again."
         else:
-            text = "Sidedoor couldn't confirm whether %s went out." % _plural(count, words)
-            todo = ("Sidedoor won't send %s again, so nobody gets a message twice. If you want to be sure, look at the "
+            text = "Yoursidedoor couldn't confirm whether %s went out." % _plural(count, words)
+            todo = ("Yoursidedoor won't send %s again, so nobody gets a message twice. If you want to be sure, look at the "
                     "conversation on LinkedIn." % ("it" if count == 1 else "them"))
             if words == PURPOSE_WORDS["REPLY"]:
-                todo = ("Nothing you need to do. Sidedoor keeps checking the conversation but won't send %s again, so "
+                todo = ("Nothing you need to do. Yoursidedoor keeps checking the conversation but won't send %s again, so "
                         "nobody gets a reply twice." % ("it" if count == 1 else "them"))
         found.append(_item("outreach", text, todo, entry["at"], count, code=state, reasons=entry["causes"],
                            refs={"action_ids": entry["ids"][:20]}))
     launches = reader.rows("SELECT identity,state,claimed_at,result FROM outreach_attempts WHERE state IN ('LAUNCH_RETRY_WAIT','LAUNCH_FAILED')",
                            (), "outreach_attempts")
-    for state, text, todo in (("LAUNCH_RETRY_WAIT", "didn't start", "Nothing you need to do. Sidedoor will try again on its own, up to 3 tries."),
-                              ("LAUNCH_FAILED", "couldn't be started after 3 tries", "Nothing you need to do. Sidedoor won't try these again.")):
+    for state, text, todo in (("LAUNCH_RETRY_WAIT", "didn't start", "Nothing you need to do. Yoursidedoor will try again on its own, up to 3 tries."),
+                              ("LAUNCH_FAILED", "couldn't be started after 3 tries", "Nothing you need to do. Yoursidedoor won't try these again.")):
         matching = [row for row in launches if row["state"] == state]
         if state == "LAUNCH_FAILED":
             matching = _recent(matching, since, "claimed_at")
@@ -1245,13 +1289,13 @@ def finder_failures(reader, now, fmt, secrets=()):
             continue   # a later run found people (or found nobody relevant): settled
         if used >= linkedin_contacts.MAX_FINDER_TRIES:
             entry["causes"].add("FINDER_RETRIES_EXHAUSTED", entry["at"], where=entry["name"])
-            text = "Finding people to contact at %s failed %d of %d tries, so Sidedoor stopped trying." % (
+            text = "Finding people to contact at %s failed %d of %d tries, so Yoursidedoor stopped trying." % (
                 entry["name"], min(used, linkedin_contacts.MAX_FINDER_TRIES), linkedin_contacts.MAX_FINDER_TRIES)
             todo = "Nothing you need to do. The next research run that covers this company tries again."
         else:
             text = "Finding people to contact at %s didn't work (%d of %d tries used)." % (
                 entry["name"], used, linkedin_contacts.MAX_FINDER_TRIES)
-            todo = "Nothing you need to do. Sidedoor tries again on a later hourly round."
+            todo = "Nothing you need to do. Yoursidedoor tries again on a later hourly round."
         found.append(_item("outreach", text, todo, entry["at"], entry["count"], code="FINDER_FAILED", reasons=entry["causes"],
                            refs={"finder_run_ids": [run for _, run in entry["runs"]], "company": key[1],
                                  "research_plan_id": key[0]}, log_href=run_href("finder", newest)))
@@ -1289,18 +1333,18 @@ def notification_failures(reader, now, fmt, secrets=()):
     waiting = [row for row in rows if row["state"] == "PENDING"]
     if failed:
         found.append(_item("connections", "%s couldn't be delivered." % _plural(len(failed), words),
-                           "Nothing you need to do. Sidedoor stopped trying; anything that needs you also shows on this dashboard.",
+                           "Nothing you need to do. Yoursidedoor stopped trying; anything that needs you also shows on this dashboard.",
                            max(filter(None, (overview._utc(row["updated_at"]) for row in failed)), default=None), len(failed),
                            code="NOTIFICATION_FAILED", reasons=causes(failed)))
     if unsure:
-        found.append(_item("connections", "Sidedoor couldn't confirm whether %s arrived." % _plural(len(unsure), words),
-                           "Nothing you need to do. Sidedoor checks before sending again, so nothing arrives twice.",
+        found.append(_item("connections", "Yoursidedoor couldn't confirm whether %s arrived." % _plural(len(unsure), words),
+                           "Nothing you need to do. Yoursidedoor checks before sending again, so nothing arrives twice.",
                            max(filter(None, (overview._utc(row["updated_at"]) for row in unsure)), default=None), len(unsure),
                            code="NOTIFICATION_UNCERTAIN", reasons=causes(unsure)))
     if stopped:
-        found.append(_item("connections", "Sidedoor couldn't confirm whether %s arrived, and has stopped checking."
+        found.append(_item("connections", "Yoursidedoor couldn't confirm whether %s arrived, and has stopped checking."
                            % _plural(len(stopped), words),
-                           "Nothing you need to do. Sidedoor won't send %s again; anything that needs you also shows on "
+                           "Nothing you need to do. Yoursidedoor won't send %s again; anything that needs you also shows on "
                            "this dashboard." % ("it" if len(stopped) == 1 else "them"),
                            max(filter(None, (overview._utc(row["updated_at"]) for row in stopped)), default=None), len(stopped),
                            code="NOTIFICATION_UNCONFIRMED", reasons=causes(stopped)))
@@ -1308,7 +1352,7 @@ def notification_failures(reader, now, fmt, secrets=()):
         retry = min(filter(lambda moment: moment is not None and moment > now,
                            (overview._utc(row["next_at"]) if row["next_at"] else None for row in waiting)), default=None)
         found.append(_item("connections", "%s didn't go through yet." % _plural(len(waiting), words),
-                           "Nothing you need to do. Sidedoor will try again %s." % (_at(fmt, retry) if retry else "on its own"),
+                           "Nothing you need to do. Yoursidedoor will try again %s." % (_at(fmt, retry) if retry else "on its own"),
                            max(filter(None, (overview._utc(row["updated_at"]) for row in waiting)), default=None),
                            len(waiting), retry, code="NOTIFICATION_RETRY", reasons=causes(waiting)))
     return found
@@ -1413,7 +1457,7 @@ def codex_failures(home=None, finished=False):
     if not found:
         return []
     words, label, href = provider_limits.codex_fix(finished)
-    return [_item("scheduler", words, "Sidedoor's AI work waits, spending no tries, and carries on by itself once Codex "
+    return [_item("scheduler", words, "Yoursidedoor's AI work waits, spending no tries, and carries on by itself once Codex "
                   "is found.", overview._utc(found.get("observed_at")), you=True, fix={"label": label, "href": href},
                   code="CODEX_NOT_FOUND")]
 
@@ -1446,7 +1490,7 @@ def gather(database, config, loop, now=None, log_tail=None, secrets=(), home=Non
     _ZONE.set(zone)
     reader = overview.Reader(database)
     sections = {key: {"key": key, "title": title, "entries": [], "unavailable": False}
-                for key, title in (("scheduler", "Sidedoor itself"),) + GROUPS}
+                for key, title in (("scheduler", "Yoursidedoor itself"),) + GROUPS}
 
     def add(read, *arguments, groups=()):
         found = overview.section(reader, read, *arguments)
@@ -1463,6 +1507,7 @@ def gather(database, config, loop, now=None, log_tail=None, secrets=(), home=Non
     add(cycle_failures, now, crashed, groups=("scheduler",))
     add(research_failures, config, now, fmt, secrets, groups=("research",))
     add(application_failures, now, fmt, secrets, groups=("applications",))
+    add(access_step_failures, now, fmt, groups=("applications",))
     add(outreach_failures, now, secrets, groups=("outreach",))
     add(finder_failures, now, fmt, secrets, groups=("outreach",))
     add(notification_failures, now, fmt, secrets, groups=("connections",))
@@ -1526,7 +1571,7 @@ JOB_LOG_LINES = 20        # lines shown under a failed scheduler job
 LINE_CHARACTERS = 500
 SEARCH_CHARACTERS = 200
 COMPONENTS = (("launchd", "Hourly round"), ("research", "Research"), ("applications", "Applications"),
-              ("sidedoor", "Sidedoor"))
+              ("sidedoor", "Yoursidedoor"))
 LEVELS = (("stderr", "Errors"), ("stdout", "Output"))
 _ESCAPES = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f]")
 
@@ -1913,7 +1958,7 @@ def _inside(path, base):
         return False
 
 
-PROMPT_WITHHELD = "(The prompt Sidedoor sent and the AI's working are not shown: they hold your profile.)"
+PROMPT_WITHHELD = "(The prompt Yoursidedoor sent and the AI's working are not shown: they hold your profile.)"
 
 
 def codex_safe(text, truncated):
@@ -2043,6 +2088,25 @@ def _folder_files(folder, secrets, older=None):
             if (folder / name).is_file() and not (folder / name).is_symlink()]
 
 
+STEP_FOLDER = "access"   # Sidedoor's own sign-in step's session, inside the request folder it ran in (access_step.run)
+STEP_FOLDER_WORDS = "Yoursidedoor's sign-in, session %s"
+
+
+def dir_folder(root, ident):
+    """(base, name, folder) for a dir: run reference "<base>/<name>", or "application-browser/<name>/access"
+    (the session of Sidedoor's own sign-in step, S2 a); None for anything else or outside reports/<base>."""
+    base, _, name = str(ident).partition("/")
+    name, _, sub = name.partition("/")
+    if base not in FOLDER_WORDS or not _FOLDER_NAME.match(name) or name in (".", ".."):
+        return None
+    if sub and (sub != STEP_FOLDER or base != "application-browser"):
+        return None
+    folder = paths.reports(root) / base / name / sub if sub else paths.reports(root) / base / name
+    if not _inside(folder, paths.reports(root) / base):
+        return None
+    return base, name, folder
+
+
 def _folder_of(root, value, base):
     """A session folder a stored result names (`directory` or an error's `trace_path`), inside reports/<base>."""
     folder_root = paths.reports(root) / base
@@ -2143,14 +2207,13 @@ def run_view(reader, root, logs, run, secrets, fmt=str, older=None, records_page
             folder = _folder_of(root, value, "application-browser")
             files += _folder_files(folder, secrets, older) if folder else []
     else:
-        base, _, name = ident.partition("/")
-        if base not in FOLDER_WORDS or not _FOLDER_NAME.match(name) or name in (".", ".."):
+        found = dir_folder(root, ident)
+        if found is None or not found[2].is_dir():
             return None
-        folder = paths.reports(root) / base / name
-        if not _inside(folder, paths.reports(root) / base) or not folder.is_dir():
-            return None
+        base, name, folder = found
         names = run_names(reader) if base == "application-recovery" else None
-        title = folder_label(base, name, names if isinstance(names, dict) else None)
+        title = (STEP_FOLDER_WORDS % name if folder.name == STEP_FOLDER and folder.parent.name == name
+                 else folder_label(base, name, names if isinstance(names, dict) else None))
         files = _folder_files(folder, secrets, older)
     oldest = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
     files, files_paging = page_of(sorted(files, key=lambda entry: entry["at"] or oldest, reverse=True), files_page, RUN_FILES)
@@ -2240,7 +2303,7 @@ def runs_paged(root, logs, component="all", day="", zone=None, part=None, page=1
 def download_text(logs, secrets, now=None):
     """The redacted tails of every stream as one text file, for a support issue."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    parts = ["Sidedoor logs (the last %d KB of each file, secrets removed), %s"
+    parts = ["Yoursidedoor logs (the last %d KB of each file, secrets removed), %s"
              % (LOG_TAIL_BYTES // 1024, now.isoformat(timespec="seconds")), ""]
     for stream in logs_view(logs, secrets)["streams"]:
         parts.append("== %s ==" % stream["name"])

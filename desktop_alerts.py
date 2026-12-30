@@ -65,7 +65,7 @@ USER_ACTION_SECONDS = 120
 COMBINE_OVER = 2
 ONCE_KEPT = 20          # how many once-only keys (update versions) are remembered
 OVERVIEW = "/"
-APP = "Your Sidedoor"
+APP = "Yoursidedoor"
 VERSION = 3             # of the saved state; another version starts again quietly
 WAIT_SECONDS = 1        # how often the watcher looks for a way to post while there is none
 ENGINE = "engine"       # the chosen AI's Health line, whatever its name
@@ -330,7 +330,7 @@ def combine(notes, waiting=0, over=COMBINE_OVER):
     undo = [step for note in notes for step in note.get("undo") or ()]
     if all(note.get("waiting") for note in notes) and waiting > 1:
         return [{"title": APP, "text": "%d things need you" % waiting, "href": OVERVIEW, "undo": undo}]
-    return [{"title": APP, "text": "%d things need attention in Sidedoor" % len(notes), "href": OVERVIEW, "undo": undo}]
+    return [{"title": APP, "text": "%d things need attention in Yoursidedoor" % len(notes), "href": OVERVIEW, "undo": undo}]
 
 
 # --- what is remembered --------------------------------------------------------------------------------

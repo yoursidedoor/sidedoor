@@ -23,7 +23,7 @@ class ProgressShare(ClockCase):
 
     def test_off_once_start_is_done_nothing_sent_and_on_sends_the_three_dates(self):
         self.activate()
-        setup_steps.record(self.home, "start", "done", "Sidedoor is running.")   # Start done, no choice: off
+        setup_steps.record(self.home, "start", "done", "Yoursidedoor is running.")   # Start done, no choice: off
         self.assertFalse(progress_share.enabled(self.home))
         self.assertFalse(progress_share.shown(self.home))
         self.assertEqual(self.heartbeat(), "ok")
@@ -75,7 +75,7 @@ class ProgressShare(ClockCase):
         # pending again and the heartbeat sends milestones until the user chooses.
         self.activate()
         progress_share.set_enabled(False, self.home)                     # the lost file held a choice
-        setup_steps.record(self.home, "start", "done", "Sidedoor is running.")
+        setup_steps.record(self.home, "start", "done", "Yoursidedoor is running.")
         (self.home / "profile.json").write_text(json.dumps({"answers": {"email": {"value": "alex@example.com"}}}))
         root = self.home / "root"
         database = paths.database(root)
@@ -171,7 +171,7 @@ class UpdateFlag(ClockCase):
             license_clock.check(self.home, "https://relay.test", post=self.flagged_relay("0.5.0"), now=self.local)
             found = update_check.banner(self.home)
             self.assertEqual((found["text"], found["action_href"], found["dismiss"], found["update_phase"]),
-                             ("Please update Sidedoor to version 0.5.0 or newer.", update_check.DOWNLOAD_PAGE,
+                             ("Please update Yoursidedoor to version 0.5.0 or newer.", update_check.DOWNLOAD_PAGE,
                               "0.5.0", "available"))
             # A tampered entitlement (the flag added after signing) is not trusted: no banner.
             stored_file = self.home / setup_steps.ENTITLEMENT_FILE
@@ -201,7 +201,7 @@ class SettingsToggle(settings_base.SettingsPageTest):
 
     def test_toggle_off_by_default_and_saved_on(self):
         import setup_steps
-        setup_steps.record(self.home, "start", "done", "Sidedoor is running.")   # Start done: off until turned on
+        setup_steps.record(self.home, "start", "done", "Yoursidedoor is running.")   # Start done: off until turned on
         page = self.client.get("/settings").text
         self.assertIn(progress_share.LABEL, page)
         self.assertIn('id="s-share-progress">', page)               # not checked

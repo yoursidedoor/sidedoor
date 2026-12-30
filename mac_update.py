@@ -72,10 +72,10 @@ APPLICATIONS = Path("/Applications")
 NOTICE_FILE = "update-notice"
 HELPER_FILE = "update-helper"   # <home>/update-helper: the running swap helper's pid, script, version (one per line)
 # The one line shown where the update button is while a helper waits or works (owner to confirm the words).
-UPDATING_LINE = "Updating. Sidedoor restarts when it is ready."
+UPDATING_LINE = "Updating. Yoursidedoor restarts when it is ready."
 # The line in a Sidedoor opened again while a helper it did not start is waiting: this very copy is
 # what the helper waits for (owner, 2026-11-14, pick V1 a).
-QUIT_TO_FINISH_LINE = "Updating. Quit Sidedoor to finish."
+QUIT_TO_FINISH_LINE = "Updating. Quit Yoursidedoor to finish."
 LOG_NAME = "updater.log"
 PREVIOUS_VERSIONS = "previous-versions"
 ARCHES = ("arm64", "x86_64")
@@ -102,7 +102,7 @@ SPAWN = None      # (argv, env) -> the helper's pid (or None): starts the helper
 QUIT_SELF = None  # () -> None: this Sidedoor's normal stop
 KILL = None       # (pid, signal) -> None
 
-UPDATE_FAILED = "Sidedoor %s didn't install. %s"  # the banner offers "or download it" beside it
+UPDATE_FAILED = "Yoursidedoor %s didn't install. %s"  # the banner offers "or download it" beside it
 DOWNLOAD_HINT = " Use Download to install it by hand."
 
 
@@ -197,20 +197,20 @@ def verify(app, identifier, team, expected_version=None, installed_version=None,
     run = _runner(runner)
     app = Path(app)
     if app.is_symlink() or not (app / "Contents" / "Info.plist").is_file():
-        return "the download isn't a Sidedoor app."
+        return "the download isn't a Yoursidedoor app."
     if run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)])[0] != 0:
         return "its signature didn't check out."
     if run(["/usr/sbin/spctl", "--assess", "--type", "execute", str(app)])[0] != 0:
         return "macOS didn't accept it as a notarized app."
     if not team or team_id(app, run) != team:
-        return "it isn't signed by the same developer as your Sidedoor."
+        return "it isn't signed by the same developer as your copy of Yoursidedoor."
     if not identifier or info(app).get("CFBundleIdentifier") != identifier:
-        return "it isn't the same app as your Sidedoor."
+        return "it isn't the same app as your copy of Yoursidedoor."
     found = bundle_version(app)
     if expected_version is not None and found != expected_version:
         return "it is version %s, not %s." % (found or "unknown", expected_version)
     if installed_version is not None and not _newer(found, installed_version):
-        return "it isn't newer than the Sidedoor you have (%s)." % installed_version
+        return "it isn't newer than the Yoursidedoor you have (%s)." % installed_version
     return None
 
 
@@ -221,7 +221,7 @@ def extract(archive, folder, runner=None):
         return None, "the download couldn't be unpacked."
     entries = [entry for entry in folder.iterdir()]
     if len(entries) != 1 or entries[0].name != APP_NAME or entries[0].is_symlink() or not entries[0].is_dir():
-        return None, "the download doesn't hold exactly one Sidedoor app."
+        return None, "the download doesn't hold exactly one Yoursidedoor app."
     return entries[0], None
 
 
@@ -306,12 +306,12 @@ def download(url, sha256, folder, fetch=None):
 
 DIALOG = ('on run argv\n'
           'activate\n'
-          'display dialog (item 1 of argv) with title "Sidedoor" buttons {(item 2 of argv), (item 3 of argv)} '
+          'display dialog (item 1 of argv) with title "Yoursidedoor" buttons {(item 2 of argv), (item 3 of argv)} '
           'default button 2 giving up after %d\n'
           'end run' % DIALOG_SECONDS)
 MESSAGE = ('on run argv\n'
            'activate\n'
-           'display dialog (item 1 of argv) with title "Sidedoor" buttons {"OK"} default button 1 '
+           'display dialog (item 1 of argv) with title "Yoursidedoor" buttons {"OK"} default button 1 '
            'giving up after %d\n'
            'end run' % DIALOG_SECONDS)
 
@@ -390,7 +390,7 @@ reopen_old() {
     if "$SD_OPEN" "$back" >>"$SD_LOG" 2>&1; then log "reopened $back"; else log "could not reopen $back"; fi
   fi
 }
-give_up() { log "failed: $1"; notice "Sidedoor $SD_VERSION didn't install: $2 Your Sidedoor was not changed."; reopen_old; exit 1; }
+give_up() { log "failed: $1"; notice "Yoursidedoor $SD_VERSION didn't install: $2 Yoursidedoor was not changed."; reopen_old; exit 1; }
 MV=${SD_MV:-/bin/mv}
 DIALOG=${SD_DIALOG:-/usr/bin/osascript}
 # Every move into SD_TARGET first makes sure nothing is there (mv into an existing folder nests).
@@ -418,17 +418,17 @@ stuck() {   # the old app could not go back: say truthfully where it is and what
   if [ -n "$parked" ] && [ -d "$parked" ]; then
     show=$parked
     if [ "$parked" = "$SD_TRASH" ]; then where="in the Bin"; else where="in $(/usr/bin/dirname "$parked")"; fi
-    notice "Sidedoor $SD_VERSION didn't install: $2 Your old Sidedoor is at $parked. Move it back into $(/usr/bin/dirname "$SD_TARGET") (replace what is there) and open it."
-    text="The Sidedoor update didn't finish. Your previous Sidedoor is $where. Drag it back into $(/usr/bin/dirname "$SD_TARGET") to keep using it."
+    notice "Yoursidedoor $SD_VERSION didn't install: $2 Your old copy of Yoursidedoor is at $parked. Move it back into $(/usr/bin/dirname "$SD_TARGET") (replace what is there) and open it."
+    text="The Yoursidedoor update didn't finish. Your previous copy of Yoursidedoor is $where. Drag it back into $(/usr/bin/dirname "$SD_TARGET") to keep using it."
   else
     show=$SD_TARGET
-    notice "Sidedoor $SD_VERSION didn't install: $2 Something is left at $SD_TARGET. Move it to the Bin, then move Sidedoor into $(/usr/bin/dirname "$SD_TARGET") by hand."
-    text="The Sidedoor update didn't finish. Something is left at $SD_TARGET: move it to the Bin, then move Sidedoor into $(/usr/bin/dirname "$SD_TARGET") by hand."
+    notice "Yoursidedoor $SD_VERSION didn't install: $2 Something is left at $SD_TARGET. Move it to the Bin, then move Yoursidedoor into $(/usr/bin/dirname "$SD_TARGET") by hand."
+    text="The Yoursidedoor update didn't finish. Something is left at $SD_TARGET: move it to the Bin, then move Yoursidedoor into $(/usr/bin/dirname "$SD_TARGET") by hand."
   fi
   # Nothing of Sidedoor is running to show the notice, so the helper says it itself. display dialog
   # runs inside osascript (no Apple event to another app, so no Automation prompt).
   answer=$("$DIALOG" -e 'on run argv' -e 'activate' \
-    -e 'display dialog (item 1 of argv) with title "Sidedoor" buttons {"OK", "Show in Finder"} default button 2 giving up after 3600' \
+    -e 'display dialog (item 1 of argv) with title "Yoursidedoor" buttons {"OK", "Show in Finder"} default button 2 giving up after 3600' \
     -e 'end run' "$text" 2>>"$SD_LOG")
   case "$answer" in *"button returned:Show in Finder"*) "$SD_OPEN" -R "$show" >>"$SD_LOG" 2>&1 ;; esac
   exit 1
@@ -456,7 +456,7 @@ n=0
 while alive; do
   if [ "$n" -ge "$SD_WAIT" ]; then
     log "failed: Sidedoor did not quit within $SD_WAIT s"
-    notice "Sidedoor $SD_VERSION didn't install: Sidedoor didn't quit in time. Your Sidedoor was not changed."
+    notice "Yoursidedoor $SD_VERSION didn't install: Yoursidedoor didn't quit in time. Yoursidedoor was not changed."
     exit 1
   fi
   /bin/sleep 1; n=$((n + 1))
@@ -464,7 +464,7 @@ done
 log "Sidedoor quit; waiting for running jobs to finish"
 n=0
 while busy; do
-  [ "$n" -ge "$SD_JOB_WAIT" ] && give_up "a job was still running after $SD_JOB_WAIT s" "a Sidedoor job was still running."
+  [ "$n" -ge "$SD_JOB_WAIT" ] && give_up "a job was still running after $SD_JOB_WAIT s" "a Yoursidedoor job was still running."
   /bin/sleep 2; n=$((n + 2))
 done
 [ -d "$SD_NEW" ] || give_up "the new app is gone: $SD_NEW" "the new copy was no longer there."
@@ -655,7 +655,7 @@ def install(version, home, runner=None, fetch=None, spawn=None, quit_self=None, 
         return {"state": "failed", "message": UPDATE_FAILED % (version, why if why.startswith("macOS") else why[:1].upper() + why[1:])}
 
     if not can_install():
-        return failed("this copy of Sidedoor can't update itself.")
+        return failed("this copy of Yoursidedoor can't update itself.")
     if available is None:
         available = update_check._read(home).get("available") or {}
     if available.get("latest") != version or not _newer(version, installed.current()):
@@ -667,7 +667,7 @@ def install(version, home, runner=None, fetch=None, spawn=None, quit_self=None, 
     team = team_id(current, run)
     identifier = info(current).get("CFBundleIdentifier")
     if not _writable(current, True):
-        return failed("Sidedoor can't write to %s." % current.parent)
+        return failed("Yoursidedoor can't write to %s." % current.parent)
     folder = Path(tempfile.mkdtemp(prefix="sidedoor-download-"))
     keep = False
     try:
@@ -683,10 +683,10 @@ def install(version, home, runner=None, fetch=None, spawn=None, quit_self=None, 
         if why:
             return failed(why)
         jobs = _job_names(running_from([current], exclude=(os.getpid(),), runner=run), run)
-        text = ("Replace Sidedoor %s with %s? Sidedoor quits, swaps itself in %s and opens again. Your old "
+        text = ("Replace Yoursidedoor %s with %s? Yoursidedoor quits, swaps itself in %s and opens again. Your old "
                 "copy goes to the Bin." % (installed.current(), version, current.parent))
         if jobs:
-            text += (" Sidedoor is finishing a job (%s): the new version opens once it ends." % ", ".join(jobs))
+            text += (" Yoursidedoor is finishing a job (%s): the new version opens once it ends." % ", ".join(jobs))
         if not confirm(text, "Replace", runner=run):
             LOG.warning("mac update: %s: the user chose Not now", version)
             return {"state": "declined", "message": None}
@@ -695,7 +695,7 @@ def install(version, home, runner=None, fetch=None, spawn=None, quit_self=None, 
         timer = threading.Timer(QUIT_DELAY_SECONDS, quit_self or QUIT_SELF or _quit_self)
         timer.daemon = True
         timer.start()
-        return {"state": "replacing", "message": "Sidedoor is updating to %s and opens again by itself." % version}
+        return {"state": "replacing", "message": "Yoursidedoor is updating to %s and opens again by itself." % version}
     except Exception as error:
         return failed("something went wrong (%s)." % type(error).__name__)
     finally:
@@ -715,7 +715,7 @@ def start_install(version, home, **options):
             return False
         clear_notice(home)
         _state.clear()
-        _state.update(state="working", version=version, message="Downloading and checking Sidedoor %s…" % version)
+        _state.update(state="working", version=version, message="Downloading and checking Yoursidedoor %s…" % version)
 
     def work():
         try:
@@ -815,10 +815,10 @@ def offer_move(home, running=None, port=None, runner=None, spawn=None, kill=None
     old_version = bundle_version(installed) if installed is not None else None
     if installed is not None and old_version and not _newer(this.current(), old_version):
         word = "newer" if _newer(old_version, this.current()) else "the same version"
-        text = ("Sidedoor %s in %s is %s than this copy (%s). Open that one instead?" % (
+        text = ("Yoursidedoor %s in %s is %s than this copy (%s). Open that one instead?" % (
             old_version, installed.parent, word, this.current())) if word == "newer" else (
-            "Sidedoor %s is already in %s. Open that one instead?" % (old_version, installed.parent))
-        if confirm(text, "Open Sidedoor %s" % old_version, runner=run):
+            "Yoursidedoor %s is already in %s. Open that one instead?" % (old_version, installed.parent))
+        if confirm(text, "Open Yoursidedoor %s" % old_version, runner=run):
             run(["/usr/bin/open", str(installed)])
             return True
         return False
@@ -830,10 +830,10 @@ def offer_move(home, running=None, port=None, runner=None, spawn=None, kill=None
         team = team_id(source, run)
     why = verify(source, identifier, team, runner=run)
     if why:
-        tell("Sidedoor can't move this copy into Applications: %s Move it there by hand, then open it." % why, run)
+        tell("Yoursidedoor can't move this copy into Applications: %s Move it there by hand, then open it." % why, run)
         return False
     if not _writable(target, installed is not None) or not os.access(source.parent, os.W_OK):
-        tell("Sidedoor can't write to %s. Move Sidedoor there by hand, then open it." % target.parent, run)
+        tell("Yoursidedoor can't write to %s. Move Yoursidedoor there by hand, then open it." % target.parent, run)
         return False
     pids, bundles = [os.getpid()], [here, source]
     if installed is not None:
@@ -843,7 +843,7 @@ def offer_move(home, running=None, port=None, runner=None, spawn=None, kill=None
         candidates = listener_pids(port, run) if port else []
         old_pid = candidates[0] if len(candidates) == 1 else None
         if old_pid is None:
-            tell("Quit Sidedoor from its menu bar icon, then open this copy again to move it into Applications.", run)
+            tell("Quit Yoursidedoor from its menu bar icon, then open this copy again to move it into Applications.", run)
             return False
         old_command = command_of(old_pid, run)
         old_bundle = bundle_of(old_command.split(" serve")[0]) if old_command else None
@@ -851,15 +851,15 @@ def offer_move(home, running=None, port=None, runner=None, spawn=None, kill=None
             bundles.append(old_bundle)
         pids.append(old_pid)
     if installed is not None:
-        text = ("Replace Sidedoor %s with %s in %s? Sidedoor quits, moves this copy there and opens it. "
+        text = ("Replace Yoursidedoor %s with %s in %s? Yoursidedoor quits, moves this copy there and opens it. "
                 "Your old copy goes to the Bin." % (old_version or "", this.current(), target.parent))
         yes = "Replace"
     else:
-        text = "Move Sidedoor to %s? Sidedoor moves this copy there and opens it." % target.parent
+        text = "Move Yoursidedoor to %s? Yoursidedoor moves this copy there and opens it." % target.parent
         yes = "Move"
     jobs = _job_names(running_from([installed] if installed else [], exclude=tuple(pids), runner=run), run)
     if jobs:
-        text += " Sidedoor is finishing a job (%s): it opens once that ends." % ", ".join(jobs)
+        text += " Yoursidedoor is finishing a job (%s): it opens once that ends." % ", ".join(jobs)
     if not confirm(text, yes, runner=run):
         return False
     swap(home, source, target, old_version, this.current(), pids, bundles, spawn=spawn)

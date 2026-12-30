@@ -26,7 +26,7 @@ class IdleClose(lv.Case):
         self.assertIs(view.session, session)
         self.assertEqual(ended, [])
         self.assertTrue(await lv.until(lambda: ended, 4.0))                   # then the person stops
-        self.assertEqual((ended[0].reason, ended[0].words), (live_view.FINISHED, "Done. Sidedoor carries on from here."))
+        self.assertEqual((ended[0].reason, ended[0].words), (live_view.FINISHED, "Done. Yoursidedoor carries on from here."))
         self.assertIn(ended[0].reason, live_view.STEP_FINISHED)               # kept and released exactly as Done is
         self.assertTrue(self.lock_free())
         self.assertIsNone(view.target(session.target.id))                     # a finished step: no longer offered
@@ -39,7 +39,7 @@ class IdleClose(lv.Case):
         self.assertEqual(socket.messages("status")[0]["minutes_left"], 1)     # the idle close, sooner than the lease
         view.idle_seconds = 0.2
         self.assertTrue(await lv.until(lambda: socket.messages("ended"), 4.0))
-        self.assertEqual(socket.messages("ended")[0]["words"], "Done. Sidedoor carries on from here.")
+        self.assertEqual(socket.messages("ended")[0]["words"], "Done. Yoursidedoor carries on from here.")
         await serving
 
     async def test_timed_out_remains_only_for_the_thirty_minute_cap(self):

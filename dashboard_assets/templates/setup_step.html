@@ -20,7 +20,7 @@
   {% if step.message and not step.license_key_notice %}<p class="note note-{{ step.tone }}" role="status">{{ step.message }}</p>{% endif %}
 
   {% if step.key == "openrouter" %}
-  <p class="why">Sidedoor needs an OpenRouter key. It stays on this computer.</p>
+  <p class="why">Yoursidedoor needs an OpenRouter key. It stays on this computer.</p>
   {% if step.keychain_notice %}<p class="note note-warning" role="status">{{ step.keychain_notice }}</p>{% endif %}
   {% if step.keychain_wait and step.keychain_wait != step.keychain_notice %}<p class="note note-warning" role="status">{{ step.keychain_wait }}</p>{% endif %}
   {% if not step.keychain_wait or step.offer_file %}
@@ -38,7 +38,7 @@
     <label for="openrouter-key">OpenRouter key</label>
     {% from "engine_macros.html" import key_box %}{{ key_box("openrouter-key", step.key_box or "") }}
     {% if not step.keychain_wait %}<button class="button" type="submit">Save and test</button>{% endif %}
-    {% if step.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
+    {% if step.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Yoursidedoor's folder instead</button>{% endif %}
     <span class="htmx-indicator muted">Checking...</span>
   </form>
   {% endif %}
@@ -75,7 +75,7 @@
   {% endif %}
 
   {% elif step.key == "profile" %}
-  <p class="why">Your contact details, what you are looking for and the answers Sidedoor gives on application forms.</p>
+  <p class="why">Your contact details, what you are looking for and the answers Yoursidedoor gives on application forms.</p>
   {% set f = step.form %}{% set e = step.errors %}
   <form class="profile" method="post" action="/setup/profile" hx-post="/setup/profile" hx-target="#step-{{ step.number }}" hx-swap="outerHTML">
     <fieldset>
@@ -92,7 +92,7 @@
         <p class="muted">{{ step.locked_line }}</p>
         {% else %}
         <input id="email" type="email" name="email" value="{{ f.email or '' }}" autocomplete="email">
-        <p class="muted">Use the email you will sign in to in Sidedoor's browser.</p>
+        <p class="muted">Use the email you will sign in to in Yoursidedoor's browser.</p>
         {% endif %}
         {% if e.email %}<p class="field-error">{{ e.email }}</p>{% endif %}</div>
       <div class="field{% if e.phone %} has-error{% endif %}"><label for="phone">Phone</label>
@@ -141,9 +141,9 @@
   {% elif step.key == "mode" %}
   <form class="mode" method="post" action="/setup/mode" hx-post="/setup/mode" hx-trigger="change" hx-target="#step-{{ step.number }}" hx-swap="outerHTML">
     <label class="choice"><input type="radio" name="mode" value="automatic"{% if step.state.mode != "review" %} checked{% endif %}>
-      <span><strong>Automatic.</strong> Sidedoor sends LinkedIn invitations, messages, replies and follow-ups on its own, within its safety rules. Every message is shown on the Networking &amp; Referrals page.</span></label>
+      <span><strong>Automatic.</strong> Yoursidedoor sends LinkedIn invitations, messages, replies and follow-ups on its own, within its safety rules. Every message is shown on the Networking &amp; Referrals page.</span></label>
     <label class="choice"><input type="radio" name="mode" value="review"{% if step.state.mode == "review" %} checked{% endif %}>
-      <span><strong>Review.</strong> Sidedoor drafts them and waits for you to approve each one on the Approvals page. Research and applications still run on their own.</span></label>
+      <span><strong>Review.</strong> Yoursidedoor drafts them and waits for you to approve each one on the Approvals page. Research and applications still run on their own.</span></label>
     <noscript><button class="button" type="submit">Save</button></noscript>
   </form>
   {% if step.mode_error %}<p class="field-error" role="alert">{{ step.mode_error }}</p>{% endif %}
@@ -187,7 +187,7 @@
     <label for="license-key">License key</label>
     {% from "engine_macros.html" import key_box %}{{ key_box("license-key", step.key_box or "", "SD-...") }}
     {% if not step.keychain_wait %}<button class="button" type="submit">Activate</button>{% endif %}
-    {% if step.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
+    {% if step.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Yoursidedoor's folder instead</button>{% endif %}
     <span class="htmx-indicator muted">Checking...</span>
   </form>
   {% if step.pickup_offer %}
@@ -213,7 +213,7 @@
   {{ antigravity_signin("/setup/antigravity", target, dict(step, antigravity_done=step.status == "done", antigravity_status=step.status)) }}
   {% elif step.engine == "codex" %}
   {% if step.codex_auth_view == "api_key" %}
-  <p class="why">OpenAI bills your API key for what Sidedoor uses. The key stays on this computer.</p>
+  <p class="why">OpenAI bills your API key for what Yoursidedoor uses. The key stays on this computer.</p>
   {% endif %}
   {# E0.T8: Sign in with ChatGPT (default) or Use an OpenAI API key. #}
   <form method="post" action="/setup/codex/auth" hx-post="/setup/codex/auth" hx-target="{{ target }}" hx-swap="outerHTML" hx-disabled-elt="find button" class="choice">
@@ -241,7 +241,7 @@
     <label for="openai-key">OpenAI API key</label>
     {{ key_box("openai-key", step.openai_box or "") }}
     {% if not step.keychain_wait %}<button class="button" type="submit">Save and test</button>{% endif %}
-    {% if step.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
+    {% if step.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Yoursidedoor's folder instead</button>{% endif %}
     <span class="htmx-indicator muted">Checking...</span>
   </form>
   <p class="muted">Testing a key uses a tiny amount of credit.</p>
@@ -259,7 +259,7 @@
   {% elif step.key == "linkedin" %}
   {# E18 (one LinkedIn sign-in, owner 2026-11-12): the user signs in once, in Sidedoor's browser, and
      [I'm signed in] connects outreach with that sign-in. #}
-  <p class="why">Sign in to LinkedIn once, in Sidedoor's browser.</p>
+  <p class="why">Sign in to LinkedIn once, in Yoursidedoor's browser.</p>
   <p class="note note-info">LinkedIn Premium lets you add a note to invitations.</p>
   {% if not s.offer %}
   <div hx-get="/setup/linkedin/status" hx-trigger="load" hx-target="#step-{{ step.number }}" hx-swap="outerHTML"><span class="muted">Checking LinkedIn...</span></div>
@@ -269,7 +269,7 @@
   {% elif s.offer != "none" and step.status != "done" %}
   <div class="actions">
     {% if s.offer == "sent" %}<button class="button" type="button" hx-get="/setup/linkedin/status" hx-target="#step-{{ step.number }}" hx-swap="outerHTML">Check again</button>{% endif %}
-    <form method="post" action="/setup/linkedin/open" hx-post="/setup/linkedin/open" hx-target="#step-{{ step.number }}" hx-swap="outerHTML"><button class="button" type="submit">Open Sidedoor's browser</button></form>
+    <form method="post" action="/setup/linkedin/open" hx-post="/setup/linkedin/open" hx-target="#step-{{ step.number }}" hx-swap="outerHTML"><button class="button" type="submit">Open Yoursidedoor's browser</button></form>
     <form method="post" action="/setup/linkedin/connect" hx-post="/setup/linkedin/connect" hx-target="#step-{{ step.number }}" hx-swap="outerHTML" hx-disabled-elt="find button"><button class="button button-highlight" type="submit">I'm signed in</button> <span class="htmx-indicator muted">Connecting...</span></form>
   </div>
   {# The join with E15: LinkedIn's sign-in page in the live view, inside this step. Done there connects
@@ -282,11 +282,11 @@
 
   {% elif step.key == "browser" %}
   {% if not step.chrome %}
-  <p class="note note-error">Sidedoor needs Google Chrome. Install it, then click Check again.</p>
+  <p class="note note-error">Yoursidedoor needs Google Chrome. Install it, then click Check again.</p>
   <form method="post" action="/setup/browser/check" hx-post="/setup/browser/check" hx-target="#step-{{ step.number }}" hx-swap="outerHTML"><button class="button" type="submit">Check again</button></form>
   {% with guide_name = "chrome" %}{% include "guide_inline.html" %}{% endwith %}
   {% else %}
-  <p>In Sidedoor's browser, sign in to:</p>
+  <p>In Yoursidedoor's browser, sign in to:</p>
   <ul>
     <li>The mailbox of your application email{% if step.application_email %}: <strong>{{ step.application_email }}</strong>{% else %} (enter it in Profile and search){% endif %}</li>
   </ul>
@@ -301,7 +301,7 @@
     {% endif %}
   </form>
   <div class="actions">
-    <form method="post" action="/setup/browser/open" hx-post="/setup/browser/open" hx-target="#step-{{ step.number }}" hx-swap="outerHTML"><button class="button" type="submit">Open Sidedoor's browser</button></form>
+    <form method="post" action="/setup/browser/open" hx-post="/setup/browser/open" hx-target="#step-{{ step.number }}" hx-swap="outerHTML"><button class="button" type="submit">Open Yoursidedoor's browser</button></form>
     {% if step.browser_open %}<form method="post" action="/setup/browser/done" hx-post="/setup/browser/done" hx-target="#step-{{ step.number }}" hx-swap="outerHTML" hx-disabled-elt="find button"><button class="button button-highlight" type="submit">I'm done</button> <span class="htmx-indicator muted">Checking...</span></form>
     {% elif step.state.steps.get("browser", {}).get("status") == "done" and step.webmail and step.status != "done" and not step.email_waits %}
     {# Round 1 (13): [Check] before any check, [Check again] after one did not pass. #}
@@ -319,7 +319,7 @@
   {% elif step.key == "login" %}
   {% if step.login_supported %}
   <form method="post" action="/setup/login" hx-post="/setup/login" hx-trigger="change" hx-target="#step-{{ step.number }}" hx-swap="outerHTML">
-    <label class="choice"><input type="checkbox" name="enabled"{% if step.login_on %} checked{% endif %}> <span>Start Sidedoor when I log in</span></label>
+    <label class="choice"><input type="checkbox" name="enabled"{% if step.login_on %} checked{% endif %}> <span>Start Yoursidedoor when I log in</span></label>
     <noscript><button class="button button-quiet" type="submit">Save</button></noscript>
   </form>
   {% if step.login_retry %}
@@ -338,7 +338,7 @@
     <noscript><button class="button button-quiet" type="submit">Save</button></noscript>
   </form>
   <form method="post" action="/setup/start" hx-post="/setup/start" hx-target="#step-{{ step.number }}" hx-swap="outerHTML">
-    <button class="button button-highlight" type="submit">Start Sidedoor</button>
+    <button class="button button-highlight" type="submit">Start Yoursidedoor</button>
   </form>
   {% endif %}
   {% endif %}

@@ -17,18 +17,18 @@ import saved_sign_ins
 
 PATH = "/settings/saved-sign-ins"
 TITLE = "Saved sign-ins"
-INTRO = ("These are the job sites Sidedoor can sign in to for you. "
+INTRO = ("These are the job sites Yoursidedoor can sign in to for you. "
          "The passwords are kept encrypted on this computer.")
 NONE_YET = "No saved sign-ins yet."
-UNAVAILABLE = "Sidedoor can't read your saved sign-ins right now."
-MADE_BY = {saved_sign_ins.USER: "You signed in", saved_sign_ins.SIDEDOOR: "Sidedoor created it"}
+UNAVAILABLE = "Yoursidedoor can't read your saved sign-ins right now."
+MADE_BY = {saved_sign_ins.USER: "You signed in", saved_sign_ins.SIDEDOOR: "Yoursidedoor created it"}
 PASSWORD_REMOVED = "Password removed"
 REMOVE_CONFIRM = "Remove the saved sign-in for %s?"
 REMOVE_ALL_CONFIRM = "Remove every saved sign-in from this computer?"
 REMOVED_ONE = "Removed the saved sign-in for %s."
 REMOVED_ALL = "Removed every saved sign-in."
 NOTHING_REMOVED = "There was nothing to remove."
-NO_UNLOCK = "This computer can't confirm it's you, so Sidedoor can't show passwords here."
+NO_UNLOCK = "This computer can't confirm it's you, so Yoursidedoor can't show passwords here."
 NOT_UNLOCKED = "The password stays hidden because the computer's unlock wasn't completed."
 NOT_SHOWN = "There is no password to show for that site."
 

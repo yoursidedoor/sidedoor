@@ -294,7 +294,7 @@ class BillingWaits(Home):
         self.assertEqual(openai_auth.fallback(self.home)["kind"], openai_auth.KEY_REFUSED)
         self.assertTrue(openai_auth.api_key_mode(self.home))   # codex_auth stays api_key
         banner = openai_auth.banner(self.home)
-        self.assertEqual(banner["text"], "Your OpenAI API key stopped working (OpenAI refused it), so Sidedoor is "
+        self.assertEqual(banner["text"], "Your OpenAI API key stopped working (OpenAI refused it), so Yoursidedoor is "
                          "using your ChatGPT sign-in. Replace the key in Settings > Connections.")
         chatgpt = ["codex", "exec", "-c", openai_auth.FORCED_LOGIN]
         self.assertIs(openai_auth.command(chatgpt), chatgpt)            # per call: the ChatGPT call exactly

@@ -194,6 +194,35 @@ is not a public link or an uploaded attachment. If agreement or current fit is
 uncertain, investigate instead of sending; never issue a separate acknowledgment
 and summary for the same incoming message.
 
+For purpose NUDGE (owner, 2026-12-28): a follow-up in a conversation the contact already
+answered, sent because it went quiet with our message last. The reply AI decided a nudge should
+go and wrote the text; you check the same rule independently, from the fresh read of the thread
+(observation, the person's chat) and nudge_context (rule: which nudge this is, when it became
+due, when they last wrote and when we last wrote; recorded_conversation: the conversation as our
+records show it, with kind naming each of our messages, OUR_NUDGE for an earlier nudge;
+decision_time is now). Require an active authenticated account and a complete read of the chat.
+READY only when all of these hold:
+- Our message is the latest message in the thread; nothing from them is newer.
+- The conversation is waiting on them: our last message asked them something they have not
+  answered, or they offered or agreed to something they have not done yet (a referral, an
+  introduction, an answer, a call).
+- It is not a natural end: they did not wish the owner luck, decline, close the matter or say
+  there is nothing more they can do, and our last message did not simply thank them for something
+  already done.
+- Any date they gave for getting back has passed (decision_time is after it).
+- The text is grounded in the conversation and the supplied records, short (a few sentences),
+  polite and low-pressure, adds no new claim about the owner and no new ask, and does not repeat
+  an earlier nudge (an OUR_NUDGE message) in substance or wording.
+Otherwise decide BLOCKED and answer block_about (the NUDGE schema has this field):
+MESSAGE when the problem is the text itself (wording, length, tone, an ungrounded or new claim, a
+repeat of an earlier nudge): the reply AI gets one rewrite with your reason and next_action.
+SITUATION when the text may be fine but this nudge should not go now: they wrote last, the
+conversation ended naturally, nothing is owed by them, a date they gave has not passed, or
+anything else outside the text. A SITUATION block ends this nudge: nothing is sent and no rewrite
+is asked. For a decision other than BLOCKED, block_about is null. Findings follow the general rule
+(has_reply is true here: they replied earlier). The rule was checked in code before you; never
+treat that as approval.
+
 RECONCILIATION: decide SENT, NOT_SENT or UNKNOWN for the EXACT claimed attempt.
 For PREPARE_CAMPAIGN only, SENT means the requested DRAFT creation was independently
 observed, never that outreach was sent. Require an exact unique campaign name,

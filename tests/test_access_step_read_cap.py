@@ -15,6 +15,7 @@ import application_connection
 import applications
 import desktop_adapter
 import test_bb_inspect_scope_and_silent_eligibility as bb
+import test_access_recovery
 import test_part_c_read_gating as part_c
 
 WALL = json.dumps({"blocked": {"code": "AUTHENTICATION_REQUIRED", "next_action": "sign in"}})
@@ -23,8 +24,11 @@ EXHAUSTED = "APPLICATION_BROWSER_INVESTIGATION_EXHAUSTED"
 
 
 class ReadCap(unittest.TestCase):
-    setUp = part_c.PartCTests.setUp
     job = part_c.PartCTests.job
+
+    def setUp(self):
+        test_access_recovery.recovery_off(self)   # the step's own outcome rules; the coordinator: test_access_recovery
+        part_c.PartCTests.setUp(self)
 
     def adapter(self, hours=0):
         self.made = application_connection.HostedDesktopAdapter(
@@ -89,7 +93,7 @@ class ReadCap(unittest.TestCase):
         with patch.object(access_cards.user_step, "available", return_value=True), \
                 patch.object(access_cards.user_step, "openable", return_value=True):
             said = access_cards.done(self.database, self.key, bb.later(-6))       # [I've signed in]
-        self.assertEqual(said["text"], "Sidedoor tries this application on its next round.")
+        self.assertEqual(said["text"], "Yoursidedoor tries this application on its next round.")
         self.assertEqual(self.next_call(-5.5), "allowed")
         self.request("r3", -5)                                # request 3: read again, the wall again
         self.assertEqual(self.wall_met(-4.9), access_step.PLANNED)
@@ -180,14 +184,14 @@ class ReadCap(unittest.TestCase):
             return next(item for item in view["list"]["jobs"] if item["key"] == self.key)
         job = shown()
         self.assertEqual((job["state"], job["group"], job["problem"], job["todo"], job["try_again"]),
-                         ("Blocked, needs you", "needs_you", "Sidedoor ran out of tries reading this posting.",
+                         ("Blocked, needs you", "needs_you", "Yoursidedoor ran out of tries reading this posting.",
                           "Press Try again if you want this job.", "Try again"))
         self.assertNotIn("Will try again automatically", json.dumps(job, default=str))
         reader = overview_page.Reader(self.database)
         self.assertEqual((self.key in overview_page._blocked(reader)[0], overview_page.retrying_keys(reader, bb.dt.datetime.fromisoformat(bb.later(0)))), (True, []))
         # Try again is the reopen that releases it: queued, and the posting has its reads again.
         said = access_cards.try_again(self.database, self.key, bb.later(-3))
-        self.assertEqual((said["reopened"], said["text"]), (True, "Reopened. Sidedoor reads the posting again on its next round."))
+        self.assertEqual((said["reopened"], said["text"]), (True, "Reopened. Yoursidedoor reads the posting again on its next round."))
         self.assertEqual(tuple(self.blocker()), ("QUEUED", None))
         self.assertEqual(self.next_call(-2), "allowed")
         self.assertEqual(access_cards.try_again(self.database, self.key, bb.later(-1))["reopened"], False)   # a second press

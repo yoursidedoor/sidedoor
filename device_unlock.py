@@ -21,7 +21,7 @@ WAIT_SECONDS = 120
 MAC_FRAMEWORK = "/System/Library/Frameworks/LocalAuthentication.framework"
 MAC_POLICY = 2                    # LAPolicyDeviceOwnerAuthentication: biometrics, watch or the password
 MAC_REASON = "show a saved password"                       # macOS writes: "Sidedoor" is trying to ...
-WINDOWS_CAPTION = "Sidedoor"
+WINDOWS_CAPTION = "Yoursidedoor"
 WINDOWS_MESSAGE = "Confirm it's you to show a saved password."
 
 

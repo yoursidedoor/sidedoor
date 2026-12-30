@@ -243,7 +243,7 @@ class ModelGoneTest(unittest.TestCase):
             ["claude-opus-4-6-thinking", "Claude Opus 4.6 (Thinking)"], ["gemini-3.8-flash-low", "Gemini 3.8 Flash (Low)"]]), home)
         models, main, read, notes = setup_steps.antigravity_model_view(setup_steps.load_state(home))
         self.assertEqual((main, read), ("claude-opus-4-6-thinking", "gemini-3.8-flash-low"))
-        self.assertEqual(notes, ["The model you picked is no longer offered by Antigravity, so Sidedoor uses "
+        self.assertEqual(notes, ["The model you picked is no longer offered by Antigravity, so Yoursidedoor uses "
                                  "Claude Opus 4.6 (Thinking)."])
         config = setup_steps.with_engine({"engine": "antigravity"}, home)
         self.assertEqual((AGY.model(config), AGY.model(config, read=True)), ("claude-opus-4-6-thinking", "gemini-3.8-flash-low"))
@@ -458,7 +458,7 @@ class LiveTestFixesTest(TempHome):
         with patch.object(provider_limits, "chosen_engine", return_value="antigravity"):
             AGY.finish_run(1, fixture("quota.jsonl"), home=home)
             found = provider_limits.waits(home, now)["usage_limit"]
-            self.assertTrue(found["banner"]["text"].startswith("Your Antigravity usage limit is reached. Sidedoor "
+            self.assertTrue(found["banner"]["text"].startswith("Your Antigravity usage limit is reached. Yoursidedoor "
                                                                "pauses its AI work and picks up again at about "))
             self.assertTrue(found["health"].startswith("Usage limit reached until "))
             self.assertIn(found["banner"], provider_limits.banners(home, now))

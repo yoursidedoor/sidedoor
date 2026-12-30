@@ -9,9 +9,9 @@
 {% macro run_line(when, last, next) %}
   {# One sentence per state (owner, 2026-11-14): "Last run 03:04 (finished), next run 04:00." The second half is
      the scheduler's own answer (`overview_page.next_run`, `research`), worded here. #}
-  {% set clauses = {"Running now": "running now", "Now": "starts now", "As soon as Sidedoor runs": "starts when Sidedoor is running",
-                    "Once Sidedoor finds Codex": "starts when Codex is found", "Off": "turned off", "Turned off": "turned off",
-                    "Not running": "and Sidedoor is not running", "Waiting to move your data": "waiting to move your data",
+  {% set clauses = {"Running now": "running now", "Now": "starts now", "As soon as Yoursidedoor runs": "starts when Yoursidedoor is running",
+                    "Once Yoursidedoor finds Codex": "starts when Codex is found", "Off": "turned off", "Turned off": "turned off",
+                    "Not running": "and Yoursidedoor is not running", "Waiting to move your data": "waiting to move your data",
                     "Paused": "paused", "after today's research": "next run after today's research"} %}
   <p class="overview-run">{% if last and last.at and when(last.at) %}Last run {{ when(last.at) }} <span class="muted">({{ last.words }})</span>{% else %}Not run yet{% endif %}, {% if next.at %}next run {{ when(next.at) }}{% else %}{{ clauses.get(next.label, next.label) }}{% endif %}.</p>
 {% endmacro %}
@@ -49,8 +49,8 @@
 <div class="overview-page">
 <div class="overview-head">
   <h1 class="title gradient-text">Overview</h1>
-  {% if sidedoor_version and update_offer %}<a class="overview-version overview-version-update" title="Sidedoor {{ update_offer.latest }} is available" href="{% if update_offer.dismissed %}{{ update_offer.download_url }}" target="_blank" rel="noopener noreferrer{% else %}#update-banner{% endif %}">v{{ sidedoor_version }} · {{ update_offer.latest }} available</a>
-  {%- elif sidedoor_version %}<span class="overview-version" title="Sidedoor {{ sidedoor_version }}">v{{ sidedoor_version }}</span>{% endif %}
+  {% if sidedoor_version and update_offer %}<a class="overview-version overview-version-update" title="Yoursidedoor {{ update_offer.latest }} is available" href="{% if update_offer.dismissed %}{{ update_offer.download_url }}" target="_blank" rel="noopener noreferrer{% else %}#update-banner{% endif %}">v{{ sidedoor_version }} · {{ update_offer.latest }} available</a>
+  {%- elif sidedoor_version %}<span class="overview-version" title="Yoursidedoor {{ sidedoor_version }}">v{{ sidedoor_version }}</span>{% endif %}
 </div>
 {% if paywall %}
 {# E8.T3: the paywall (E6.T0 section 11, Expired). Round 2 (owner, 2026-11-08, 31): banner 1 above carries
@@ -58,7 +58,7 @@
    what stays readable and holds the renewal guide (none while the trial is paused, 8); round 3 (4): a quiet
    [Pause] or [Resume] (PW1) at its foot, so a pause set before expiry can be lifted. #}
 <div>
-  <section class="card paywall" aria-label="Sidedoor is paused">
+  <section class="card paywall" aria-label="Yoursidedoor is paused">
     <p class="muted">Networking &amp; Referrals, Applications, and Failures and logs stay readable.</p>
     {% if paywall.paused %}
     {# E13.T3: trial ended (Stripe paused it): [Check again] after adding the card reloads Overview. #}
@@ -77,14 +77,14 @@
 </div>
 {% elif not finished %}
 <div class="card empty">
-  <p>Finish setup first. Overview shows what Sidedoor did once it is running.</p>
+  <p>Finish setup first. Overview shows what Yoursidedoor did once it is running.</p>
   <a class="button" href="/setup">Continue setup</a>
 </div>
 {% else %}
 {% if not running %}
 <div class="card not-running">
-  <h2>Sidedoor is not running</h2>
-  <p class="muted">Research, outreach and applications run only while Sidedoor is running.</p>
+  <h2>Yoursidedoor is not running</h2>
+  <p class="muted">Research, outreach and applications run only while Yoursidedoor is running.</p>
   {{ start_button("card") }}
 </div>
 {% elif message and message_at == "card" %}
@@ -97,7 +97,7 @@
   {% for item in v.alerts %}{{ health_line(item, v, "top") }}{% endfor %}
 </ul>
 {% endif %}
-{% if v.unreadable %}<p class="note note-warning overview-unreadable" role="status">Sidedoor couldn't read its records.</p>{% endif %}
+{% if v.unreadable %}<p class="note note-warning overview-unreadable" role="status">Yoursidedoor couldn't read its records.</p>{% endif %}
 <div class="overview-grid">
   <section class="card overview-today" aria-labelledby="today-title">
     <h2 id="today-title">Today <span class="muted overview-since">since {{ v.day_start }}</span></h2>

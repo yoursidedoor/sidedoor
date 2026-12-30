@@ -70,7 +70,7 @@ OVERVIEW_LIMIT = 5                       # cards shown on Overview; the rest are
 # The one place the setting "When a site needs an account" lives: Settings > Applying (E15.T6).
 SETTING_HREF = "/settings#account-setting"
 FOR_ME = access_outcomes.SIGN_IN_FOR_ME  # "Sign in and create accounts for me": no link then
-SETTING_WORDS = "Sidedoor can sign in and create accounts for you."
+SETTING_WORDS = "Yoursidedoor can sign in and create accounts for you."
 SETTING_LABEL = "Change \"When a site needs an account\" in Settings"
 
 # What the "done" button says and the line beside it, by what the site asks for. A sign-in or a human
@@ -119,8 +119,8 @@ ALSO_WAITING = "Also waiting on this site:"
 FINDER_NAME = "LinkedIn"
 # The LinkedIn card's sentences (owner, 2026-11-13: the action only, whichever need raised the card; never
 # what Sidedoor does with it or why). After Done the redraw says what every card says (live_view.ENDED_WORDS).
-LINKEDIN_WORDS = "Sidedoor's browser needs you to sign in to LinkedIn."
-LINKEDIN_CHECK_WORDS = "LinkedIn needs you to do a human check in Sidedoor's browser."
+LINKEDIN_WORDS = "Yoursidedoor's browser needs you to sign in to LinkedIn."
+LINKEDIN_CHECK_WORDS = "LinkedIn needs you to do a human check in Yoursidedoor's browser."
 FINDER_WORDS = {"SIGN_IN": LINKEDIN_WORDS, "HUMAN_CHECK": LINKEDIN_CHECK_WORDS}
 FINDER_GONE = "LinkedIn is no longer waiting for you."
 FINDER_PURPOSES = {"SIGN_IN": user_step.SIGN_IN, "HUMAN_CHECK": user_step.HUMAN_CHECK}
@@ -130,34 +130,34 @@ FINDER_PURPOSES = {"SIGN_IN": user_step.SIGN_IN, "HUMAN_CHECK": user_step.HUMAN_
 CONFIRM_WORDS = {"HUMAN_CHECK": "The site needs a human check. Do not apply again.",
                  "SIGN_IN": "The site needs you to sign in. Do not apply again."}
 # K11: an email application's receipt check met the candidate's own mailbox signed out.
-CONFIRM_MAILBOX_WORDS = "Sign in to %s in Sidedoor's browser. Do not apply again."
+CONFIRM_MAILBOX_WORDS = "Sign in to %s in Yoursidedoor's browser. Do not apply again."
 CONFIRM_GONE = "This application is no longer waiting for this step."
 CONFIRM_PURPOSES = {"SIGN_IN": user_step.SIGN_IN, "HUMAN_CHECK": user_step.HUMAN_CHECK}
 
 GONE = "This application is no longer waiting for you."
 ABANDONED = "Abandoned. You can bring it back with Try again on Applications."
-NOT_ABANDONED = "This application may already have reached the employer, so it stays open while Sidedoor checks."
-NOT_CLOSED = "Sidedoor could not close this application. Reload the page and try again."
+NOT_ABANDONED = "This application may already have reached the employer, so it stays open while Yoursidedoor checks."
+NOT_CLOSED = "Yoursidedoor could not close this application. Reload the page and try again."
 ALREADY_FINISHED = "This application is already finished, so nothing was changed."
 # What a refused Abandon says (`abandon_job`), by `access_outcomes.abandon_refusal`'s reason: (tone, words).
 ABANDON_REFUSED = {"GONE": ("warning", GONE), "FINISHED": ("warning", ALREADY_FINISHED),
                    "UNCERTAIN": ("warning", NOT_ABANDONED), "NOT_CLOSED": ("error", NOT_CLOSED)}
-RELEASED_ONE = "Sidedoor tries this application on its next round."
-RELEASED_MANY = "Sidedoor tries these %d applications on its next round."
-STAYS_ONE = "One application stays open while Sidedoor checks whether it reached the employer."
-STAYS_MANY = "%d applications stay open while Sidedoor checks whether they reached the employer."
-REOPENED = "Reopened. Sidedoor reads the posting again on its next round."
+RELEASED_ONE = "Yoursidedoor tries this application on its next round."
+RELEASED_MANY = "Yoursidedoor tries these %d applications on its next round."
+STAYS_ONE = "One application stays open while Yoursidedoor checks whether it reached the employer."
+STAYS_MANY = "%d applications stay open while Yoursidedoor checks whether they reached the employer."
+REOPENED = "Reopened. Yoursidedoor reads the posting again on its next round."
 # One sentence for one situation: the live view's own words for a computer that cannot show the step.
 # A press from an older page on a passkey card (D11): the owner's passkey sentence, the one constant
 # the card, Applications and the live view all read.
 PASSKEY_PRESS = access_outcomes.WAIT_REASONS["PASSKEY"]
 # The job's stored address is not one the live view opens (C4): what a press from an older page says.
 NOT_OPENABLE = "This posting can't be opened here. Apply yourself with the link on the card."
-STEP_UNAVAILABLE = "This step can't be done inside Sidedoor on this computer yet. Apply yourself with the link on the card."
-NOT_OFFERED = "Sidedoor cannot do that for this application yet."
+STEP_UNAVAILABLE = "This step can't be done inside Yoursidedoor on this computer yet. Apply yourself with the link on the card."
+NOT_OFFERED = "Yoursidedoor cannot do that for this application yet."
 # A press that failed for a reason the page does not know: said on the card, never nothing (owner, 2026-11-14).
 PRESS_FAILED = "That did not go through. Reload the page and try again."
-STEP_UNAVAILABLE_HERE = "This step can't be done inside Sidedoor on this computer yet."   # a LinkedIn card: no posting to point at
+STEP_UNAVAILABLE_HERE = "This step can't be done inside Yoursidedoor on this computer yet."   # a LinkedIn card: no posting to point at
 TRY_AGAIN_LABEL = "Try again"
 ABANDON_LABEL = "Abandon"
 
@@ -200,7 +200,7 @@ def offers(database, card):
 
 
 # A deadline that has passed while no round has run yet: the next round closes the application.
-PAST_CLOSES = "Closes on Sidedoor's next round."
+PAST_CLOSES = "Closes on Yoursidedoor's next round."
 
 
 def deadline_words(moment, zone):
@@ -444,6 +444,7 @@ def view(reader, config, fmt, limit=None, now=None):
                                    and attended_submit.form_check_wait(reader.database, lead["job_key"]) else None),
                           hint=(LINK_HINT if lead["reason"] == "CONFIRMATION_LINK_UNOPENED" else DONE[what][1]) if label else None,
                           resend_label=RESEND_LABEL if not unsure and access_step.can_resend(reader.database, lead) else None,
+                          step_log_href=step_log_href(reader.database, lead),
                           abandon=not unsure,
                           setting=bool(link) and not unsure and lead["reason"] in access_outcomes.HOLDING_REASONS,
                           jobs=1 + len(others), counted=not all(card.get("uncertain") for card in [lead] + others)))
@@ -454,7 +455,21 @@ def view(reader, config, fmt, limit=None, now=None):
             "setting_words": SETTING_WORDS if access_outcomes.resolver_available() else None,
             "setting_footer": bool(link) and setting == access_outcomes.SKIP and not any(card["setting"] for card in kept),
             "apply_yourself": APPLY_YOURSELF,
-            "posting_label": POSTING_LABEL, "also_waiting": ALSO_WAITING, "approvals_href": APPROVALS_HREF}
+            "posting_label": POSTING_LABEL, "also_waiting": ALSO_WAITING, "approvals_href": APPROVALS_HREF,
+            "step_log_label": STEP_LOG_LABEL}
+
+
+STEP_LOG_LABEL = "See the log of Yoursidedoor's sign-in"
+
+
+def step_log_href(database, card):
+    """The Logs link of Sidedoor's own sign-in step that led to this job's wait (owner's pick S2 a, 2026-12-29),
+    or None: no such step, a job held behind another's site, or one whose step had no session of its own."""
+    if card.get("held"):
+        return None
+    wait = access_outcomes.open_wait(database, card["job_key"])
+    step = access_step.latest_sign_in(database, card["job_key"], wait["id"] if wait else None) if wait else None
+    return access_step.log_href(step) if step else None
 
 
 def behind_keys(reader):

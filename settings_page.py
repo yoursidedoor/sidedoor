@@ -50,15 +50,16 @@ import progress_share
 import user_profile
 
 SECTIONS = ("profile", "answers", "resume", "documents", "mode", "connections", "license", "login")
-BUSY = "Sidedoor is busy with another task. Try again in a moment."
+BUSY = "Yoursidedoor is busy with another task. Try again in a moment."
 PORTAL_LINE = "Sign in with the email you subscribed with to update your card, see invoices or cancel."
 NO_PORTAL = "To update your card, see invoices or cancel, email"
 BLOCKS = ("linkedin", "openrouter", "codex", "engine", "claude", "antigravity", "browser", "webmail")  # Connections parts, swapped on their own
 # Setup messages that name Setup's buttons, said with the buttons Settings has (T7). Setup keeps its wording.
 SETTINGS_WORDING = (
     # Round 2 (Settings parity): Settings has Setup's browser buttons, so only older saved words change.
-    ("then click Try again. If this message stays", "then click Open Sidedoor's browser again. If this message stays"),
-    ("Sidedoor could not start Google Chrome. Try again.", "Sidedoor could not start Google Chrome. Click Open Sidedoor's browser to try again."),
+    ("then click Try again. If this message stays", "then click Open Yoursidedoor's browser again. If this message stays"),
+    ("Yoursidedoor could not start Google Chrome. Try again.", "Yoursidedoor could not start Google Chrome. Click Open Yoursidedoor's browser to try again."),
+    ("Sidedoor could not start Google Chrome. Try again.", "Yoursidedoor could not start Google Chrome. Click Open Yoursidedoor's browser to try again."),   # saved before the name change
     ("or change your application email in Your profile.", "or change your application email in Profile and search."),
     ("or change your application email in step 4.", "or change your application email in Profile and search."),
     ("or change your application email in step 3.", "or change your application email in Profile and search."),   # saved by 0.3.0
@@ -68,7 +69,7 @@ SETTINGS_WORDING = (
 # Setup's prerequisites of the email check (setup_steps.NEEDS for the browser step, which runs it): step -> (what to finish, where).
 EMAIL_NEEDS = {setup_steps.NUMBER["profile"]: ("Profile and search", "#profile"),   # 6: the chosen engine (email_needs)
                "webmail": ("Your webmail", "#connection-webmail"),
-               8: ("Sidedoor's browser", "#connection-browser")}
+               8: ("Yoursidedoor's browser", "#connection-browser")}
 ENGINE_NEED = ("Choose your AI", "#connection-engine")   # round 3 (10): Setup's name for the AI step
 KEY_KEPT = "Your previous key is still in use."
 MODE_DONE = ("released", "kept", "stayed", "busy")
@@ -112,8 +113,8 @@ def masked(secret, prefix=""):
 
 
 KEYS_REMOVED = "Your OpenRouter key and license key were removed from this computer."
-KEYS_REMOVED_OPENROUTER = "Removed from this computer. Paste your key to use Sidedoor again."
-KEYS_NOT_REMOVED = ("Sidedoor couldn't remove your keys because the keychain isn't answering. Nothing was "
+KEYS_REMOVED_OPENROUTER = "Removed from this computer. Paste your key to use Yoursidedoor again."
+KEYS_NOT_REMOVED = ("Yoursidedoor couldn't remove your keys because the keychain isn't answering. Nothing was "
                     "changed; try again once it's unlocked.")
 
 
@@ -915,7 +916,7 @@ def register(app, templates, layout, pick_view, *, home, root, config, browser, 
             setup_steps.record(home, "browser", status, message)
         elif action == "check":   # round 2 (parity with Setup): [Check again] after installing Chrome
             if not setup_steps.chrome_path():
-                setup_steps.record(home, "browser", "failed", "Sidedoor needs Google Chrome. Install it, then click Check again.")
+                setup_steps.record(home, "browser", "failed", "Yoursidedoor needs Google Chrome. Install it, then click Check again.")
             else:
                 setup_steps.record(home, "browser", "not_started", "Google Chrome is installed.")
         elif action == "done":

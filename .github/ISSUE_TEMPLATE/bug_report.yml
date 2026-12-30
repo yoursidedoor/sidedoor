@@ -1,5 +1,5 @@
 name: Something isn't working
-description: Tell us about a problem with Sidedoor.
+description: Tell us about a problem with Yoursidedoor.
 title: "[Bug] "
 labels: ["bug"]
 body:
@@ -47,7 +47,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Sidedoor version
+      label: Yoursidedoor version
       description: Shown at the top of your diagnostic summary, for example 0.0.3.
       placeholder: "0.0.3"
     validations:
@@ -57,8 +57,8 @@ body:
     attributes:
       label: Diagnostic summary
       description: |
-        In Sidedoor, open Failures and logs (or Settings) and click "Report a problem". It copies a short
-        summary of Sidedoor's checks with keys and personal details removed. Paste it here.
+        In Yoursidedoor, open Failures and logs (or Settings) and click "Report a problem". It copies a short
+        summary of Yoursidedoor's checks with keys and personal details removed. Paste it here.
       render: text
     validations:
       required: false

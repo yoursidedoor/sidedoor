@@ -38,6 +38,7 @@ import overview_page  # noqa: E402
 import saved_sign_ins  # noqa: E402
 import saved_sign_ins_page  # noqa: E402
 import site_sessions  # noqa: E402
+import test_access_recovery  # noqa: E402
 import user_profile  # noqa: E402
 from manual_application_browser import Fixture, request_at, write_output  # noqa: E402
 
@@ -111,6 +112,7 @@ class Case(unittest.TestCase):
     setting = access_outcomes.SIGN_IN_FOR_ME
 
     def setUp(self):
+        test_access_recovery.recovery_off(self)   # the step's own outcome rules; the coordinator: test_access_recovery
         root = Path(tempfile.mkdtemp(prefix="access-step-"))
         self.addCleanup(shutil.rmtree, root, True)
         self.fixture = Fixture(root / "fixture")
@@ -268,7 +270,7 @@ class Creating(Case):
         self.assertEqual(self.saved(), [(SITE, EMAIL, "SIDEDOOR", True)])
         self.assertFalse(saved_sign_ins.pending(SITE))
         self.assertEqual(saved_sign_ins.for_fill(SITE), (EMAIL, MARKER))
-        self.assertEqual(saved_sign_ins_page.view()["rows"][0]["made_by"], "Sidedoor created it")
+        self.assertEqual(saved_sign_ins_page.view()["rows"][0]["made_by"], "Yoursidedoor created it")
         self.assertTrue(site_sessions.has(SITE))                               # reused by the read, the submit, later jobs
         self.assertEqual(metrics_page.sidedoor_handled(overview_page.Reader(self.db)), [(SITE, mock.ANY)])
         # The next request is an ordinary read again, started for the site with its session.
@@ -348,7 +350,7 @@ class Creating(Case):
         self.meet_wall()
         summary, code, verdict = self.step(self.sign_up, {"outcome": "CODE_UNREADABLE", "account_created": True, "sign_up_submitted": True})
         self.assertEqual((code, verdict, self.wait()), ("MFA_REQUIRED", "WAITING", "CODE_UNREADABLE"))
-        self.assertEqual(self.card()["need"], "The site sent a sign-in code Sidedoor cannot read. Sign in once.")
+        self.assertEqual(self.card()["need"], "The site sent a sign-in code Yoursidedoor cannot read. Sign in once.")
         self.assertEqual(self.saved(), [(SITE, EMAIL, "SIDEDOOR", True)])      # created: Show password lets the user in
 
     def test_a_human_check_stops_the_step_and_nothing_touches_it(self):
@@ -1926,17 +1928,17 @@ class Email(Case):
         self.meet_wall()                                                       # a step is planned: nothing went wrong
         job = self.app_job()
         self.assertEqual((job["state"], job["todo"], job["problem"]),
-                         ("Waiting to retry", "Sidedoor tries this application on its next round.", None))
+                         ("Waiting to retry", "Yoursidedoor tries this application on its next round.", None))
         self.step(self.sign_up, {"outcome": "EMAIL_PENDING", "email_for": "NEW_ACCOUNT", "account_created": True, "sign_up_submitted": True})
         job = self.app_job()
-        self.assertEqual((job["todo"], job["problem"]), ("Sidedoor is waiting for the site's email.", None))
+        self.assertEqual((job["todo"], job["problem"]), ("Yoursidedoor is waiting for the site's email.", None))
         self.assertNotIn("ran into a problem", json.dumps(job, default=str))
         self.assertNotIn("Will try again automatically", json.dumps(job, default=str))
         # The control: a job that did run into a problem still says so.
         with self.db:
             self.db.execute("UPDATE application_jobs SET next_action='Read the posting again' WHERE job_key=?", (self.fixture.key,))
         job = self.app_job()
-        self.assertEqual(job["problem"], "Sidedoor ran into a problem it will retry.")
+        self.assertEqual(job["problem"], "Yoursidedoor ran into a problem it will retry.")
         self.assertTrue(job["todo"].startswith("Will try again automatically"))
 
     def test_getting_in_another_way_never_saves_a_password_the_site_may_not_have_taken(self):   # reset review, 4
@@ -1965,7 +1967,7 @@ class Email(Case):
     def test_resend_asks_the_site_again_and_looks(self):
         self.missing()
         said = access_cards.resend(self.db, self.fixture.key, applications.stamp())
-        self.assertEqual(said, {"tone": "success", "text": "Sidedoor tries this application on its next round."})
+        self.assertEqual(said, {"tone": "success", "text": "Yoursidedoor tries this application on its next round."})
         self.assertEqual((self.wait(), self.job()["state"], self.steps()[-1]), (None, "RETRY_WAIT", ("RESEND", "DUE", None)))
         self.assertEqual(access_cards.resend(self.db, self.fixture.key, applications.stamp())["text"], access_cards.GONE)   # a second press
         self.mailbox.messages.append({"link": "https://jobs.ashbyhq.com/confirm?t=1"})

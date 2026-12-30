@@ -177,7 +177,7 @@ class GatherTest(GatherBase):
         found = self.items(self.gather(loop), "scheduler")
         self.assertEqual(found[0]["text"], "The hourly round stopped with an error.")
         self.assertEqual(found[0]["fix"], {"label": "Open Overview", "href": "/"})
-        self.assertEqual(found[1]["text"], "Sidedoor ran into a problem keeping its schedule.")
+        self.assertEqual(found[1]["text"], "Yoursidedoor ran into a problem keeping its schedule.")
         self.assertNotIn("abc123secret", found[1]["detail"])
 
     def test_example_4_fresh_install_has_nothing(self):
@@ -206,11 +206,11 @@ class GatherTest(GatherBase):
         outreach = {item["text"]: item for item in self.items(view, "outreach")}
         self.assertEqual(set(outreach), {"Reading your LinkedIn inbox stopped with an error.",
                                          "Writing a follow-up message didn't work.",
-                                         "Writing an invitation note kept failing, so Sidedoor stopped trying."})
+                                         "Writing an invitation note kept failing, so Yoursidedoor stopped trying."})
         self.assertEqual(outreach["Reading your LinkedIn inbox stopped with an error."]["count"], 2)
         self.assertEqual(outreach["Writing a follow-up message didn't work."]["todo"],
-                         "Nothing you need to do. Sidedoor will try again at 10:45.")
-        self.assertEqual(outreach["Writing an invitation note kept failing, so Sidedoor stopped trying."]["count"], 3)
+                         "Nothing you need to do. Yoursidedoor will try again at 10:45.")
+        self.assertEqual(outreach["Writing an invitation note kept failing, so Yoursidedoor stopped trying."]["count"], 3)
         [other] = self.items(view, "other")
         self.assertEqual(other["text"], "A background task was interrupted before it finished.")
 
@@ -263,7 +263,7 @@ class GatherTest(GatherBase):
         base.invite_action(self.database, "t1", "CONFIRMED_NOT_SENT", recent, recent)
         self.assertEqual(sorted(item["text"] for item in self.items(self.gather(), "outreach")),
                          ["1 invitation couldn't be sent after 3 tries.",
-                          "You'd already invited or connected with them yourself, so Sidedoor didn't count this as its "
+                          "You'd already invited or connected with them yourself, so Yoursidedoor didn't count this as its "
                           "invitation."])
 
     def test_hourly_round_failures(self):
@@ -335,8 +335,8 @@ class ReviewFixTest(GatherBase):
         items = {item["refs"]["job_key"]: item for item in self.items(self.gather(), "applications")}
         self.assertEqual(sorted(items), ["left", "together"])
         together = items["together"]
-        self.assertEqual(together["text"], "Acme, together: Sidedoor used all of its tries.")
-        self.assertEqual(together["todo"], "Nothing was sent. Sidedoor will not try this one again.")
+        self.assertEqual(together["text"], "Acme, together: Yoursidedoor used all of its tries.")
+        self.assertEqual(together["todo"], "Nothing was sent. Yoursidedoor will not try this one again.")
         self.assertEqual(together["count"], 3)
         self.assertEqual([(r["words"], r["count"]) for r in together["reasons"]],
                          [("The browser session used all of its allowed steps before it finished.", 3)])
@@ -364,7 +364,7 @@ class ReviewFixTest(GatherBase):
             self.assertEqual(item["count"], 2)
             self.assertNotRegex(item["text"] + item["todo"], r"[A-Z]{3,}_[A-Z_]+|\u2014")
         self.assertEqual(items["k2"]["text"], "Acme, k2: The submit try did not go through. "
-                                              "Sidedoor checked and found no application at the site.")
+                                              "Yoursidedoor checked and found no application at the site.")
 
     def test_d8_the_window_is_fourteen_days(self):
         task(self.database, "old", "reply-monitor", "BLOCKED", self.now - dt.timedelta(days=13), "WORKER_EXCEPTION",
@@ -419,7 +419,7 @@ class ReviewFixTest(GatherBase):
         self.assertIn("sends it again only if it isn't there", item["todo"])
         self.database.execute("UPDATE outreach_actions SET result=?", (json.dumps({"provider_request": {}, "reply_retries": [{}, {}]}),))
         [item] = self.items(self.gather(), "outreach")
-        self.assertEqual(item["text"], "Sidedoor couldn't confirm whether 1 reply went out.")
+        self.assertEqual(item["text"], "Yoursidedoor couldn't confirm whether 1 reply went out.")
         self.assertIn("keeps checking the conversation but won't send it again", item["todo"])
         self.database.execute("UPDATE outreach_actions SET result=?", (json.dumps({"provider_request": {}, "reply_no_more_sends": True}),))
         self.assertIn("won't send it again", self.items(self.gather(), "outreach")[0]["todo"])
@@ -463,9 +463,9 @@ class ReviewFixTest(GatherBase):
         task(self.database, "h", "guarded-outreach", "UNCERTAIN", self.now - dt.timedelta(hours=1), "INTERRUPTED_ATTEMPT",
              events=("UNCERTAIN",), effect="WRITE")
         items = {item["text"]: item["todo"] for item in self.items(self.gather(), "outreach")}
-        self.assertEqual(items["Writing a follow-up message was interrupted while making a change, and Sidedoor can't "
+        self.assertEqual(items["Writing a follow-up message was interrupted while making a change, and Yoursidedoor can't "
                                "tell whether the change went through."],
-                         "Sidedoor won't repeat it on its own, so nothing happens twice. If it was a message to someone, "
+                         "Yoursidedoor won't repeat it on its own, so nothing happens twice. If it was a message to someone, "
                          "look at that conversation on LinkedIn.")
         self.assertIn("The next round runs it again", items["Sending invitations was interrupted before it finished."])
         self.assertNotIn("checks what happened", " ".join(items.values()))
@@ -476,8 +476,8 @@ class ReviewFixTest(GatherBase):
             self.database.execute("INSERT INTO notification_outbox(event_key,message,state,attempts,updated_at,reconcile_attempts) "
                                   "VALUES (?,?,?,?,?,?)", (key, "m", "UNCERTAIN", 1, updated.isoformat(), checks))
         texts = sorted(item["text"] for item in self.items(self.gather(), "connections"))
-        self.assertEqual(texts, ["Sidedoor couldn't confirm whether 1 notification arrived, and has stopped checking.",
-                                 "Sidedoor couldn't confirm whether 1 notification arrived."])
+        self.assertEqual(texts, ["Yoursidedoor couldn't confirm whether 1 notification arrived, and has stopped checking.",
+                                 "Yoursidedoor couldn't confirm whether 1 notification arrived."])
 
     def test_f8_counts_are_failed_tries_only(self):
         at = self.now - dt.timedelta(hours=2)
@@ -497,7 +497,7 @@ class ReviewFixTest(GatherBase):
         task(self.database, "t", "message_writer", "EXHAUSTED", self.now - dt.timedelta(hours=1), "DEADLINE_OR_RETRY_LIMIT",
              events=("COMPUTE_WAIT", "COMPUTE_WAIT", ("EXHAUSTED", "{}", self.now - dt.timedelta(hours=1))))
         [item] = self.items(self.gather(), "outreach")
-        self.assertEqual(item["text"], "Writing a follow-up message ran out of time while waiting for compute, so Sidedoor "
+        self.assertEqual(item["text"], "Writing a follow-up message ran out of time while waiting for compute, so Yoursidedoor "
                                        "stopped trying.")
 
     def test_f12_a_real_failure_followed_by_a_wait_still_shows(self):
@@ -588,7 +588,7 @@ class PolishTest(GatherBase):
         view = self.gather()
         asked, answered = view["needs_calm"]
         self.assertEqual((asked["calm"], asked["text"], asked["fix"]),
-                         ("question", "Answer Sidedoor's questions about Acme, asked.",
+                         ("question", "Answer Yoursidedoor's questions about Acme, asked.",
                           {"label": "Answer on Approvals", "href": "/approvals#questions"}))
         self.assertEqual((answered["calm"], answered["text"]), ("waiting", "Acme, answered: your answers are in."))
         self.assertIn("Waiting for its next round", answered["todo"])
@@ -627,7 +627,7 @@ class PolishTest(GatherBase):
 
     def test_an_exception_code_leads_with_plain_words(self):
         self.assertEqual(failures_page.cause_words("LINKEDIN_CONTACTS_KeyError"), "The contact finder hit an internal error.")
-        self.assertEqual(failures_page.cause_words("ValueError"), "Sidedoor hit an internal error.")
+        self.assertEqual(failures_page.cause_words("ValueError"), "Yoursidedoor hit an internal error.")
         self.assertEqual(failures_page.cause_words("SOMETHING_NEW"), "Something went wrong.")
 
     def test_items_older_than_a_day_fold_into_earlier(self):
@@ -666,8 +666,8 @@ class PolishTest(GatherBase):
         (logs / "launchd.stderr.log").write_text("2026-10-22T17:00:00Z boom\n")
         view = failures_page.logs_view(logs, [])
         self.assertEqual([stream["name"] for stream in view["boxes"]], ["launchd.stderr.log"])
-        self.assertEqual(view["quiet"], ["No errors from: Research, Applications, Sidedoor.",
-                                         "No output from: Hourly round, Research, Applications, Sidedoor."])
+        self.assertEqual(view["quiet"], ["No errors from: Research, Applications, Yoursidedoor.",
+                                         "No output from: Hourly round, Research, Applications, Yoursidedoor."])
         self.assertEqual(len(view["streams"]), 8)   # the download still lists every stream
 
 
@@ -804,7 +804,7 @@ class FailuresPageTest(unittest.TestCase):
         self.assertIn("Nothing needs you right now.", page)
         self.assertIn('id="scheduler"', response.text)
         self.assertIn('id="needs-you"', response.text)
-        self.assertIn("No errors from: Hourly round, Research, Applications, Sidedoor.", page)   # one line, no empty boxes
+        self.assertIn("No errors from: Hourly round, Research, Applications, Yoursidedoor.", page)   # one line, no empty boxes
         self.assertNotIn("no log yet", page)
         self.assertFalse((self.root / "state").exists())
         self.assertFalse((self.root / "logs").exists())
@@ -864,7 +864,7 @@ class FailuresPageTest(unittest.TestCase):
         (self.root / "state" / "orchestrator.sqlite3").write_bytes(os.urandom(4096))
         response = self.get()
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Sidedoor couldn't read its records.", text_of(response.text))
+        self.assertIn("Yoursidedoor couldn't read its records.", text_of(response.text))
         os.remove(self.root / "state" / "orchestrator.sqlite3")
         old = sqlite3.connect(self.root / "state" / "orchestrator.sqlite3")
         old.execute("CREATE TABLE workflow_tasks (task_id TEXT)")

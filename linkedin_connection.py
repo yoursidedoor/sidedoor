@@ -85,28 +85,28 @@ OUTCOMES = (CONNECTED, NO_LICENSE, NOT_SIGNED_IN, UNAVAILABLE, BUSY, REFUSED, LI
 RELAY_CODES = {"SESSION_REFUSED": REFUSED, "ACCOUNT_LINKED_ELSEWHERE": ELSEWHERE,
                "SESSION_ACCOUNT_MISMATCH": MISMATCH, "SESSION_ACCOUNT_GONE": GONE}
 
-SIGN_IN_AGAIN = ("LinkedIn needs you to sign in again. Click Open Sidedoor's browser, sign in to LinkedIn, then "
+SIGN_IN_AGAIN = ("LinkedIn needs you to sign in again. Click Open Yoursidedoor's browser, sign in to LinkedIn, then "
                  "click I'm signed in.")
 MESSAGES = {
-    NOT_SIGNED_IN: ("needs_you", "Sidedoor's browser is not signed in to LinkedIn. Click Open Sidedoor's browser, "
+    NOT_SIGNED_IN: ("needs_you", "Yoursidedoor's browser is not signed in to LinkedIn. Click Open Yoursidedoor's browser, "
                     "sign in to LinkedIn, then click I'm signed in."),
-    REFUSED: ("needs_you", "LinkedIn did not accept this sign-in. Click Open Sidedoor's browser, sign in to "
+    REFUSED: ("needs_you", "LinkedIn did not accept this sign-in. Click Open Yoursidedoor's browser, sign in to "
               "LinkedIn again, then click I'm signed in."),
-    BUSY: ("failed", "Sidedoor's browser is busy right now. Try again in a few minutes."),
-    UNAVAILABLE: ("failed", "Sidedoor could not read its browser. Quit Sidedoor and open it again, then click I'm "
+    BUSY: ("failed", "Yoursidedoor's browser is busy right now. Try again in a few minutes."),
+    UNAVAILABLE: ("failed", "Yoursidedoor could not read its browser. Quit Yoursidedoor and open it again, then click I'm "
                   "signed in. If you still see this message, contact %s." % setup_steps.SUPPORT_EMAIL),
-    UNREACHABLE: ("failed", "Could not reach Sidedoor's LinkedIn service. Check your internet and try again."),
-    LATER: ("failed", "Sidedoor's LinkedIn service could not connect LinkedIn just now. Try again in a few minutes."),
-    TEMPORARY: ("failed", "Sidedoor's LinkedIn service could not connect LinkedIn with this sign-in. Click Open "
-                "Sidedoor's browser, sign in to LinkedIn again, then click I'm signed in. If you still see this "
+    UNREACHABLE: ("failed", "Could not reach Yoursidedoor's LinkedIn service. Check your internet and try again."),
+    LATER: ("failed", "Yoursidedoor's LinkedIn service could not connect LinkedIn just now. Try again in a few minutes."),
+    TEMPORARY: ("failed", "Yoursidedoor's LinkedIn service could not connect LinkedIn with this sign-in. Click Open "
+                "Yoursidedoor's browser, sign in to LinkedIn again, then click I'm signed in. If you still see this "
                 "message, contact %s." % setup_steps.SUPPORT_EMAIL),
-    ELSEWHERE: ("needs_you", "This LinkedIn account is already connected to another Sidedoor license. Click Open "
-                "Sidedoor's browser, sign in to a different LinkedIn account, then click I'm signed in. If you have "
+    ELSEWHERE: ("needs_you", "This LinkedIn account is already connected to another Yoursidedoor license. Click Open "
+                "Yoursidedoor's browser, sign in to a different LinkedIn account, then click I'm signed in. If you have "
                 "only one license, contact %s." % setup_steps.SUPPORT_EMAIL),
-    MISMATCH: ("needs_you", "Sidedoor's browser is signed in to a different LinkedIn account than the one connected. "
-               "Click Open Sidedoor's browser, sign in to the LinkedIn account you connected, then click I'm signed "
+    MISMATCH: ("needs_you", "Yoursidedoor's browser is signed in to a different LinkedIn account than the one connected. "
+               "Click Open Yoursidedoor's browser, sign in to the LinkedIn account you connected, then click I'm signed "
                "in."),
-    GONE: ("needs_you", "Sidedoor could not reconnect your LinkedIn account because its connection no longer exists. "
+    GONE: ("needs_you", "Yoursidedoor could not reconnect your LinkedIn account because its connection no longer exists. "
            "Contact %s to connect it again." % setup_steps.SUPPORT_EMAIL),
 }
 # Review B6: a page read found LinkedIn disconnected. It only says so; the button sends.
@@ -115,26 +115,26 @@ DISCONNECTED_READ = "LinkedIn is disconnected. Click I'm signed in to reconnect.
 SENT_NOT_CONNECTED = ("LinkedIn does not show as connected yet. Click Check again in a minute. If it still does "
                       "not connect, click I'm signed in again.")
 # A12 (owner): a day of hourly tries that could not reach the browser or the LinkedIn service.
-UNREACHED_A_DAY = ("Sidedoor has not been able to reconnect LinkedIn for a day. Check your internet, then click Open "
-                   "Sidedoor's browser, sign in to LinkedIn, and click I'm signed in.")
+UNREACHED_A_DAY = ("Yoursidedoor has not been able to reconnect LinkedIn for a day. Check your internet, then click Open "
+                   "Yoursidedoor's browser, sign in to LinkedIn, and click I'm signed in.")
 # B11 (owner): a day of hourly sends that were accepted while the account never read connected.
-NOT_CONNECTED_A_DAY = ("Sidedoor has not been able to reconnect LinkedIn for a day. Click Open Sidedoor's browser, sign "
+NOT_CONNECTED_A_DAY = ("Yoursidedoor has not been able to reconnect LinkedIn for a day. Click Open Yoursidedoor's browser, sign "
                        "in to LinkedIn again, then click I'm signed in. If you still see this message, contact %s."
                        % setup_steps.SUPPORT_EMAIL)
 UNREACHED_SECONDS = 24 * 3600
 UNREACHED_KEY = "linkedin_unreached_since"
 NOTIFIED_KEY = "linkedin_unreached_notified"
 NOTICE_KEY = "linkedin_notice"
-RECONNECTING = "LinkedIn is reconnecting. Sidedoor tries again within the hour."
+RECONNECTING = "LinkedIn is reconnecting. Yoursidedoor tries again within the hour."
 # Review round 1 (B2): disconnected, and the browser cannot be read at all. No promise of a reconnect.
-UNREADABLE = ("LinkedIn is disconnected, and Sidedoor could not read its browser to reconnect it. Quit Sidedoor and "
+UNREADABLE = ("LinkedIn is disconnected, and Yoursidedoor could not read its browser to reconnect it. Quit Yoursidedoor and "
               "open it again, then click I'm signed in. If you still see this message, contact %s."
               % setup_steps.SUPPORT_EMAIL)
 UNREADABLE_TRIES = 3   # failed tries in a row before the user is asked (an assumption, for the owner to set)
 UNREADABLE_KEY = "linkedin_unreadable_tries"
-OPEN_MESSAGE = "Sidedoor's browser is open. Sign in to LinkedIn there, then click I'm signed in."
-NO_CHROME = "Sidedoor needs Google Chrome. Install it, then click Open Sidedoor's browser again."
-BROWSER_BUSY = "Sidedoor's browser is busy with a scheduled task. Try again in a few minutes."
+OPEN_MESSAGE = "Yoursidedoor's browser is open. Sign in to LinkedIn there, then click I'm signed in."
+NO_CHROME = "Yoursidedoor needs Google Chrome. Install it, then click Open Yoursidedoor's browser again."
+BROWSER_BUSY = "Yoursidedoor's browser is busy with a scheduled task. Try again in a few minutes."
 STILL_CONNECTED = "LinkedIn is still connected."
 
 _sent = {}   # home -> digest of the session this process last sent; memory only, never written
@@ -391,14 +391,20 @@ def _connect_after_done():
     return connect(home, relay_url, session=session) if read else connect(home, relay_url)
 
 
+def _with_earlier_name(messages):
+    """`messages` and each as an older version recorded it, before the product name became Yoursidedoor
+    (owner, 2026-12-29): a step's sentence saved by that version still matches after an update."""
+    return set(messages) | {message.replace("Yoursidedoor", "Sidedoor") for message in messages}
+
+
 def card_messages():
     """The outreach states a sign-in in Sidedoor's browser can clear (join review): only these raise the
     "needs you to sign in" card. Not: a sign-in already accepted that only does not show yet, a connection
     that no longer exists (contact support), a browser or service that cannot be reached or read, or a
     disconnect the hourly check has not tried to mend yet. Those keep their own sentence in the step and
     on Overview."""
-    return {"LinkedIn is not connected.", SIGN_IN_AGAIN, NOT_CONNECTED_A_DAY} | {
-        MESSAGES[outcome][1] for outcome in (NOT_SIGNED_IN, REFUSED, MISMATCH, ELSEWHERE)}
+    return _with_earlier_name({"LinkedIn is not connected.", SIGN_IN_AGAIN, NOT_CONNECTED_A_DAY} | {
+        MESSAGES[outcome][1] for outcome in (NOT_SIGNED_IN, REFUSED, MISMATCH, ELSEWHERE)})
 
 
 def card_due():
@@ -416,7 +422,8 @@ def shown(message):
     """A recorded sentence as the user reads it. The sentences that send the user to [Open Sidedoor's
     browser] end with what is pressed afterwards: where that button opens the live view it is Done; where
     it opens the browser's window it is [I'm signed in], as recorded. Every other sentence is unchanged."""
-    if not isinstance(message, str) or "Open Sidedoor's browser" not in message:
+    if not isinstance(message, str) or ("Open Yoursidedoor's browser" not in message
+                                        and "Open Sidedoor's browser" not in message):
         return message
     view = _app.get("view")
     try:
@@ -473,15 +480,16 @@ REFUSAL_OUTCOMES = (REFUSED, ELSEWHERE, MISMATCH, GONE, TEMPORARY, UNAVAILABLE)
 
 def kept_messages():
     """The refusal reasons a read keeps, connected-before or not."""
-    return {MESSAGES[outcome][1] for outcome in REFUSAL_OUTCOMES} | {setup_steps.CERTIFICATE_FAILED % "the LinkedIn service's"}
+    return _with_earlier_name({MESSAGES[outcome][1] for outcome in REFUSAL_OUTCOMES}
+                              | {setup_steps.CERTIFICATE_FAILED % "the LinkedIn service's"})
 
 
 def _kept_while_disconnected():
     """`kept_messages`, and what the hourly check itself wrote (it rewrites its own line every hour)."""
     # SENT_NOT_CONNECTED too: while the account is listed and not connected it stays true, and a Done with
     # the same sign-in sends nothing again (`_connect_after_done`).
-    return kept_messages() | {SIGN_IN_AGAIN, RECONNECTING, UNREADABLE, UNREACHED_A_DAY, NOT_CONNECTED_A_DAY,
-                              DISCONNECTED_READ, SENT_NOT_CONNECTED}
+    return kept_messages() | _with_earlier_name({SIGN_IN_AGAIN, RECONNECTING, UNREADABLE, UNREACHED_A_DAY,
+                                                 NOT_CONNECTED_A_DAY, DISCONNECTED_READ, SENT_NOT_CONNECTED})
 
 
 def _waited(home, message=None):

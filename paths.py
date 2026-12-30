@@ -497,10 +497,10 @@ def migrate(home=None, legacy=None, wait_seconds=0, poll_seconds=2, serving=Fals
     if not serving and _old_dashboard_running():
         if os.environ.get(DASHBOARD_PID_VARIABLE) == str(os.getppid()):
             # HM4: this job was started by the open Sidedoor, which finishes the move itself.
-            return _busy(home, "DASHBOARD_MOVES_IT", "The open Sidedoor moves your data into %s at its next "
+            return _busy(home, "DASHBOARD_MOVES_IT", "The open Yoursidedoor moves your data into %s at its next "
                          "check (within a minute); this job runs after that." % home)
-        return _busy(home, "DASHBOARD_OPEN", "Sidedoor is open (something answers on port %d), possibly the "
-                     "previous version. Quit Sidedoor, then open it again: it moves your data into %s before "
+        return _busy(home, "DASHBOARD_OPEN", "Yoursidedoor is open (something answers on port %d), possibly the "
+                     "previous version. Quit Yoursidedoor, then open it again: it moves your data into %s before "
                      "it starts any work." % (DASHBOARD_PORT, home))
     with run_locks.held(legacy, run_locks.RUNNER, run_locks.APPLICATIONS, run_locks.BROWSER,
                         wait_seconds=wait_seconds, poll_seconds=poll_seconds) as acquired:
@@ -510,7 +510,7 @@ def migrate(home=None, legacy=None, wait_seconds=0, poll_seconds=2, serving=Fals
         try:
             result = _migrate_locked(home, legacy)
         except MigrationPending as error:
-            return _busy(home, "DATABASE_BUSY", "The old database is in use (%s); Sidedoor tries again shortly." % error)
+            return _busy(home, "DATABASE_BUSY", "The old database is in use (%s); Yoursidedoor tries again shortly." % error)
     _clean_legacy_state(legacy)
     items = _items(_read_marker(home) or {})
     result["linked"] = _link_back(legacy, home, [name for name in MOVED if items.get(name) == DONE])
@@ -649,7 +649,7 @@ def _conflict(legacy, home, name, reason, files=(), split=None):
         why = ("%s already existed in the home (made before your data moved there), while your earlier "
                "data is still in %s" % (new, old))
     elif reason == REAPPEARED:
-        why = ("your data was already moved from %s to %s, and then an older copy of Sidedoor wrote a new %s"
+        why = ("your data was already moved from %s to %s, and then an older copy of Yoursidedoor wrote a new %s"
                % (old, new, old))
     else:
         why = ("part of %s was moved to %s, and %s file%s exist in both places with different contents"
@@ -667,19 +667,19 @@ def _conflict(legacy, home, name, reason, files=(), split=None):
               "home_detail": detail(new, HOME), "code_detail": detail(old, CODE_SIDE)}
     if side is None:
         result.update(keep=None, aside=None, keep_detail=None, aside_detail=None, steps=[
-            "Quit Sidedoor.",
+            "Quit Yoursidedoor.",
             "Decide which copy holds the records you want: %s (%s) or %s (%s)." % (
                 new, result["home_detail"], old, result["code_detail"]),
             "Rename the other one: add %s and today's date to its name. Keep it until you are sure nothing in "
             "it is needed." % ASIDE.strip("."),
-            "Open Sidedoor again."])
+            "Open Yoursidedoor again."])
         return result
     result.update(keep=str(keep), aside=str(aside), keep_detail=detail(keep, side),
                   aside_detail=detail(aside, HOME if side == CODE_SIDE else CODE_SIDE))
     shown = ", ".join(files) if files else str(aside)
-    last = ("Open Sidedoor again: it moves %s into %s." % (old, new) if side == CODE_SIDE else
-            "Open Sidedoor again: it moves the rest of %s." % old if reason == FILES_IN_BOTH else "Open Sidedoor again.")
-    result["steps"] = ["Quit Sidedoor.",
+    last = ("Open Yoursidedoor again: it moves %s into %s." % (old, new) if side == CODE_SIDE else
+            "Open Yoursidedoor again: it moves the rest of %s." % old if reason == FILES_IN_BOTH else "Open Yoursidedoor again.")
+    result["steps"] = ["Quit Yoursidedoor.",
                        "Rename %s: add %s and today's date to the name. Keep it until you are sure nothing in it is "
                        "needed." % (shown, ASIDE.strip(".")), last]
     return result
@@ -734,12 +734,12 @@ def message(value):
     """One plain paragraph for a `status(...)`, or None when there is nothing to say."""
     state_ = value["state"]
     if state_ == CONFLICT:
-        lead = ("Sidedoor has not started any work: your database is in two places. " if value["held"]
+        lead = ("Yoursidedoor has not started any work: your database is in two places. " if value["held"]
                 else "Some of your earlier data was not moved into %s. " % value["home"])
         parts = []
         for c in value["conflicts"]:
             if c["choice_required"]:
-                parts.append("%s: %s, and %s. Sidedoor will not pick one: %s holds %s; %s holds %s. Choose the copy to "
+                parts.append("%s: %s, and %s. Yoursidedoor will not pick one: %s holds %s; %s holds %s. Choose the copy to "
                              "keep; the other is set aside (renamed, nothing is deleted)." % (
                                  c["item"], c["why"], c["chosen_because"], c["home"], c["home_detail"], c["code"],
                                  c["code_detail"]))
@@ -752,9 +752,9 @@ def message(value):
     if state_ == "WAITING":
         return "Waiting to move your data: " + value["wait"]["text"]
     if state_ == MOVING:
-        return "Moving your data into %s stopped part way; Sidedoor finishes it before it starts any work." % value["home"]
+        return "Moving your data into %s stopped part way; Yoursidedoor finishes it before it starts any work." % value["home"]
     if state_ == "PENDING":
-        return "Your data moves into %s the next time Sidedoor starts." % value["home"]
+        return "Your data moves into %s the next time Yoursidedoor starts." % value["home"]
     return None
 
 

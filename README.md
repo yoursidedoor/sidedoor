@@ -1,15 +1,15 @@
-# Sidedoor
+# Yoursidedoor
 
 Job seekers today send hundreds of applications and hear back from almost none, while most good
-hires still come through a referral from someone inside the company. Sidedoor closes that gap. It is
+hires still come through a referral from someone inside the company. Yoursidedoor closes that gap. It is
 a job-search assistant that works every day on the job seeker's behalf: it finds the companies and
 roles worth their time, introduces them to the people who can refer them, keeps those conversations
 going and submits the applications that matter. The result is more interviews from fewer, better
 opportunities, without the hours of manual searching, messaging and form filling. Unlike mass
-auto-apply tools, Sidedoor is built around relationships and quality, protects the job seeker's
+auto-apply tools, Yoursidedoor is built around relationships and quality, protects the job seeker's
 reputation, and keeps them in control of everything sent in their name.
 
-Sidedoor is the referral-first job-search agent, and it runs on your machine. It
+Yoursidedoor is the referral-first job-search agent, and it runs on your machine. It
 researches companies in the industries you target, finds the open roles that fit your profile,
 finds people at those companies who can refer you and reaches out to them on LinkedIn, answers
 their replies, and applies to the roles for you, with guardrails against contacting anyone twice
@@ -46,7 +46,7 @@ tests or creating a draft does not establish unattended application execution.
 
 ## Actual schedule
 
-Sidedoor is one process (`sidedoor serve`, E5.T1): the dashboard plus a standard-library scheduler loop (`scheduler_loop.py`) that starts the hourly cycle at :00, applications at :30 and the research tick every 300 seconds, each as a child process of the same program. Start at login (Setup step 10, Settings > Start at login; `login_item.py`, E5.T2) registers one entry per OS that runs `sidedoor serve --start --no-browser`: a LaunchAgent `com.yoursidedoor.sidedoor` on macOS and a Task Scheduler task `Sidedoor` on Windows (Linux comes later). The OS restarts it after a crash, never after a deliberate Quit (exit 0). The product installs no other launchd job; the old three-job `install.py` is gone.
+Yoursidedoor is one process (`sidedoor serve`, E5.T1): the dashboard plus a standard-library scheduler loop (`scheduler_loop.py`) that starts the hourly cycle at :00, applications at :30 and the research tick every 300 seconds, each as a child process of the same program. Start at login (Setup step 10, Settings > Start at login; `login_item.py`, E5.T2) registers one entry per OS that runs `sidedoor serve --start --no-browser`: a LaunchAgent `com.yoursidedoor.sidedoor` on macOS and a Task Scheduler task `Yoursidedoor` on Windows (Linux comes later). The OS restarts it after a crash, never after a deliberate Quit (exit 0). The product installs no other launchd job; the old three-job `install.py` is gone.
 
 The notes below describe the earlier launchd schedule and are kept as history.
 
@@ -88,7 +88,7 @@ Original tracker/evidence files and the hosted database are preserved. `backups/
 
 The shared kernel file lock prevents overlapping local workers. Transactional daily claims prevent duplicate research across calendar, interval, login, and manual triggers. Hourly monitoring retains durable slot claims.
 
-From the root of your Sidedoor checkout, run `sidedoor setup` and tick "Start Sidedoor when I log in" in step 10 (or later in Settings > Start at login); `sidedoor status` shows the pipeline.
+From the root of your checkout, run `sidedoor setup` and tick "Start Yoursidedoor when I log in" in step 10 (or later in Settings > Start at login); `sidedoor status` shows the pipeline.
 
 Read `reports/latest.json` for monitoring, `reports/research-status.json` for research dispatch, and `reports/validate.json` or `reports/outreach.json` for explicit sending gates. Research outputs and process logs remain under `reports/` and `logs/`. Provider credentials are read from the existing Codex config without being copied into this project. Logs are retained; archive old logs as needed.
 

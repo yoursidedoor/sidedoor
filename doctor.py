@@ -97,11 +97,11 @@ def sidedoor_version(root=ROOT):
 
 def check_python(root=ROOT):
     version = "%d.%d.%d" % sys.version_info[:3]
-    text = "Python %s, Sidedoor %s." % (version, sidedoor_version(root))
+    text = "Python %s, Yoursidedoor %s." % (version, sidedoor_version(root))
     if sys.version_info[:2] != (3, 13):
-        return _line(WARN, "Python and Sidedoor", text + " Sidedoor is built for Python 3.13.",
-                     "Install Python 3.13, or use the Sidedoor app.")
-    return _line(OK, "Python and Sidedoor", text)
+        return _line(WARN, "Python and Yoursidedoor", text + " Yoursidedoor is built for Python 3.13.",
+                     "Install Python 3.13, or use the Yoursidedoor app.")
+    return _line(OK, "Python and Yoursidedoor", text)
 
 
 def shown_path(path):
@@ -139,7 +139,7 @@ def check_home(home, platform=None, user_home=None):
         setup_steps._write_private(probe, "ok\n")
         probe.unlink()
     except OSError as error:
-        return _line(FAIL, "Home folder", "Sidedoor can't write to its folder %s (%s)." % (shown_path(home), type(error).__name__),
+        return _line(FAIL, "Home folder", "Yoursidedoor can't write to its folder %s (%s)." % (shown_path(home), type(error).__name__),
                      "Check the folder's permissions, then run doctor again.")
     moved = paths.status(home)  # E9.T1: data an older version left in the code folder
     mine = str(Path.home())
@@ -150,18 +150,18 @@ def check_home(home, platform=None, user_home=None):
                      ("Open the dashboard and click Move my data now (nothing is deleted), or by hand: "
                       + " ".join(steps)).replace(mine, "~"))
     if moved["state"] in ("WAITING", paths.MOVING, "PENDING"):
-        return _line(WARN, "Home folder", text, "Quit Sidedoor and open it again once no job is running: it "
+        return _line(WARN, "Home folder", text, "Quit Yoursidedoor and open it again once no job is running: it "
                      "finishes the move before it starts any work.")
     if outside_user_folder(home, platform, user_home):
-        return _line(WARN, "Home folder", "Sidedoor's folder %s is outside your user folder, so other people who use "
+        return _line(WARN, "Home folder", "Yoursidedoor's folder %s is outside your user folder, so other people who use "
                      "this computer may be able to read your keys and other private files in it." % shown_path(home),
                      "Use a folder inside your user folder, or make sure only you can open %s." % shown_path(home))
-    return _line(OK, "Home folder", "Sidedoor can write to %s." % shown_path(home))
+    return _line(OK, "Home folder", "Yoursidedoor can write to %s." % shown_path(home))
 
 
 def check_state(home):
     if setup_steps.state_unreadable(home):
-        return _line(FAIL, "Setup file", "Sidedoor couldn't read its setup file (%s)." % setup_steps.STATE_FILE,
+        return _line(FAIL, "Setup file", "Yoursidedoor couldn't read its setup file (%s)." % setup_steps.STATE_FILE,
                      "Open the dashboard and click Reset setup file.")
     if not (Path(home) / setup_steps.STATE_FILE).exists():
         return _line(WARN, "Setup file", "Setup has not started yet.", "Run sidedoor setup.")
@@ -228,7 +228,7 @@ def check_resume(home, root=ROOT):
     return _line(OK, "Résumé", "Saved and readable%s." % (" (%s pages)" % pages if pages else ""))
 
 
-WAITING_TODO = "Nothing to re-enter: Sidedoor carries on by itself once the keychain answers."
+WAITING_TODO = "Nothing to re-enter: Yoursidedoor carries on by itself once the keychain answers."
 
 
 def _waiting(home, name):
@@ -261,7 +261,7 @@ def check_openrouter(home, config, online=False, transport=None):
                          "Try again in a few minutes.")
         except text_model.TextModelResponseError as error:
             if error.certificate_error:   # not the internet: see the Secure connection line
-                return _line(FAIL, "OpenRouter", "Sidedoor couldn't verify OpenRouter's secure connection to test key "
+                return _line(FAIL, "OpenRouter", "Yoursidedoor couldn't verify OpenRouter's secure connection to test key "
                              "%s." % shown, "Run Report a problem so we can see why.")
             return _line(WARN, "OpenRouter", "Could not reach OpenRouter to test key %s." % shown,
                          "Check your internet and try again.")
@@ -269,7 +269,7 @@ def check_openrouter(home, config, online=False, transport=None):
             return _line(WARN, "OpenRouter", "Could not reach OpenRouter to test key %s." % shown,
                          "Check your internet and try again.")
         except ValueError:
-            return _line(FAIL, "OpenRouter", "Sidedoor has no OpenRouter model configured.", SUPPORT)
+            return _line(FAIL, "OpenRouter", "Yoursidedoor has no OpenRouter model configured.", SUPPORT)
         return _line(OK, "OpenRouter", "Key %s works (tested just now)." % shown)
     if setup_steps.openrouter_tested(home):
         return _line(OK, "OpenRouter", "Key %s saved; its last test passed." % shown)
@@ -292,7 +292,7 @@ def check_credentials(home):
     waiting = credentials.hold_reason(home)
     if waiting:   # KR4: locked or unavailable alike; never "paste again"
         if credentials.offer_file(home):   # KC1: broken, not locked: the folder is offered
-            return _line(WARN, "Credentials", waiting, "Or save your key in Sidedoor's folder instead (Settings), "
+            return _line(WARN, "Credentials", waiting, "Or save your key in Yoursidedoor's folder instead (Settings), "
                          "a private file only you can read.")
         return _line(WARN, "Credentials", waiting, WAITING_TODO)
     chosen = [CREDENTIAL_LABELS[name] for name, value in states.items() if value == "file_chosen"]
@@ -300,23 +300,23 @@ def check_credentials(home):
         return _line(WARN, "Credentials", "Your %s %s kept in a private file (readable only by you) in %s, as you chose "
                      "while %s couldn't be used." % (" and ".join(chosen), "is" if len(chosen) == 1 else "are",
                                                      shown_path(home), store),
-                     "Nothing to do; Sidedoor moves it into %s at a start once it works." % store)
+                     "Nothing to do; Yoursidedoor moves it into %s at a start once it works." % store)
     broken = [CREDENTIAL_LABELS[name] for name, value in states.items() if value == "file_unread"]
     files = [CREDENTIAL_LABELS[name] for name, value in states.items() if value in ("file", "file_unread")]
     verb = "is" if len(files) == 1 else "are"
     conflict = [CREDENTIAL_LABELS[name] for name, value in states.items() if value == "conflict"]
     if conflict:
-        return _line(WARN, "Credentials", "An older file with your %s is left in %s; Sidedoor uses the key kept in %s." % (
+        return _line(WARN, "Credentials", "An older file with your %s is left in %s; Yoursidedoor uses the key kept in %s." % (
             " and ".join(conflict), shown_path(home), store), "Nothing to do.")
     if files and (store == "file" or broken):
-        why = "This computer has no keychain Sidedoor can use" if store == "file" else "Sidedoor could not use %s" % store
+        why = "This computer has no keychain Yoursidedoor can use" if store == "file" else "Yoursidedoor could not use %s" % store
         return _line(WARN, "Credentials", "%s, so your %s %s kept in a private file (readable only by you) in %s." % (
             why, " and ".join(files), verb, shown_path(home)),
-            "Nothing to do; Sidedoor tries %s again at every start." % store if store != "file" else "Nothing to do.")
+            "Nothing to do; Yoursidedoor tries %s again at every start." % store if store != "file" else "Nothing to do.")
     if files:
         return _line(WARN, "Credentials", "Your %s %s still in a file in %s, not yet in %s." % (
             " and ".join(files), verb, shown_path(home), store),
-            "Restart Sidedoor; it moves the key at start. If this stays, " + SUPPORT)
+            "Restart Yoursidedoor; it moves the key at start. If this stays, " + SUPPORT)
     saved = [CREDENTIAL_LABELS[name] for name, value in states.items() if value == "store" and name != "vault"]
     if not saved:
         return _line(OK, "Credentials", "No keys saved yet; they will be kept in %s." % store)
@@ -354,7 +354,7 @@ def check_claude(home, run=None):
         try:
             key = credentials.get("anthropic", home)
         except OSError:   # E2.T4: the keychain waits; never "none is saved"
-            return _line(WARN, "Claude", credentials.hold_reason(home) or "Sidedoor is waiting for your keychain to "
+            return _line(WARN, "Claude", credentials.hold_reason(home) or "Yoursidedoor is waiting for your keychain to "
                          "read your Anthropic API key.", WAITING_TODO)
         if not key:
             return _line(FAIL, "Claude", "Claude is set to use an Anthropic API key, but none is saved.",
@@ -362,7 +362,7 @@ def check_claude(home, run=None):
         return _line(OK, "Claude", "Installed; uses Anthropic API key %s." % masked(key))
     status = setup_steps.claude_auth_status(path, engines.CLAUDE.environment(None, home=home), run or subprocess.run)
     if status is None:
-        return _line(FAIL, "Claude", "Sidedoor couldn't check Claude's sign-in.",
+        return _line(FAIL, "Claude", "Yoursidedoor couldn't check Claude's sign-in.",
                      "Click Check in Settings > Connections. If this stays, " + SUPPORT)
     if status["loggedIn"]:
         return _line(OK, "Claude", "Installed and signed in.")
@@ -381,7 +381,7 @@ def check_antigravity(home, run=None):
                      "Install Antigravity (see Settings > Connections).")
     status, _models = setup_steps.antigravity_probe(path, engines.ANTIGRAVITY.environment(None), run or subprocess.run)
     if status is None:
-        return _line(FAIL, "Antigravity", "Sidedoor couldn't check Antigravity's sign-in.",
+        return _line(FAIL, "Antigravity", "Yoursidedoor couldn't check Antigravity's sign-in.",
                      "Click Check in Settings > Connections. If this stays, " + SUPPORT)
     if status:
         return _line(OK, "Antigravity", "Installed and signed in.")
@@ -418,7 +418,7 @@ def check_openai_key(home, config, online=False, transport=None):
         key = openai_auth.saved_key(home)
         openai_auth.test_state(home)
     except OSError:   # E2.T4 (KR4): the keychain waits; never "none is saved"
-        return _line(WARN, "Codex", credentials.hold_reason(home) or "Sidedoor is waiting for your keychain to read "
+        return _line(WARN, "Codex", credentials.hold_reason(home) or "Yoursidedoor is waiting for your keychain to read "
                      "your OpenAI API key.", WAITING_TODO)
     if not key:
         return _line(FAIL, "Codex", "Codex is set to use an OpenAI API key, but none is saved.",
@@ -445,7 +445,7 @@ def check_openai_key(home, config, online=False, transport=None):
     if used:   # OA2 a: the key failed; Codex runs on the ChatGPT sign-in, nothing is held
         lines.append(_line(WARN, "OpenAI API", "%s (since %s; no attempts spent.)" % (
             openai_auth.fallback_words(used["kind"]), openai_auth.local_time(used.get("since"))),
-            "Replace the key in Settings > Connections; Sidedoor uses it again once it passes its test."))
+            "Replace the key in Settings > Connections; Yoursidedoor uses it again once it passes its test."))
         return lines
     held = openai_auth.hold(home)
     if held:
@@ -488,7 +488,7 @@ def check_browser_runtime(config, run=None, root=None):
     note = (" " + browser_runtime.window_words(config)) if browser_runtime.offscreen(config) else ""
     if state == "SESSION_BUSY":
         return _line(OK, "Browser runtime", "Present. " + browser_runtime.BUSY_WORDS + note)
-    return _line(OK, "Browser runtime", "Present, and no other Chrome is using Sidedoor's profile." + note)
+    return _line(OK, "Browser runtime", "Present, and no other Chrome is using Yoursidedoor's profile." + note)
 
 
 def check_license(home, online=False, relay_url=None, post=None):
@@ -558,7 +558,7 @@ def _linkedin_read(home, relay_url=None, transport=None):
         return _line(FAIL, "LinkedIn", "LinkedIn needs you to sign in again.", "Sign in to LinkedIn in Settings > Connections.")
     if (status == 403 and error == "LICENSE_NOT_LINKED") or (status == 200 and items == []):
         return _line(FAIL, "LinkedIn", "LinkedIn is not connected.", "Sign in to LinkedIn in Settings > Connections.")
-    return _line(WARN, "LinkedIn", "Sidedoor's LinkedIn service answered HTTP %s." % status, "Try again in a few minutes.")
+    return _line(WARN, "LinkedIn", "Yoursidedoor's LinkedIn service answered HTTP %s." % status, "Try again in a few minutes.")
 
 
 def check_scheduler(running, pause):
@@ -572,10 +572,10 @@ def check_scheduler(running, pause):
     if pause is None:
         paused = "; whether it is paused can't be read"
     if running is None:
-        return _line(WARN, "Scheduler", "Can't tell whether Sidedoor is running%s." % paused,
+        return _line(WARN, "Scheduler", "Can't tell whether Yoursidedoor is running%s." % paused,
                      "Open the dashboard to see it.")
     if not running:
-        return _line(WARN, "Scheduler", "Sidedoor isn't running%s." % paused, "Open it and click Start.")
+        return _line(WARN, "Scheduler", "Yoursidedoor isn't running%s." % paused, "Open it and click Start.")
     if flags.get("license_paused_at"):
         return _line(FAIL, "Scheduler", "Running" + paused + ".", "Open Settings > License.")
     if flags.get("user_paused_at"):
@@ -604,14 +604,14 @@ def _records(root, config, loop, now=None):
     try:
         state, failures, pause = overview.snapshot(path, use, lambda: overview._connect(path.resolve().as_uri() + "?mode=ro"))
     except Exception as error:
-        return (_line(FAIL, "Database", "Sidedoor couldn't read its records (%s)." % type(error).__name__,
-                      "Close other Sidedoor windows and run doctor again. " + SUPPORT),
+        return (_line(FAIL, "Database", "Yoursidedoor couldn't read its records (%s)." % type(error).__name__,
+                      "Close other Yoursidedoor windows and run doctor again. " + SUPPORT),
                 _line(WARN, "Recent failures", "Not available: the records can't be read."), None)
     if state == "missing":
-        return (_line(WARN, "Database", "No records yet (Sidedoor has not run).", "Finish Setup and click Start."),
+        return (_line(WARN, "Database", "No records yet (Yoursidedoor has not run).", "Finish Setup and click Start."),
                 _line(OK, "Recent failures", "None (nothing has run yet)."), {})
     if state == "broken":
-        return (_line(FAIL, "Database", "Sidedoor's records file is not readable.", SUPPORT),
+        return (_line(FAIL, "Database", "Yoursidedoor's records file is not readable.", SUPPORT),
                 _line(WARN, "Recent failures", "Not available: the records can't be read."), None)
     count, days, needs = failures
     database = _line(OK, "Database", "Readable.")
@@ -673,15 +673,15 @@ def check_tray(home, platform=None, load=None):
     state = tray.read_state(home)
     if state and state.get("state") == "unavailable":
         return _line(WARN, "Tray icon", "Not shown at the last start: %s" % (state.get("reason") or "unknown reason."),
-                     "Sidedoor still runs; open it from your browser. Start Sidedoor from your desktop to get the icon.")
+                     "Yoursidedoor still runs; open it from your browser. Start Yoursidedoor from your desktop to get the icon.")
     try:
         (load or tray.load)()
     except Exception as error:
         return _line(WARN, "Tray icon", "The tray library is missing (%s)." % type(error).__name__,
-                     "Reinstall Sidedoor.")
+                     "Reinstall Yoursidedoor.")
     if state and state.get("state") == "shown":
         return _line(OK, "Tray icon", "Shown at the last start.")
-    return _line(OK, "Tray icon", "Not shown yet (Sidedoor has not started with it).")
+    return _line(OK, "Tray icon", "Not shown yet (Yoursidedoor has not started with it).")
 
 
 def check_pdf_writer():
@@ -692,9 +692,9 @@ def check_pdf_writer():
     import tempfile
     try:
         with tempfile.TemporaryDirectory(prefix="sidedoor-pdf-") as folder:
-            cover_letter.render("Sidedoor check.", Path(folder) / "check.pdf")
+            cover_letter.render("Yoursidedoor check.", Path(folder) / "check.pdf")
     except Exception as error:
-        return _line(FAIL, "PDF writer", "Sidedoor can't write PDFs (%s)." % type(error).__name__, "Reinstall Sidedoor.")
+        return _line(FAIL, "PDF writer", "Yoursidedoor can't write PDFs (%s)." % type(error).__name__, "Reinstall Yoursidedoor.")
     return _line(OK, "PDF writer", "Can write PDFs.")
 
 
@@ -703,12 +703,12 @@ def check_app_location():
     import login_item
     problem = login_item.app_location_problem()
     if problem:
-        return _line(WARN, "App location", "Sidedoor runs from %s, so it can't start at login."
+        return _line(WARN, "App location", "Yoursidedoor runs from %s, so it can't start at login."
                      % login_item.scheduler_loop.program(), problem)
     if login_item.scheduler_loop.frozen():
         # The built app names the program every child and the login entry run (WB2: the build's smoke
         # checks it is the built sidedoor.exe / Sidedoor binary itself).
-        return _line(OK, "App location", "Fine for start at login (Sidedoor runs from %s)."
+        return _line(OK, "App location", "Fine for start at login (Yoursidedoor runs from %s)."
                      % login_item.scheduler_loop.program())
     return _line(OK, "App location", "Fine for start at login.")
 
@@ -717,7 +717,7 @@ def check_platform():
     return _line(OK, "Computer", "%s %s (%s)." % (platform.system() or sys.platform, platform.release(), platform.machine()))
 
 
-SECURE_FAILED = ("Sidedoor can't make secure connections on this computer, so it can't reach OpenRouter, the license "
+SECURE_FAILED = ("Yoursidedoor can't make secure connections on this computer, so it can't reach OpenRouter, the license "
                  "server or updates.")
 
 
@@ -753,7 +753,7 @@ def check_secure_connection(online=False, check=None):
         return dict(_line(OK, "Secure connection", "Works (tested just now)."), detail={"trust": trust["mode"]})
     words = {tls_setup.TRUSTSTORE: "Uses this computer's trusted certificates.",
              tls_setup.USER: "Uses the certificates named in SSL_CERT_FILE / SSL_CERT_DIR.",
-             tls_setup.BUNDLED: "Uses Sidedoor's own list of trusted certificates.",
+             tls_setup.BUNDLED: "Uses Yoursidedoor's own list of trusted certificates.",
              tls_setup.DEFAULT: "Uses the system's default certificates."}
     if trust["mode"] in words:
         return dict(_line(OK, "Secure connection", words[trust["mode"]]), detail={"trust": trust["mode"]})
@@ -773,13 +773,13 @@ def check_relay(relay_url=None, get=None):
     except Exception as error:
         import tls_setup
         if tls_setup.is_certificate_error(error):   # T7: not the internet
-            return _line(FAIL, "Relay", "Sidedoor couldn't verify its service's secure connection (%s)."
+            return _line(FAIL, "Relay", "Yoursidedoor couldn't verify its service's secure connection (%s)."
                          % type(error).__name__, "Run Report a problem so we can see why.")
-        return _line(FAIL, "Relay", "Can't reach Sidedoor's service (%s)." % type(error).__name__,
+        return _line(FAIL, "Relay", "Can't reach Yoursidedoor's service (%s)." % type(error).__name__,
                      "Check your internet, then run doctor --online again.")
     if status != 200:
-        return _line(FAIL, "Relay", "Sidedoor's service answered HTTP %s." % status, "Try again in a few minutes.")
-    return _line(OK, "Relay", "Sidedoor's service answers.")
+        return _line(FAIL, "Relay", "Yoursidedoor's service answered HTTP %s." % status, "Try again in a few minutes.")
+    return _line(OK, "Relay", "Yoursidedoor's service answers.")
 
 
 def cli_running(home):
@@ -841,7 +841,7 @@ def run(home=None, root=None, config=None, online=False, running=_ASK, loop=None
             result = _line(FAIL, name, "The check itself failed (%s)." % type(error).__name__, SUPPORT)
         lines.extend(result if isinstance(result, list) else [result])
 
-    guarded("Python and Sidedoor", check_python)  # the code folder's own version
+    guarded("Python and Yoursidedoor", check_python)  # the code folder's own version
     guarded("Home folder", check_home, home)
     guarded("Setup file", check_state, home)
     guarded("Profile", check_profile, home)
@@ -902,7 +902,7 @@ def _program_shown():
 def report_text(lines, now=None):
     moment = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%d %H:%M UTC")
     counts = {status: sum(1 for line in lines if line["status"] == status) for status in (OK, WARN, FAIL)}
-    out = ["Sidedoor doctor, %s: %d OK, %d WARN, %d FAIL" % (moment, counts[OK], counts[WARN], counts[FAIL])]
+    out = ["Yoursidedoor doctor, %s: %d OK, %d WARN, %d FAIL" % (moment, counts[OK], counts[WARN], counts[FAIL])]
     for line in lines:
         parts = [line["status"].ljust(4), line["name"], line["line"]]
         if line["todo"]:
@@ -918,7 +918,7 @@ def report_json(lines, now=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="sidedoor doctor", description="Check every part Sidedoor needs.")
+    parser = argparse.ArgumentParser(prog="sidedoor doctor", description="Check every part Yoursidedoor needs.")
     parser.add_argument("--online", action="store_true",
                         help="also run the network checks once: the relay, the license, the OpenRouter key, LinkedIn, "
                              "and an OpenAI API key when one is used (uses a tiny amount of credit)")

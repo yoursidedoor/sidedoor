@@ -229,7 +229,7 @@ class FollowupRepairTests(unittest.TestCase):
         self.assertEqual(failures_page.outreach_failures(reader, fixture.now), [])
         (item,) = failures_page.task_failures(reader, fixture.now, "%Y-%m-%d %H:%M")
         self.assertEqual((item["code"], item["count"]), ("GAVE_UP:message_writer", 3))
-        self.assertEqual(item["text"], "Writing a follow-up message kept failing, so Sidedoor stopped trying.")
+        self.assertEqual(item["text"], "Writing a follow-up message kept failing, so Yoursidedoor stopped trying.")
         # Networking still shows nothing for the unsent follow-up (reported, not changed here).
         page = networking_page.gather(fixture.database, fixture.config, now=fixture.now)
         (contact,) = page["list"]["contacts"]
@@ -605,7 +605,7 @@ class FollowupRepairTests(unittest.TestCase):
         (item,) = self.failures()
         (reason,) = item["reasons"]
         self.assertEqual((reason["code"], reason["count"]), ("FOLLOWUP_JUDGE_REJECTED", 3))
-        self.assertEqual(reason["words"], "Sidedoor's check rejected the follow-up before it was sent. Nothing went out.")
+        self.assertEqual(reason["words"], "Yoursidedoor's check rejected the follow-up before it was sent. Nothing went out.")
         for words in (item["text"], item["todo"], reason["words"]):
             self.assertNotRegex(words, CODE)
             self.assertNotRegex(words.casefold(), "judge|task|automation|[\u2013\u2014]")

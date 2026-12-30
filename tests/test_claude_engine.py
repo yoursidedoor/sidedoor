@@ -403,7 +403,7 @@ class LimitTests(unittest.TestCase):
                 CLAUDE.finish_run(0, rejected, home=home)
                 found = provider_limits.waits(home, now)["usage_limit"]
                 self.assertTrue(found["banner"]["text"].startswith(
-                    "Your Claude usage limit is reached. Sidedoor pauses its AI work and picks up again at about "))
+                    "Your Claude usage limit is reached. Yoursidedoor pauses its AI work and picks up again at about "))
                 self.assertEqual(found["banner"]["action_href"], "https://claude.ai/settings/usage")
                 self.assertTrue(found["health"].startswith("Usage limit reached until "))
                 self.assertIn(found["banner"], provider_limits.banners(home, now))

@@ -332,7 +332,7 @@ class ListingLinkIdentityTests(fixtures.ApplicationEndToEndTests):
 
     def test_the_page_words_for_a_refused_verdict(self):
         words = applications_page.code_words(CODE)
-        self.assertEqual(words, "The apply link leads to a posting Sidedoor could not confirm is this job. "
+        self.assertEqual(words, "The apply link leads to a posting Yoursidedoor could not confirm is this job. "
                                 "It reads the listing again later.")
         self.assertNotIn("—", words)
         self.assertNotIn("_", words)

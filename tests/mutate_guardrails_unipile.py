@@ -126,7 +126,7 @@ MUTANTS = [
      '        if False:\n            findings["prior_outreach"] = True'),
     # --- REPLY over the port (reply_execution) ---
     ("exclusions", "reply port send: stop_gates not re-run after REQUEST_STARTED", "reply_execution.py",
-     '            gates = stop_gates(self.database, config, action, proof if isinstance(proof, dict) else {})\n'
+     '            gates = self.final_gates(config, action, proof if isinstance(proof, dict) else {})\n'
      '            if gates:\n                result["provider_guard"] = {"checked_at": checked_at, "gates": sorted(set(gates))}',
      '            gates = []\n'
      '            if gates:\n                result["provider_guard"] = {"checked_at": checked_at, "gates": sorted(set(gates))}'),
@@ -135,7 +135,7 @@ MUTANTS = [
     ("claim-before-send", "reply: stop_gates dropped after the claim and in the port send", [
         ("outreach.py", "                gates = reply_execution.stop_gates(database, config, action, proof)", "                gates = []"),
         ("reply_execution.py",
-         '            gates = stop_gates(self.database, config, action, proof if isinstance(proof, dict) else {})\n'
+         '            gates = self.final_gates(config, action, proof if isinstance(proof, dict) else {})\n'
          '            if gates:\n                result["provider_guard"] = {"checked_at": checked_at, "gates": sorted(set(gates))}',
          '            gates = []\n'
          '            if gates:\n                result["provider_guard"] = {"checked_at": checked_at, "gates": sorted(set(gates))}')]),

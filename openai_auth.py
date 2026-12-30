@@ -71,10 +71,10 @@ OUT_OF_CREDIT, RATE_LIMIT, KEY_REFUSED = "api_out_of_credit", "api_rate_limit", 
 WORDS = {OUT_OF_CREDIT: "Your OpenAI API key is out of credit.",
          RATE_LIMIT: "OpenAI is rate-limiting your API key.",
          KEY_REFUSED: "OpenAI did not accept your API key."}
-TODO = {OUT_OF_CREDIT: "Add credit to your OpenAI account (platform.openai.com > Billing); Sidedoor carries on by itself.",
+TODO = {OUT_OF_CREDIT: "Add credit to your OpenAI account (platform.openai.com > Billing); Yoursidedoor carries on by itself.",
         "held_" + OUT_OF_CREDIT: "Add credit to your OpenAI account, then click Test in Settings > Connections.",
         "held_" + RATE_LIMIT: "Click Test in Settings > Connections to carry on.",
-        RATE_LIMIT: "Nothing to do: Sidedoor waits and carries on by itself.",
+        RATE_LIMIT: "Nothing to do: Yoursidedoor waits and carries on by itself.",
         KEY_REFUSED: "Replace the key in Settings > Connections."}
 
 
@@ -262,7 +262,7 @@ def test_key(key, config, transport=None, timeout=30):
     headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
     needed = models_used(config)
     if not needed:
-        return False, "config", "Sidedoor has no OpenAI model configured (config.json model)."
+        return False, "config", "Yoursidedoor has no OpenAI model configured (config.json model)."
     try:
         status, body = send("GET", API_URL + "/models", None, headers, timeout)
         if status == 401:
@@ -272,10 +272,10 @@ def test_key(key, config, transport=None, timeout=30):
         try:
             listed = {item.get("id") for item in json.loads(body).get("data", []) if isinstance(item, dict)}
         except (ValueError, AttributeError, TypeError):
-            return False, "http", "OpenAI gave an answer Sidedoor could not read. Try again in a few minutes."
+            return False, "http", "OpenAI gave an answer Yoursidedoor could not read. Try again in a few minutes."
         missing = [name for name in needed if name not in listed]
         if missing:
-            return False, "models", ("This key can't use %s, which Sidedoor needs. Use a key from an OpenAI project "
+            return False, "models", ("This key can't use %s, which Yoursidedoor needs. Use a key from an OpenAI project "
                                      "with access to %s, or Sign in with ChatGPT." % (", ".join(missing), ", ".join(missing)))
         chosen = config["model"] if config.get("model") in needed else needed[0]
         payload = json.dumps({"model": chosen, "input": "Reply with the single word OK.", "max_output_tokens": 16}).encode()
@@ -283,7 +283,7 @@ def test_key(key, config, transport=None, timeout=30):
     except (OSError, TimeoutError) as error:
         import tls_setup
         if tls_setup.is_certificate_error(error):   # T7: not the internet
-            return False, "network", ("Sidedoor couldn't verify OpenAI's secure connection on this computer. Run "
+            return False, "network", ("Yoursidedoor couldn't verify OpenAI's secure connection on this computer. Run "
                                       "Report a problem so we can see why.")
         return False, "network", "Could not reach OpenAI. Check your internet and try again."
     if status == 200:
@@ -443,11 +443,11 @@ def local_time(stamp):
 
 # RATE_LIMIT's entries below serve the key test (`test_key`) and a wait or hold recorded before 2026-10-27;
 # a run-time 429 is no longer recorded here (provider_limits.RATE_LIMITED).
-HELD_WORDS = {KEY_REFUSED: "OpenAI did not accept your API key and no ChatGPT sign-in works, so Sidedoor is paused "
+HELD_WORDS = {KEY_REFUSED: "OpenAI did not accept your API key and no ChatGPT sign-in works, so Yoursidedoor is paused "
                            "until you replace the key.",
-              OUT_OF_CREDIT: "Your OpenAI API key is out of credit and no ChatGPT sign-in works, so Sidedoor is paused. "
+              OUT_OF_CREDIT: "Your OpenAI API key is out of credit and no ChatGPT sign-in works, so Yoursidedoor is paused. "
                              "Add credit, then test the key.",
-              RATE_LIMIT: "OpenAI has rate-limited your API key for a day and no ChatGPT sign-in works, so Sidedoor "
+              RATE_LIMIT: "OpenAI has rate-limited your API key for a day and no ChatGPT sign-in works, so Yoursidedoor "
                           "is paused. Test the key to carry on."}
 
 
@@ -455,7 +455,7 @@ REASONS = {KEY_REFUSED: "OpenAI refused it", OUT_OF_CREDIT: "it is out of credit
 
 
 def fallback_words(kind):
-    return ("Your OpenAI API key stopped working (%s), so Sidedoor is using your ChatGPT sign-in. Replace the key "
+    return ("Your OpenAI API key stopped working (%s), so Yoursidedoor is using your ChatGPT sign-in. Replace the key "
             "in Settings > Connections." % REASONS.get(kind, "unknown"))
 
 

@@ -123,7 +123,7 @@ class ResolverTests(unittest.TestCase):
         self.assert_waiting("ASK_EACH_TIME", "MFA_REQUIRED")   # the wall's kind stays the session's code
         card = access_outcomes.waiting(self.database)[0]
         self.assertEqual(card["words"], "This site needs an account.")
-        self.assertIn(card["words"] + " Sidedoor waits 7 days, then closes this application.", self.notices()[0])
+        self.assertIn(card["words"] + " Yoursidedoor waits 7 days, then closes this application.", self.notices()[0])
 
     # E15.T8: Sidedoor can now sign in itself; this is the state with that path switched off.
     @patch.object(access_outcomes, "resolver_available", lambda: False)
@@ -601,7 +601,7 @@ class AccountSettingPageTests(unittest.TestCase):
             self.assertNotIn(gone, page)
         # Not chosen: no option is ticked, and the page says what applies now.
         self.assertEqual(re.findall(r'name="account" value="\w+" checked', section), [])
-        self.assertIn("Not chosen yet. Until you choose, Sidedoor asks you each time.", section)
+        self.assertIn("Not chosen yet. Until you choose, Yoursidedoor asks you each time.", section)
         # Guard rail (E15.T10): Settings gains exactly one control, and Setup gains no step (since
         # E15.T10 the same question is inside step 5: tests/test_account_banner_e15_t10.py).
         self.assertEqual(sorted(set(re.findall(r'<input type="radio" name="(\w+)"', section))), ["account", "mode"])
@@ -666,7 +666,7 @@ class AccountSettingPageTests(unittest.TestCase):
         with patch.object(access_outcomes, "_read_setting", side_effect=sqlite3.OperationalError("database is locked")):
             self.assertEqual(access_outcomes.install_account_setting(self.root), access_outcomes.UNREADABLE)
             section = self.section()
-        self.assertIn("Sidedoor couldn&#39;t read this setting just now. Reload the page in a moment.", section)
+        self.assertIn("Yoursidedoor couldn&#39;t read this setting just now. Reload the page in a moment.", section)
         self.assertNotIn("Not chosen yet", section)
         self.assertEqual(re.findall(r'name="account" value="\w+" checked', section), [])
         self.assertEqual(re.findall(r'name="account" value="(\w+)"', section), ["ASK", "SKIP"])   # the control stays
@@ -680,7 +680,7 @@ class AccountSettingPageTests(unittest.TestCase):
                         sqlite3.OperationalError("unable to open database file")):
             with patch.object(access_outcomes, "set_install_account_setting", side_effect=damaged):
                 response = self.client.post("/settings/account", data={"account": "ASK"}, headers=settings_tests.HTMX)
-            self.assertIn("Sidedoor couldn&#39;t read this setting just now. Reload the page in a moment.", response.text)
+            self.assertIn("Yoursidedoor couldn&#39;t read this setting just now. Reload the page in a moment.", response.text)
             self.assertNotIn(settings_tests.settings_page.BUSY, response.text)
         self.assertEqual(self.saved()[0], "SKIP")
         self.assertIn('value="SKIP" checked', self.section())

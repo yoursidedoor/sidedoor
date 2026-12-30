@@ -25,10 +25,10 @@
 
 [Setup]
 AppId={{6F0B3C2E-5D7A-4E8B-9C1F-2A4D6E8F0B13}
-AppName=Sidedoor
+AppName=Yoursidedoor
 AppVersion={#AppVersion}
-AppVerName=Sidedoor {#AppVersion}
-AppPublisher=Sidedoor
+AppVerName=Yoursidedoor {#AppVersion}
+AppPublisher=Yoursidedoor
 VersionInfoVersion={#AppVersion}.0
 PrivilegesRequired=lowest
 DefaultDirName={userpf}\Sidedoor
@@ -41,7 +41,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename={#OutputName}
 SetupIconFile={#IconFile}
 UninstallDisplayIcon={app}\sidedoor.exe
-UninstallDisplayName=Sidedoor
+UninstallDisplayName=Yoursidedoor
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -58,4 +58,4 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{userprograms}\Sidedoor"; Filename: "{app}\sidedoor.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\sidedoor.exe"; Description: "Open Sidedoor"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\sidedoor.exe"; Description: "Open Yoursidedoor"; Flags: nowait postinstall skipifsilent

@@ -877,8 +877,12 @@ def _same_observed_message(first, second):
             and same_instant(one["message"]["createdAt"], two["message"]["createdAt"]))
 
 
+# Sends recorded as an outbound_observed receipt with their purpose: a REPLY, and a NUDGE (E21).
+REPLY_RECEIPT_PURPOSES = ("REPLY", "NUDGE")
+
+
 def _reply_sources(database, identity):
-    """Our own sent replies as reconciliation sources: the claim-bound CONFIRMED_SENT REPLY action
+    """Our own sent replies (and nudges, E21) as reconciliation sources: the claim-bound CONFIRMED_SENT REPLY action
     and its independent receipt (text from the action, conversation and time from the receipt).
     The receipt event itself still blocks follow-ups exactly as before; this only keeps the inbox
     reader's second observation of the same reply from looking like a hand-written message."""
@@ -887,7 +891,7 @@ def _reply_sources(database, identity):
     sources = []
     for event in events_for(database, identity):
         receipt = event.get("raw") or {}
-        if (event["kind"] != "outbound_observed" or event.get("purpose") != "REPLY"
+        if (event["kind"] != "outbound_observed" or event.get("purpose") not in REPLY_RECEIPT_PURPOSES
                 or receipt.get("outcome") != "SENT" or receipt.get("independent") is not True):
             continue
         action = database.execute("SELECT payload FROM outreach_actions WHERE action_id=? AND state='CONFIRMED_SENT'",
@@ -897,7 +901,7 @@ def _reply_sources(database, identity):
         payload = json.loads(action[0])
         # The receipt event is ours (recorded when the send was confirmed, first time or on a
         # retry, whose saved result differs from the receipt); the text comes from the action.
-        if (payload.get("purpose") == "REPLY" and isinstance(payload.get("message"), str)
+        if (payload.get("purpose") == event.get("purpose") and isinstance(payload.get("message"), str)
                 and payload.get("conversation_id") == receipt.get("conversation_id")
                 and profile_key(payload.get("profile", "")) in identity_keys(database, identity)):
             sources.append({"source": "engagement_events:" + json.dumps([event["source"], event["source_id"]]),
@@ -1379,6 +1383,125 @@ def next_action(database, profile, now=None, recipient="", campaign_id=None):
     if now > start + dt.timedelta(days=FOLLOWUP_SEND_WINDOW_DAYS):
         # It is not sent, so no later one becomes due either: the sequence ends here, as at FOLLOWUP_LIMIT.
         planned.update(state="BLOCKED", blocker=FOLLOWUP_TOO_LATE)
+    return planned
+
+
+# --- E21: follow-ups after the contact replied ("nudges", owner picks F1-F4 a, 2026-12-28) ----------
+# docs/product/design/E21-conversation-nudges.md. A silence is the stretch after the contact's latest
+# message in which our message is the latest one; at most NUDGE_LIMIT nudges go out in one, the first
+# NUDGE_FIRST_BUSINESS_DAYS after our latest message, the second NUDGE_SECOND_BUSINESS_DAYS after the
+# first. A new message from the contact starts a new silence (F3 a). Counted apart from FOLLOWUP.
+NUDGE = "NUDGE"
+NUDGE_LIMIT = 2
+NUDGE_FIRST_BUSINESS_DAYS = 3
+NUDGE_SECOND_BUSINESS_DAYS = 5
+NUDGE_TOO_LATE = "NUDGE_TOO_LATE"
+
+
+def _message_time(event):
+    import reply_execution
+    return reply_execution._send_time(event)
+
+
+def _reconciled_outbound(database):
+    if not database.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
+                            "AND name='engagement_outbound_reconciliations'").fetchone():
+        return set()
+    return {tuple(row) for row in database.execute("SELECT source,source_id FROM engagement_outbound_reconciliations")}
+
+
+def nudge_receipt(event):
+    """True for the receipt of a nudge we sent (outreach._reconcile_action records it, purpose NUDGE)."""
+    raw = event.get("raw") if isinstance(event.get("raw"), dict) else {}
+    return event.get("kind") == "outbound_observed" and event.get("purpose") == NUDGE and raw.get("outcome") == "SENT"
+
+
+def nudge_silence(database, profile):
+    """The person's current silence: {"inbound", "ours", "nudges", "silence_key", "conversation_id"},
+    keyed on their latest message alone (`silence_key`),
+    or {"blocker": ...} when there is none. `inbound` is their latest message, `ours` our latest message
+    after it (a reply we sent, the owner's own message seen in the inbox, or a nudge), `nudges` the nudge
+    receipts after it, oldest first. An inbox observation of one of our recorded sends (reconciled to it)
+    is that send, not a second message, and our invitation note is never part of a silence."""
+    import reply_execution
+    reconciled = _reconciled_outbound(database)
+    inbound, ours = [], []
+    for event in events_for(database, profile):
+        kind = event.get("kind")
+        if kind == "inbound":
+            inbound.append(event)
+        elif (kind in reply_execution.OUR_ANSWER_KINDS and (event.get("source"), event.get("source_id")) not in reconciled
+              and not reply_execution._our_invitation(database, event)):
+            ours.append(event)
+    if not inbound:
+        return {"blocker": "NO_MESSAGE_FROM_CONTACT"}
+
+    def order(event):
+        # At one instant, our own receipt of a send ranks after an inbox observation of the same message
+        # that reconciliation has not matched to it yet, so the silence keeps one key either way.
+        return (_message_time(event), event.get("purpose") in REPLY_RECEIPT_PURPOSES,
+                str(event.get("source")), str(event.get("source_id")))
+    latest = max(inbound, key=order)
+    after = sorted((event for event in ours if _message_time(event) > _message_time(latest)), key=order)
+    if not after:
+        return {"blocker": "THEIR_MESSAGE_LAST"}
+    mine = after[-1]
+    raw = latest.get("raw") if isinstance(latest.get("raw"), dict) else {}
+    # The silence is keyed on their latest message only (spec: only a new message from them starts a
+    # fresh silence), so a message the owner writes by hand never lifts this silence's END or WAIT.
+    key = hashlib.sha256(json.dumps([latest["source"], latest["source_id"]], separators=(",", ":")).encode()).hexdigest()
+    return {"inbound": latest, "ours": mine, "nudges": [event for event in after if nudge_receipt(event)],
+            "silence_key": key, "conversation_id": raw.get("conversation_id")}
+
+
+def nudge_action(database, profile, now=None, recipient=""):
+    """Plan only: is a nudge due in this person's current silence (spec rules 1-6)? The same shape as
+    next_action: {"state": DUE | WAITING | BLOCKED, "purpose": "NUDGE", "ordinal", "due_at", "blocker",
+    "silence_key", ...}. Rule 7 (the send rules) is outreach.action_gates. A WAIT the silence review set
+    is the new due time and an END blocks the silence (nudge_review.latest_decision)."""
+    now = timestamp(now or dt.datetime.now(dt.timezone.utc))
+    identity = profile_key(profile)
+
+    def blocked(blocker, **fields):
+        return {"state": "BLOCKED", "purpose": NUDGE, "blocker": blocker, **fields}
+    if closure_status(database, identity):
+        return blocked("OUTREACH_CLOSED")
+    import owner_seed
+    if owner_seed.no_automatic(identity_keys(database, identity), {name_key(recipient)}, None):
+        return blocked("NO_AUTOMATIC_FOLLOWUP_CONTACT")
+    stopped = stop_label(database, identity)
+    if stopped != "REPLY_REQUIRES_CONTEXT":
+        return blocked(stopped or "NO_MESSAGE_FROM_CONTACT")
+    if opted_out(database, identity):
+        return blocked("OPTED_OUT")
+    if undecodable_conversations(database, identity):
+        return blocked("INBOX_CONVERSATION_UNDECODABLE")
+    silence = nudge_silence(database, identity)
+    if silence.get("blocker"):
+        return blocked(silence["blocker"])
+    binding = {"silence_key": silence["silence_key"], "conversation_id": silence["conversation_id"],
+               "inbound": {"source": silence["inbound"]["source"], "source_id": silence["inbound"]["source_id"],
+                           "occurred_at": _message_time(silence["inbound"]).isoformat()},
+               "our_message": {"source": silence["ours"]["source"], "source_id": silence["ours"]["source_id"],
+                               "occurred_at": _message_time(silence["ours"]).isoformat()},
+               "nudges_sent": len(silence["nudges"])}
+    if len(silence["nudges"]) >= NUDGE_LIMIT:
+        return blocked("NUDGE_LIMIT", ordinal=None, **binding)
+    ordinal = len(silence["nudges"]) + 1
+    due = (business_days_after(_message_time(silence["ours"]), NUDGE_FIRST_BUSINESS_DAYS) if ordinal == 1
+           else business_days_after(_message_time(silence["nudges"][-1]), NUDGE_SECOND_BUSINESS_DAYS))
+    import nudge_review
+    review = nudge_review.latest_decision(database, silence["silence_key"])
+    if review and review["decision"] == nudge_review.END:
+        return blocked("NUDGE_ENDED_BY_REVIEW", ordinal=ordinal, due_at=due.isoformat(), **binding)
+    if review and review["decision"] == nudge_review.WAIT:
+        # Rule 6: the date the reply AI read from the conversation is the new due time; it uses no nudge.
+        due = max(due, timestamp(review["wait_until"]))
+    planned = {"state": "DUE" if now >= due else "WAITING", "purpose": NUDGE, "ordinal": ordinal,
+               "due_at": due.isoformat(), "blocker": None, **binding}
+    if now > due + dt.timedelta(days=FOLLOWUP_SEND_WINDOW_DAYS):
+        # Rule 5: never more than 14 days past its own due time.
+        planned.update(state="BLOCKED", blocker=NUDGE_TOO_LATE)
     return planned
 
 

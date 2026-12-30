@@ -269,7 +269,7 @@ class GatherTest(unittest.TestCase):
                                "job_failures": {"research": {"exit_code": 1, "at": "2026-10-22T15:20:00+00:00"}}})
         self.assertEqual(item["tone"], "warning")
         texts = [note["text"] for note in item["notes"]]
-        self.assertIn("Sidedoor ran into a problem keeping its schedule.", texts)
+        self.assertIn("Yoursidedoor ran into a problem keeping its schedule.", texts)
         self.assertIn("Research last stopped with an error at 08:20.", texts)
         self.assertEqual(item["notes"][0]["detail"], "start run failed: OSError: boom")
         self.assertEqual(item["notes"][-1]["href"], "/failures#scheduler")
@@ -413,7 +413,7 @@ class GatherTest(unittest.TestCase):
             self.assertEqual(view["needs"], {"questions": 0, "applications": 0, "applications_held": 0, "messages": 0, "couldnt_send": 0, "notes": 0, "sign_ins": 0})
             self.assertEqual(view["compute"]["used"], 0)
             self.assertIsNone(view["research"]["last"])
-            self.assertEqual(view["research"]["next"], {"label": "As soon as Sidedoor runs"})
+            self.assertEqual(view["research"]["next"], {"label": "As soon as Yoursidedoor runs"})
 
     def test_health_from_stored_checks(self):
         finished_home(self.home, ("failed", "OpenRouter did not accept this key."))
@@ -488,7 +488,7 @@ class GatherTest(unittest.TestCase):
     def test_o1_start_message_is_plain(self):
         self.assertEqual(overview_page.start_message({"status": setup_steps.NOT_BUILT, "message": "needs E5.T1"}, False),
                          overview_page.NOT_STARTABLE_YET)
-        self.assertEqual(overview_page.start_message({"status": "done"}, True), "Sidedoor is running.")
+        self.assertEqual(overview_page.start_message({"status": "done"}, True), "Yoursidedoor is running.")
         self.assertNotRegex(overview_page.NOT_STARTABLE_YET, r"E\d|\(|scheduler")
 
     def test_o17_snapshot_creates_no_side_files_and_sees_committed_rows(self):
@@ -564,7 +564,7 @@ class OverviewPageTest(unittest.TestCase):
         response = self.page()
         self.assertEqual(response.status_code, 200)
         page = response.text
-        for text in ("Sidedoor is not running", "Not run yet, starts when Sidedoor is running.", "Key works", 'action="/start"',
+        for text in ("Yoursidedoor is not running", "Not run yet, starts when Yoursidedoor is running.", "Key works", 'action="/start"',
                      "0 min</strong> <span class=\"muted\">of 5 h 50 min used today", "Right now"):
             self.assertIn(text, page)
         self.assertNotIn('href="/setup"', page)
@@ -606,7 +606,7 @@ class OverviewPageTest(unittest.TestCase):
             page = self.page().text
         head = page[page.index('class="overview-head"'):]
         self.assertRegex(head, r'^class="overview-head">\s*<h1 class="title gradient-text">Overview</h1>\s*'
-                               r'<span class="overview-version" title="Sidedoor 0.0.10">v0.0.10</span>')
+                               r'<span class="overview-version" title="Yoursidedoor 0.0.10">v0.0.10</span>')
 
     def test_needs_you_counts_are_the_approvals_and_applications_totals(self):
         import approvals_page
@@ -659,7 +659,7 @@ class OverviewPageTest(unittest.TestCase):
         response = self.page()
         self.assertEqual(response.status_code, 200)
         page = response.text
-        self.assertIn("Sidedoor couldn't read its records.", page)
+        self.assertIn("Yoursidedoor couldn't read its records.", page)
         self.assertGreaterEqual(page.count("Not available"), 6)
         self.assertIn("Key works", page)      # Health comes from the stored setup checks
 
@@ -677,7 +677,7 @@ class OverviewPageTest(unittest.TestCase):
             paused = self.page().text
         # Round 2 (31): one message and one [Renew] (banner 1), the renewal guide in the card; round 3 (4):
         # a quiet [Pause], and [Resume] once the user paused.
-        self.assertEqual(page.count("Sidedoor is paused. Renew to continue."), 1)
+        self.assertEqual(page.count("Yoursidedoor is paused. Renew to continue."), 1)
         self.assertEqual(page.count(">Renew</a>"), 1)   # the button; the guide names it in <strong>
         self.assertIn('<details class="guide-inline" id="guide-renew">', page)
         banners = page.split('id="banners"')[1].split("<main")[0]
@@ -719,17 +719,17 @@ class OverviewPageTest(unittest.TestCase):
             self.assertEqual(page.count(overview_page.NOT_STARTABLE_YET.replace("'", "&#39;")), 1)
             self.assertNotIn("E5.T1", page)
             result = page.index('class="note note-info start-result"')
-            card, health = page.index("Sidedoor is not running"), page.index('id="health-title"')
+            card, health = page.index("Yoursidedoor is not running"), page.index('id="health-title"')
             self.assertTrue(card < result < health if at == "card" else result > health, at)
 
     def test_o1_a_started_scheduler_says_so_where_it_was_clicked(self):
         def started(home=None):
-            return setup_steps.record(home, "start", "done", "Sidedoor is running.")
+            return setup_steps.record(home, "start", "done", "Yoursidedoor is running.")
         with mock.patch.object(setup_steps, "start_scheduler", started), \
                 mock.patch.object(setup_steps, "scheduler_running", return_value=True):
             page = self.client().post("/start", data={"at": "card"}, headers={"origin": f"http://127.0.0.1:{PORT}"}).text
-        self.assertNotIn("Sidedoor is not running", page)
-        self.assertIn("Sidedoor is running.", page)
+        self.assertNotIn("Yoursidedoor is not running", page)
+        self.assertIn("Yoursidedoor is running.", page)
 
     def test_pause_and_resume_answer_beside_the_scheduler(self):
         database_with_schema(self.root).close()
@@ -983,8 +983,8 @@ class JobRunsTest(unittest.TestCase):
         outreach_card = page.split("<h3>Outreach</h3>")[1].split("<h3>Applications</h3>")[0]
         applications_card = page.split("<h3>Applications</h3>")[1].split("</section>")[0]
         self.assertIn('<span class="muted">(finished)</span>', outreach_card)
-        self.assertIn(", and Sidedoor is not running.", outreach_card)      # this test process has no scheduler
-        self.assertIn("Not run yet, and Sidedoor is not running.", applications_card)
+        self.assertIn(", and Yoursidedoor is not running.", outreach_card)      # this test process has no scheduler
+        self.assertIn("Not run yet, and Yoursidedoor is not running.", applications_card)
 
     @unittest.skipUnless(DEPENDENCIES, "dashboard packages (fastapi, httpx) are not installed")
     def test_no_row_is_empty_with_an_applications_record_and_no_loop(self):
@@ -1010,8 +1010,8 @@ class JobRunsTest(unittest.TestCase):
         applications_card = page.split("<h3>Applications</h3>")[1].split("</section>")[0]
         # One sentence each (owner, 2026-11-14, E15.T14 L8): "Last run 10:12 (finished), and Sidedoor is not running."
         line = lambda card: " ".join(re.search(r'<p class="overview-run">(.*?)</p>', card, re.S).group(1).split())
-        self.assertEqual(line(outreach_card), 'Last run 10:12 <span class="muted">(finished)</span>, and Sidedoor is not running.')
-        self.assertEqual(line(applications_card), 'Last run 09:50 <span class="muted">(finished)</span>, and Sidedoor is not running.')
+        self.assertEqual(line(outreach_card), 'Last run 10:12 <span class="muted">(finished)</span>, and Yoursidedoor is not running.')
+        self.assertEqual(line(applications_card), 'Last run 09:50 <span class="muted">(finished)</span>, and Yoursidedoor is not running.')
 
 
 if __name__ == "__main__":

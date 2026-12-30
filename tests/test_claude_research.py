@@ -401,7 +401,7 @@ class Waits(unittest.TestCase):
                 patch.object(setup_steps, "load_state", return_value={}):
             setup_steps.claude_wait(setup_steps.with_claude({"model": "m"}))
         # U1 3g R4: the Claude banners name and link to Settings' Claude section, during Setup too.
-        self.assertEqual(provider_limits.banners()[0]["text"], "Sidedoor can't find Claude. Open Settings to find it again.")
+        self.assertEqual(provider_limits.banners()[0]["text"], "Yoursidedoor can't find Claude. Open Settings to find it again.")
         self.assertEqual(provider_limits.banners()[0]["action_href"], "/settings#connection-claude")
         self.assertEqual(provider_limits.waits(finished=True)["claude"]["banner"]["action_href"], "/settings#connection-claude")
         found = tempfile.mkdtemp()

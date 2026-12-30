@@ -60,7 +60,7 @@ POLL_SECONDS = 1   # the card asks this often while there is no page yet (the us
 STARTING_WORDS = "Opening the application."
 BUSY_WORDS = "Opens in a moment."                       # another application is mid-submit (Y5)
 APPROVE_FIRST_WORDS = "Approve this application first."
-NOT_RUNNING_WORDS = "Start Sidedoor, then open this again."
+NOT_RUNNING_WORDS = "Start Yoursidedoor, then open this again."
 # PROPOSED, in his style, for his approval: what the product knows is in the way, and the bound's line.
 OFF_WORDS = "Applications are off."
 COMPUTE_WORDS = "Out of compute today. Open this again tomorrow."

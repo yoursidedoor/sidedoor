@@ -36,12 +36,12 @@ INSTALLED = Path("share") / "sidedoor"   # pip's data-files folder, under sys.pr
 
 PROMPTS = (
     "agent-worker-prompt.md", "answering-judge-prompt.md", "answering-prompt.md",
-    "discovery-prompt.md", "followup-prompt.md",
+    "discovery-prompt.md", "followup-prompt.md", "nudge-prompt.md",
     "outreach-agent-prompt.md", "outreach-compose-prompt.md", "reply-prompt.md", "research-prompt.md",
 )
 SCHEMAS = (
     "agent-worker-schema.json", "answering-judge-schema.json", "answering-schema.json",
-    "discovery-schema.json", "followup-judge-schema.json", "followup-schema.json", "outreach-agent-schema.json",
+    "discovery-schema.json", "followup-judge-schema.json", "followup-schema.json", "nudge-schema.json", "outreach-agent-schema.json",
     "outreach-compose-schema.json", "reply-schema.json", "research-schema.json",
 )
 DEFAULTS = ("config.json", "settings.json", "profile.example.json")

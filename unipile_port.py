@@ -167,7 +167,7 @@ class LicenseHold(SetupHold):
 class LicenseRequired(LicenseHold):
     """No usable license key in this install, so the relay cannot be used."""
     code = "LICENSE_REQUIRED"
-    next_action = ("Activate your license first (Setup > License): Sidedoor's LinkedIn work goes through its "
+    next_action = ("Activate your license first (Setup > License): Yoursidedoor's LinkedIn work goes through its "
                    "relay with your license key.")
 
 

@@ -53,7 +53,7 @@ ICON = "yoursidedoor-icon-win-32.png"           # Windows (and any other) tray
 TEMPLATE_ICON = "yoursidedoor-tray-template.png"  # macOS menu bar, a template image
 DOCK_ICON = "yoursidedoor-icon-1024.png"         # the Dock from source (`brand_source_dock`)
 STATE_FILE = "tray-state.json"
-TITLE = "Your Sidedoor"
+TITLE = "Yoursidedoor"
 REFRESH_SECONDS = 3  # how often a pause set elsewhere (Overview, the license) reaches the menu
 OSASCRIPT = "/usr/bin/osascript"   # part of macOS; by full path, since a Dock launch has no useful PATH
 NOTIFY_TIMEOUT_SECONDS = 10
@@ -185,7 +185,7 @@ def unavailable(platform=None, environ=None, gui_session=None):
     if platform == "darwin":
         session = gui_session if gui_session is not None else _mac_gui_session
         if not session():
-            return "No desktop session (Sidedoor was started without a logged-in screen)."
+            return "No desktop session (Yoursidedoor was started without a logged-in screen)."
     return None
 
 

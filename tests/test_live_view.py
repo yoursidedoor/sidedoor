@@ -200,7 +200,7 @@ class StartTest(Case):
         with mock.patch.object(browser_runtime, "unavailable", return_value="PROFILE_IN_USE"):
             refused = await view.start(view.offer("job-1", URL, "sign_in"))
         self.assertEqual(refused.reason, live_view.WINDOW_OPEN)
-        self.assertIn("Close the Sidedoor Chrome window", refused.words)
+        self.assertIn("Close the Yoursidedoor Chrome window", refused.words)
         self.assertEqual(view.guard_command.starts, 0)
         self.assertTrue(self.lock_free())
 
@@ -1043,7 +1043,7 @@ class RoutesTest(unittest.TestCase):
         answer = self.client.post(f"/live-view/{self.target}/start", headers=ORIGIN)
         self.assertEqual(answer.status_code, 409)
         self.assertEqual(answer.json(), {"state": "failed", "reason": "unavailable", "again": False,
-                                         "words": "This step can't be done inside Sidedoor on this computer yet. "
+                                         "words": "This step can't be done inside Yoursidedoor on this computer yet. "
                                                   "Apply yourself with the link on the card."})
         self.assertEqual(self.view.guard_command.starts, 0)
 
@@ -1068,7 +1068,7 @@ class RoutesTest(unittest.TestCase):
         answer = self.client.post(f"/live-view/{self.target}/start", headers=ORIGIN)
         self.assertEqual(answer.status_code, 409)
         self.assertEqual(answer.json(), {"state": "failed", "reason": "not_shown", "again": False,
-                                         "words": "Sidedoor couldn't open its browser in the background on this computer. "
+                                         "words": "Yoursidedoor couldn't open its browser in the background on this computer. "
                                                   "Apply yourself with the link on the card."})
         self.view.guard_command = fakes.guard_command(self.chrome, "--no-endpoint")
         self.view.endpoint_wait_seconds = 0.2

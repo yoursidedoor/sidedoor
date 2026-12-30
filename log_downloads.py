@@ -411,7 +411,7 @@ def support_zip(root, logs, secrets, zone=None, now=None, names=None):
             component, level = name.split(".")[:2]
             members.append((paths.LOGS + "/" + name, None, "%s %s" % (labels[component], "errors" if level == "stderr" else "output"),
                             labels[component], levels[level], None, "no file yet"))
-    head = ("Sidedoor logs and reports from the last 2 days and the current scheduler logs, secrets removed. Made %s."
+    head = ("Yoursidedoor logs and reports from the last 2 days and the current scheduler logs, secrets removed. Made %s."
             % _when(now, zone) + " Each line: name | part | kind | file | note.")
     return "sidedoor-support-%s.zip" % fp.local_day(now, zone), _zip(members, head, secrets)
 
@@ -476,12 +476,10 @@ def run_files(reader, root, logs, run):
         slug = _industry(fp._research_label(str(chosen[0]["industry"]))).lower().replace(" ", "-") \
             if len(chosen) == 1 else "research"
     elif kind == "dir":
-        base, _, name = ident.partition("/")
-        if base not in fp.FOLDER_WORDS or not fp._FOLDER_NAME.match(name) or name in (".", ".."):
+        found = fp.dir_folder(root, ident)
+        if found is None:
             return None
-        folder = paths.reports(root) / base / name
-        if not fp._inside(folder, paths.reports(root) / base):
-            return None
+        base, _, folder = found
         named, slug = _folder_ids(root, logs, folder), base
     elif kind == "finder":
         row = reader.rows("SELECT started_at,result FROM linkedin_contact_runs WHERE run_id=?", (ident,), "linkedin_contact_runs")
@@ -539,7 +537,7 @@ def details_zip(root, logs, secrets, found, zone=None, now=None, names=None):
         component, level, label = describe(parts[0], parts[1:], moment, zone, names)
         members.append((file_id, path, label, labels.get(component, component), levels[level], None,
                         "no longer on this computer"))
-    head = "Sidedoor files for one problem, secrets removed. Made %s. Each line: name | part | kind | file | note." \
+    head = "Yoursidedoor files for one problem, secrets removed. Made %s. Each line: name | part | kind | file | note." \
         % _when(now, zone)
     return "sidedoor-details-%s-%s.zip" % (slug, fp.local_day(at or now, zone)), _zip(members, head, secrets)
 
@@ -553,7 +551,7 @@ def details_zip(root, logs, secrets, found, zone=None, now=None, names=None):
 OPERATION_KINDS = (("application", "Application"), ("posting", "Posting check"), ("research", "Research"),
                    ("research-recovery", "Research recovery"), ("saved", "Saved progress"),
                    ("contacts", "Contact finding"), ("outreach", "Outreach"), ("message", "Message"),
-                   ("sidedoor", "Sidedoor"))
+                   ("sidedoor", "Yoursidedoor"))
 SESSION_KINDS = {   # reports/<folder>: (operation kind, words when nothing names it, component)
     "application-browser": ("application", "Browser session", "applications"),
     "application-recovery": ("application", "Recovery decision", "applications"),
@@ -1095,7 +1093,7 @@ def operations(reader, root, logs, zone=None):
     return [dict(entry) for entry in found]
 
 
-PURPOSE_WORDS = {"INVITE": "Invitation", "INITIAL": "Message", "FOLLOWUP": "Follow-up", "REPLY": "Reply"}
+PURPOSE_WORDS = {"INVITE": "Invitation", "INITIAL": "Message", "FOLLOWUP": "Follow-up", "NUDGE": "Follow-up", "REPLY": "Reply"}
 ACTION_STATE_WORDS = {"CONFIRMED_SENT": "Sent", "CONFIRMED_NOT_SENT": "Not sent",
                       "CANCELLED_BEFORE_SEND": "Cancelled before sending",
                       "ACKNOWLEDGED_DELIVERY_UNCONFIRMED": "Sent, delivery not confirmed"}
@@ -1198,6 +1196,80 @@ def records_text(value, secrets):
     return json.dumps(_redacted_value(value, secrets, fp._fragments(secrets)), indent=1, sort_keys=True, default=str)
 
 
+# Owner's pick G1 a, 2026-12-29: one row for every run of Sidedoor's own sign-in step (and the site's profile
+# step), titled as the application rows are, its last word saying what it did: "Application · Company, Role ·
+# sign-in" (or "sign-up" when it made or tried to make an account, "profile" for the site's profile step). What
+# happened is the row's outcome, in plain words from the step's record; its files are its folder <request>/access.
+STEP_WHAT = {
+    "SIGNED_IN": "signed in on %s", "ACCOUNT_CREATED": "account created on %s", "NO_ACCOUNT_NEEDED": "no account needed on %s",
+    "PROFILE_COMPLETED": "filled in the site's profile on %s",
+    "EMAIL_PENDING": "waiting for the confirmation email from %s", "SIGN_IN_EMAIL_PENDING": "waiting for the sign-in email from %s",
+    "RESET_EMAIL_PENDING": "waiting for the password reset email from %s",
+    "ACCOUNT_EXISTS": "an account already exists on %s", "CODE_UNREADABLE": "%s asked for a code Yoursidedoor can't read",
+    "HUMAN_CHECK": "%s asked for a human check", "SIGN_UP_REFUSED": "%s refused the new account",
+    "SIGN_IN_REFUSED": "could not sign in on %s", "LINK_NOT_OPENED": "could not open the emailed link for %s",
+    "PASSKEY": "%s signs in only with a passkey", "SIGN_UP_NOT_TRIED": "could not sign in on %s",
+    "UNKNOWN": "could not sign in on %s", "SIGN_UP_UNCONFIRMED": "not sure the new account on %s was made",
+    "RESET_REFUSED": "%s refused the password reset", "NOT_SIGNED_IN": "could not sign in on %s",
+    "PROFILE_NEEDS_USER": "the site's profile on %s needs your answers", "PROFILE_NOT_SAVED": "the site's profile on %s was not saved",
+    "PROFILE_UNCONFIRMED": "not sure the site's profile on %s was saved", "NOT_RUN": "did not run on %s",
+}
+STEP_WHAT_AFTER_RESET = "signed in on %s after a password reset"
+STEP_WHAT_OTHER = "tried to sign in on %s"
+STEP_SIGN_IN, STEP_SIGN_UP, STEP_PROFILE = "sign-in", "sign-up", "profile"
+
+
+def _signed_up(step, record):
+    """True when the step made, or tried to make, an account: its record says a sign-up was sent, the new
+    account's password was typed, the site showed something after a sign-up, or the account was created. A
+    confirmation step (opening the emailed link or code after a sign-up) finishes the account, so it is one too."""
+    import access_step
+    return bool(step["kind"] == access_step.CONFIRM
+                or step["outcome"] in ("ACCOUNT_CREATED", "SIGN_UP_REFUSED") or record.get("sign_up_submitted") is True
+                or record.get("account_created") is True or record.get("password_typed") is True
+                or record.get("after_sign_up"))
+
+
+def _step_rows(reader, root):
+    """[operation] for each finished run of Sidedoor's sign-in or profile step whose session folder is kept."""
+    import access_step
+    if reader is None:
+        return []
+    found = []
+    records = {}   # (job, site, when it ended) -> the step's FINISHED record (`run` writes both at one moment)
+    for row in reader.rows("SELECT job_key,at,detail FROM application_events WHERE event=?", (access_step.FINISHED_EVENT,),
+                           "application_events"):
+        value = overview._json(row["detail"])
+        if isinstance(value, dict):
+            records[(row["job_key"], value.get("site"), row["at"])] = value
+    base = paths.reports(root) / access_step.LOG_FOLDER
+    for step in reader.rows(f"SELECT * FROM {access_step.TABLE} WHERE state=? AND session IS NOT NULL ORDER BY id",
+                            (access_step.DONE,), access_step.TABLE):
+        session, site = step["session"], step["site"] or ""
+        folder = base / str(session) / fp.STEP_FOLDER
+        if not _FOLDER_OK.match(str(session)) or not folder.is_dir() or not fp._inside(folder, base):
+            continue
+        try:
+            at = dt.datetime.fromisoformat(step["ended_at"]) if step["ended_at"] else _mtime(folder)
+        except (TypeError, ValueError):
+            at = _mtime(folder)
+        if at is None:
+            continue
+        at = at if at.tzinfo else at.replace(tzinfo=dt.timezone.utc)
+        record = records.get((step["job_key"], step["site"], step["ended_at"])) or {}
+        happened = (STEP_WHAT_AFTER_RESET if step["outcome"] == "SIGNED_IN" and record.get("reset_password_typed") is True
+                    else STEP_WHAT.get(step["outcome"], STEP_WHAT_OTHER)) % site
+        what = (STEP_PROFILE if step["kind"] == access_step.PROFILE else STEP_SIGN_UP if _signed_up(step, record)
+                else STEP_SIGN_IN)
+        ident = "%s/%s/%s" % (access_step.LOG_FOLDER, session, fp.STEP_FOLDER)
+        entry = _operation("dir:" + ident, "application", at, "applications", what=what,
+                           outcome=happened[:1].upper() + happened[1:], job=step["job_key"])
+        entry["href"] = fp.run_href("dir", ident)   # the scrubbed log view of the step's own folder
+        entry["step"] = True
+        found.append(entry)
+    return found
+
+
 def _build(reader, root, logs, zone=None):
     found = _index(root, logs)
     names = Names(reader, root)
@@ -1205,6 +1277,10 @@ def _build(reader, root, logs, zone=None):
         _name(entry, names, root)
     _stage_outcomes(found)
     found += _message_rows(names)
+    try:
+        found += _step_rows(reader, root)
+    except Exception:   # rows only add to the list: an unreadable record leaves the others
+        pass
     found.sort(key=lambda entry: entry["at"], reverse=True)
     names.job_words([entry["job"] for entry in found if entry.get("job")])
     return [_finish(entry, names, zone) for entry in found]
@@ -1275,10 +1351,15 @@ def find_operation(reader, root, logs, op_id, zone=None):
         if text is None:
             return None
         return dict(entry, files=[], records=text)
-    for entry in _index(root, logs):
+    try:
+        steps = _step_rows(reader, root) if op_id.startswith("dir:") and op_id.endswith("/" + fp.STEP_FOLDER) else []
+    except Exception:
+        steps = []
+    for entry in steps + _index(root, logs):
         if entry["id"] == op_id:
             names = Names(reader, root)
-            _name(entry, names, root)
+            if not entry.get("step"):
+                _name(entry, names, root)
             names.job_words([entry["job"]] if entry.get("job") else [])
             entry = _finish(entry, names, zone)
             entry["files"] = operation_files(root, logs, entry, zone)
@@ -1295,7 +1376,7 @@ def operation_zip(root, logs, secrets, entry, zone=None, now=None):
         text = records_text(entry["records"], secrets)
         members.append(("records.json", io.BytesIO(text.encode("utf-8")), "Saved records",
                         entry["kind_label"], None, entry["when"], None))
-    head = "Sidedoor files for %s (%s), secrets removed. Made %s. Each line: name | part | when | file | note." % (
+    head = "Yoursidedoor files for %s (%s), secrets removed. Made %s. Each line: name | part | when | file | note." % (
         entry["label"], entry["when"], _when(now, zone))
     slug = re.sub(r"[^a-z0-9-]+", "-", entry["label"].lower()).strip("-")
     if len(slug) > 60:   # L12: cut at a word boundary

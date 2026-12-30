@@ -20,6 +20,7 @@ import desktop_adapter
 import overview_page
 import setup_steps
 import user_step
+from tests import test_access_recovery
 from tests.test_dashboard_overview import CONFIG, PORT, SECRET, database_with_schema, finished_home
 
 DEPENDENCIES = all(importlib.util.find_spec(name) for name in ("fastapi", "httpx"))
@@ -38,6 +39,7 @@ CHECK_WORDS = "The site needs a human check."
 @unittest.skipUnless(DEPENDENCIES, "dashboard packages (fastapi, httpx) are not installed")
 class AccessCardsTest(unittest.TestCase):
     def setUp(self):
+        test_access_recovery.recovery_off(self)   # the step's own outcome rules; the coordinator: test_access_recovery
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
@@ -316,8 +318,8 @@ class AccessCardsTest(unittest.TestCase):
         before = (self.row("lead"), access_outcomes.open_wait(self.database, "lead"))
         with self.step_available():
             answer = self.post("/access/done", "lead")
-        self.assertIn("Sidedoor tries these 2 applications on its next round. One application stays open "
-                      "while Sidedoor checks whether it reached the employer.", answer)
+        self.assertIn("Yoursidedoor tries these 2 applications on its next round. One application stays open "
+                      "while Yoursidedoor checks whether it reached the employer.", answer)
         self.assertEqual((self.row("lead"), access_outcomes.open_wait(self.database, "lead")), before)
         self.assertEqual([self.row(key)["state"] for key in ("second", "third")], ["RETRY_WAIT", "RETRY_WAIT"])
 
@@ -435,7 +437,7 @@ class AccessCardsTest(unittest.TestCase):
                               (self.now, self.now, self.now))
         self.database.commit()
         refused = self.post("/access/try-again", "sent")
-        self.assertIn("This application may already have reached the employer, so Sidedoor will not apply again.", refused)
+        self.assertIn("This application may already have reached the employer, so Yoursidedoor will not apply again.", refused)
         self.assertEqual(self.row("sent")["state"], "ABANDONED")
         # Without htmx the page itself carries the words.
         self.assertIn("may already have reached the employer", self.post("/access/try-again", "sent", headers=ORIGIN))

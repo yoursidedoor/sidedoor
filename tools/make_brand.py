@@ -1,4 +1,4 @@
-"""Rebuild the Your Sidedoor brand files in assets/brand/ (variant C, "Bold tile", owner 2026-10-24).
+"""Rebuild the Yoursidedoor brand files in assets/brand/ (variant C, "Bold tile", owner 2026-10-24).
 
     <venv with Pillow and cairosvg>/bin/python tools/make_brand.py [--out assets/brand]
 
@@ -17,7 +17,7 @@ Files (every size is drawn for its own pixels, nothing is upscaled):
     yoursidedoor-icon-win-16/20/24/32.png   Windows simplified art (also the dashboard favicons)
     yoursidedoor-apple-touch-180.png        a full-bleed square for iOS/iPadOS home screens (it masks it)
     yoursidedoor-tray-template.png  44 px black-and-alpha menu-bar glyph (macOS template image, 22 pt)
-    yoursidedoor-logo.png           the tile as a badge next to "Your Sidedoor", dark text (light pages)
+    yoursidedoor-logo.png           the tile as a badge next to "Yoursidedoor", dark text (light pages)
     yoursidedoor-logo-on-dark.png   the same with light text (dark pages)
 """
 
@@ -328,14 +328,14 @@ def font(px, weight=700):
 
 
 def compose_logo(text_color, W=1004, Hh=240):
-    """The dark tile as a badge, then "Your Sidedoor"."""
+    """The dark tile as a badge, then "Yoursidedoor"."""
     canvas = Image.new("RGBA", (W, Hh), (0, 0, 0, 0))
     badge = compose_icon(1024).resize((300, 300), Image.LANCZOS).crop((30, 30, 270, 270))
     canvas.alpha_composite(badge.resize((224, 224), Image.LANCZOS), (8, 8))
     tx = 252
     f = font(118, 720)
     d = ImageDraw.Draw(canvas)
-    text = "Your Sidedoor"
+    text = "Yoursidedoor"
     bbox = d.textbbox((0, 0), text, font=f)
     avail = W - tx - 14
     if bbox[2] - bbox[0] > avail:

@@ -30,16 +30,16 @@ class StopLogTests(unittest.TestCase):
     def test_a_failed_try_and_the_give_up_each_write_one_plain_line(self):
         self.assertEqual(self.lines("APPLICATION_TOOL_LIMIT", "BLOCKED", "2026-10-25T19:00:00+00:00"),
                          ["Together AI, Senior Backend Engineer: this try failed. The browser session used all of its "
-                          "allowed steps before it finished. Sidedoor will try again at 2026-10-25 19:00 UTC."])
+                          "allowed steps before it finished. Yoursidedoor will try again at 2026-10-25 19:00 UTC."])
         self.assertEqual(len(self.lines("APPLICATION_TOOL_LIMIT", "BLOCKED")), 1)   # the same stop again: a line again
         self.assertEqual(self.lines("RETRIES_EXHAUSTED", "EXHAUSTED"),
-                         ["Together AI, Senior Backend Engineer: Sidedoor gave up on this application. Sidedoor used all "
+                         ["Together AI, Senior Backend Engineer: Yoursidedoor gave up on this application. Yoursidedoor used all "
                           "of its tries. Its last try stopped on this: The browser session used all of its allowed steps "
                           "before it finished."])
 
     def test_an_answering_give_up_says_why_once_then_what_to_do(self):
         self.assertEqual(self.lines("ANSWERING_GAVE_UP:unidentified-question:x:1", "EXHAUSTED"),
-                         ["Together AI, Senior Backend Engineer: Sidedoor gave up on this application. Sidedoor's AI "
+                         ["Together AI, Senior Backend Engineer: Yoursidedoor gave up on this application. Yoursidedoor's AI "
                           "could not fill in the same answers in 7 tries. Apply by hand if you want this one."])
 
     def test_holds_waits_and_rejections_write_nothing(self):

@@ -92,14 +92,16 @@ FILTERS = (("all", "All"), ("replied", "Replied"), ("replied_today", "Replied to
            ("closed", "Closed"))
 FILTER_KEYS = {key for key, _ in FILTERS}
 KINDS = ("accepted", "followup_sent", "inbound", "initial_sent", "opt_out", "outbound_observed")
-MESSAGE_PURPOSES = ("INVITE", "INITIAL", "FIRST_MESSAGE", "FOLLOWUP", "URGENT", "REPLY")
+MESSAGE_PURPOSES = ("INVITE", "INITIAL", "FIRST_MESSAGE", "FOLLOWUP", "URGENT", "REPLY", "NUDGE")
+# Our sends recorded as an outbound_observed receipt with their purpose (engagement.REPLY_RECEIPT_PURPOSES).
+RECEIPT_PURPOSES = ("REPLY", "NUDGE")
 SENDING = tuple(overview.INVITE_WAITING)            # acknowledged or in flight; Sidedoor still settles these
 UNCERTAIN = ("UNCERTAIN_NO_RETRY",)                 # not sent again unless it is checking (outreach.checking_before_resend)
 CHECK_ONLY = ("ACKNOWLEDGED_UNCONFIRMED",)          # listed only while it is checking
 # A send the check-before-resend path's checks stopped (followup_execution: check_before_resend_cancelled).
 CHECK_CANCELLED = ("CANCELLED_BEFORE_SEND", "CANCELLED")   # listed only when `stopped_words` names it
 # Review F1b: Networking's own fallback for "Not sent: ..." (Approvals keeps approvals_page.GENERIC_GATE).
-NOT_SENT_FALLBACK = "Sidedoor couldn't send this. Email support@yoursidedoor.com if you need it sent."
+NOT_SENT_FALLBACK = "Yoursidedoor couldn't send this. Email support@yoursidedoor.com if you need it sent."
 # Review F2: a reply retry_reply ended because it never arrived says "Did not go out".
 REPLY_DID_NOT_GO_OUT = ("REPLY_SEND_FAILED_AFTER_3_ATTEMPTS", "REPLY_NOT_DELIVERED_NO_MORE_SENDS")
 # Review L2 (owner-approved copy): the other two ways retry_reply ends a reply.
@@ -127,22 +129,23 @@ STATUS = {"closed": ("Closed", "muted"), "opted_out": ("Opted out", "muted"), "r
           "none": ("Nothing sent yet", "muted")}
 REFERRAL_WORDS = {"AGREED": ("Referral agreed", "success"), "DECLINED": ("Referral declined", "muted")}
 PURPOSE_WORDS = {"INVITE": "Invitation note", "INITIAL": "Message", "FIRST_MESSAGE": "First message",
-                 "FOLLOWUP": "Follow-up", "URGENT": "Follow-up", "REPLY": "Your reply"}
-SENDING_WORDS = "Sending… LinkedIn took the request; Sidedoor has not seen it arrive yet."
-UNCERTAIN_WORDS = "Sidedoor couldn't confirm this went out, and it won't send it again."
-CHECKING_SENT = "Checking whether this was sent. Sidedoor won't send it twice."   # approvals_page.CHECKING_SENT
+                 "FOLLOWUP": "Follow-up", "URGENT": "Follow-up", "REPLY": "Your reply",
+                 "NUDGE": "Follow-up"}   # E21, owner K2 a: a follow-up after they replied
+SENDING_WORDS = "Sending… LinkedIn took the request; Yoursidedoor has not seen it arrive yet."
+UNCERTAIN_WORDS = "Yoursidedoor couldn't confirm this went out, and it won't send it again."
+CHECKING_SENT = "Checking whether this was sent. Yoursidedoor won't send it twice."   # approvals_page.CHECKING_SENT
 # Check before resend ended without finding a start_chat's chat (owner pick, review Q1 a).
-UNCONFIRMED_FINAL_WORDS = "Couldn't confirm it went out. Check LinkedIn; Sidedoor won't resend it."
+UNCONFIRMED_FINAL_WORDS = "Couldn't confirm it went out. Check LinkedIn; Yoursidedoor won't resend it."
 # A CONFIRMED_NOT_SENT action stays on record, and research_workflow.prior_contact_record refuses anyone
 # with an outreach action, so Sidedoor never drafts this person again.
-NOT_SENT_WORDS = {"INVITE": "Did not go out: Sidedoor checked and the invitation never arrived. Sidedoor won't invite "
+NOT_SENT_WORDS = {"INVITE": "Did not go out: Yoursidedoor checked and the invitation never arrived. Yoursidedoor won't invite "
                             "them again on its own; you can connect with them on LinkedIn yourself.",
-                  None: "Did not go out: Sidedoor checked and the message never arrived. Sidedoor won't send it again "
+                  None: "Did not go out: Yoursidedoor checked and the message never arrived. Yoursidedoor won't send it again "
                         "on its own; you can write to them on LinkedIn yourself."}
 NOTED = {"1": ("success", "Marked done."), "0": ("success", "That note was already done.")}
 REOPENED = {"1": ("success", approvals.REOPENED_TEXT), "0": ("success", approvals.ALREADY_OPEN_TEXT),
             "opted-out": ("error", approvals.OPTED_OUT_TEXT)}
-BUSY = "Sidedoor is busy with another task. Try again in a moment."   # approvals_page.BUSY
+BUSY = "Yoursidedoor is busy with another task. Try again in a moment."   # approvals_page.BUSY
 
 
 def _object(text):
@@ -254,7 +257,7 @@ def people(reader):
             "SELECT identity,source,source_id,payload FROM engagement_events WHERE kind='outbound_observed'", (),
             "engagement_events"):
         payload = _object(text)
-        if payload is not None and payload.get("purpose") != "REPLY" and (source, source_id) not in reconciled:
+        if payload is not None and payload.get("purpose") not in RECEIPT_PURPOSES and (source, source_id) not in reconciled:
             if (person := get(identity)) is not None:
                 person.observed += 1
     import outreach
@@ -692,7 +695,7 @@ def conversation(reader, ids, actions):
         if payload is None:
             continue
         at = overview._utc(occurred_at)
-        if kind == "outbound_observed" and payload.get("purpose") != "REPLY":
+        if kind == "outbound_observed" and payload.get("purpose") not in RECEIPT_PURPOSES:
             observed.append((source, source_id, at, payload))
             continue
         item = {"at": at, "who": "them" if kind in ("inbound", "accepted", "opt_out") else "you", "text": None,
@@ -716,7 +719,7 @@ def conversation(reader, ids, actions):
                 purpose = payload.get("purpose") if isinstance(payload.get("purpose"), str) else action.get("purpose")
                 item["label"] = _word(PURPOSE_WORDS, purpose, "Message")
             else:
-                item["label"] = "Your reply"
+                item["label"] = _word(PURPOSE_WORDS, payload.get("purpose"), "Your reply")
             item.update(text=_message_text(payload, action), state="Sent", judge=judge(reader, sent["action_id"] if sent else None))
             if invitation and not item["text"]:
                 item["label"] = "Invitation (no note)"
@@ -874,8 +877,8 @@ def sequence_line(reader, contact, now, zone):
 # the 15-minute invitation tick at :02:30/:17:30/:32:30/:47:30, `scheduler_loop.INVITE_JOB`) at or after
 # the time pacing next allows an invitation (`pacing.check`, the sender's own rule). Nothing is promised
 # that is not computed.
-HELD_WORDS = {"Paused": "on hold while Sidedoor is paused",
-              "Not running": "goes out once Sidedoor is running again",
+HELD_WORDS = {"Paused": "on hold while Yoursidedoor is paused",
+              "Not running": "goes out once Yoursidedoor is running again",
               "Waiting to move your data": "goes out once your data has moved",
               "after today's research": "goes out after today's research"}
 

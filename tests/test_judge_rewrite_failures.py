@@ -122,14 +122,14 @@ class JudgeRewriteLifecycleTests(unittest.TestCase):
         self.assertEqual(spent, 7, "the rewrites share the check's 7 tries")
         self.assertEqual(self.rewrites, len(tasks) - 1)
         (item,) = self.failures(moment)
-        self.assertEqual(item["text"], "Sidedoor tried a few times, but its check kept rejecting the note to "
+        self.assertEqual(item["text"], "Yoursidedoor tried a few times, but its check kept rejecting the note to "
                                        "Mock Person (Mock Company), so it stopped trying. Nothing was sent.")
         # Owner, 2026-10-25: no number of tries on this item.
         self.assertEqual(item["count"], 1)
         self.assertTrue(all(reason["count"] == 1 for reason in item["reasons"]))
-        self.assertEqual(item["todo"], "Nothing you need to do. Sidedoor moves on to its other work.")
+        self.assertEqual(item["todo"], "Nothing you need to do. Yoursidedoor moves on to its other work.")
         self.assertEqual(item["reasons"][0]["code"], "AGENT_DECISION_NOT_READY")
-        self.assertEqual(item["reasons"][0]["words"], "Sidedoor's check rejected the note before it was sent.")
+        self.assertEqual(item["reasons"][0]["words"], "Yoursidedoor's check rejected the note before it was sent.")
         self.assertIsNone(item["reasons"][0]["where"])   # the headline already names the person
         self.assertIsNone(self.database.execute("SELECT 1 FROM outreach_actions").fetchone())
 
@@ -149,7 +149,7 @@ class JudgeRewriteLifecycleTests(unittest.TestCase):
 class JudgeWordsTests(unittest.TestCase):
     def test_the_code_has_plain_words(self):
         self.assertEqual(failures_page.cause_words("AGENT_DECISION_NOT_READY"),
-                         "Sidedoor's check rejected the note before it was sent.")
+                         "Yoursidedoor's check rejected the note before it was sent.")
 
 
 if __name__ == "__main__":

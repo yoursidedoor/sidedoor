@@ -24,6 +24,7 @@
   </ul>
   {% endif %}
   {% if c.hint %}<p class="access-hint muted">{{ c.hint }}</p>{% endif %}
+  {% if c.step_log_href %}<p class="access-step-log muted"><a href="{{ c.step_log_href }}">{{ s.step_log_label }}</a></p>{% endif %}
   {% if c.setting and s.setting_href %}<p class="access-setting muted">{% if s.setting_words %}{{ s.setting_words }} {% endif %}<a href="{{ s.setting_href }}">{{ s.setting_label }}</a></p>{% endif %}
   {# After Done an attended card offers nothing (`c.quiet`): no row of actions, so no space is kept for one. #}
   {% if not c.quiet %}<div class="approval-actions access-actions">

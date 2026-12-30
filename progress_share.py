@@ -27,10 +27,10 @@ SETTING = "share_progress"
 # L8: initial_sent sources of sends Sidedoor made itself (outreach.py, sequence.py, outreach_campaign.py).
 # Imported LinkedIn history is "linkedin-browser" (outreach_history_browser.py) and is not counted.
 SENT_SOURCES = ("unipile", "heyreach")
-LABEL = "Share anonymous progress counts with Your Sidedoor"
+LABEL = "Share anonymous progress counts with Yoursidedoor"
 # M3 (owner, 2026-11-12): the one line under the box on both pages, saying what the box adds to what
 # is sent (`milestones`: three first-reached days) and what it does not. Keep it true to `milestones`.
-HELP = ("Shares three dates only: the day you finished setup, the day Sidedoor wrote its first outreach "
+HELP = ("Shares three dates only: the day you finished setup, the day Yoursidedoor wrote its first outreach "
         "message and the day it sent its first one. Never your name, messages or job details.")
 
 

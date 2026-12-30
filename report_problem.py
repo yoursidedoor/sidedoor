@@ -47,7 +47,7 @@ _CODE = re.compile(r"[A-Za-z0-9_:.-]{1,64}")
 PERSONAL_KEYS = ("name", "email", "phone", "linkedin", "location", "address", "city", "zip", "postal",
                  "school", "title", "employer", "website", "github")
 COMMON_WORDS = {"the", "and", "for", "with", "not", "any", "all", "per", "via", "from", "your", "you", "are", "usa"}
-REFUSED = "Sidedoor couldn't build a safe summary right now. Try again in a minute."
+REFUSED = "Yoursidedoor couldn't build a safe summary right now. Try again in a minute."
 
 
 class Unsafe(Exception):
@@ -221,7 +221,7 @@ def setup_errors(state):
 
 def summary(version, label, checks, codes, personal=(), homes=(), hidden=None, resume=(), steps=()):
     """The text pasted into the issue. `steps`: `setup_errors`."""
-    out = ["Sidedoor diagnostic summary", "Version: %s" % version, "Platform: %s (%s)" % (label, platform.machine() or "unknown"), ""]
+    out = ["Yoursidedoor diagnostic summary", "Version: %s" % version, "Platform: %s (%s)" % (label, platform.machine() or "unknown"), ""]
     if hidden:
         out += [hidden, ""]
     else:

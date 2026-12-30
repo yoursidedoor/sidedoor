@@ -66,7 +66,7 @@ def _ensure(database):
 
 
 # K18: a sign-in wall on the candidate's own mailbox (K11, K17): the card's own words, less its full stop.
-MAILBOX_ACTION = "Sign in to %s in Sidedoor's browser. Do not apply again"
+MAILBOX_ACTION = "Sign in to %s in Yoursidedoor's browser. Do not apply again"
 
 
 def action(code, mailbox=None):

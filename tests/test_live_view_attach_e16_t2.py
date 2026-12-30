@@ -148,7 +148,7 @@ class AttachTest(lv.Case):
         ending = asyncio.create_task(view.end(live_view.DONE))
         self.assertTrue(await lv.until(lambda: socket.messages("ended"), 1.0))
         self.assertLess(time.monotonic() - started, 1.0)
-        self.assertEqual(socket.messages("ended")[0]["words"], "Done. Sidedoor carries on from here.")
+        self.assertEqual(socket.messages("ended")[0]["words"], "Done. Yoursidedoor carries on from here.")
         self.assertTrue((folder / form_check_hold.DONE_FILE).exists())         # the hold was told first
         await ending
         self.assertLess(time.monotonic() - started, 2.0)                       # and the press's own answer does not wait
@@ -175,7 +175,7 @@ class AttachTest(lv.Case):
         self.assertEqual(len(self.chrome.methods("Input.dispatchMouseEvent")), sent)
         self.assertEqual(self.chrome.methods("Input.dispatchKeyEvent"), [])
         self.assertEqual(view.last.reason, live_view.FINISHED)
-        self.assertEqual(socket.messages("ended")[0]["words"], "Done. Sidedoor carries on from here.")
+        self.assertEqual(socket.messages("ended")[0]["words"], "Done. Yoursidedoor carries on from here.")
         self.assertTrue(form_check_hold.user_done(folder))                     # the card says it is done
         self.assertFalse((folder / form_check_hold.DONE_FILE).exists())        # no hold is ended by it
         self.assertEqual(len(self.chrome.connections), 1)                      # the session's Chrome runs on
@@ -212,7 +212,7 @@ class AttachTest(lv.Case):
         await asyncio.to_thread(self.chrome.drop_clients)                  # the submit session ended
         self.assertTrue(await lv.until(lambda: view.session is None))
         self.assertEqual(view.last.reason, live_view.CLOSED)
-        self.assertEqual(view.last.words, "Sidedoor's browser closed.")      # the session is over: no "press again"
+        self.assertEqual(view.last.words, "Yoursidedoor's browser closed.")      # the session is over: no "press again"
         self.assertIn("Press", live_view.ended_words(live_view.CLOSED, "human_check"))   # an ordinary view: as before
         self.assertFalse((folder / form_check_hold.DONE_FILE).exists())
         self.assertEqual(view.guard_command.starts, 0)

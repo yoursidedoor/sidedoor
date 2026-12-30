@@ -49,7 +49,7 @@
 <h1 class="title">Applications</h1>
 {% set v = view %}
 {% set na = v.unavailable %}
-{% if v.unreadable %}<p class="note note-warning app-unreadable" role="status">Sidedoor couldn't read its records.</p>{% endif %}
+{% if v.unreadable %}<p class="note note-warning app-unreadable" role="status">Yoursidedoor couldn't read its records.</p>{% endif %}
 
 {% if tried and tried.text %}<p class="note note-{{ tried.tone }}" role="status">{{ tried.text }}</p>{% endif %}
 {% if v.job or v.detail_missing %}
@@ -128,7 +128,7 @@
 {% elif not v.list.jobs %}
 <div class="card empty app-empty">
   {% if v.counts != na and v.counts.all == 0 %}
-  <p>No applications yet. Sidedoor applies once research finds matching roles, usually within a day of starting.</p>
+  <p>No applications yet. Yoursidedoor applies once research finds matching roles, usually within a day of starting.</p>
   {% else %}
   <p>No applications here right now.{% if v.show != "all" or v.company or v.query %} <a href="/applications">See all applications</a>{% endif %}</p>
   {% endif %}

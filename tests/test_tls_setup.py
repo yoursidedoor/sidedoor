@@ -110,7 +110,7 @@ class DoctorLineTest(unittest.TestCase):
             raise text_model._transport_failure(CERT_FAILURE, None)
         line = doctor.check_secure_connection(online=True, check=check)
         self.assertEqual(line["status"], doctor.FAIL)
-        self.assertTrue(line["line"].startswith("Sidedoor can't make secure connections on this computer"))
+        self.assertTrue(line["line"].startswith("Yoursidedoor can't make secure connections on this computer"))
         self.assertEqual(line["detail"]["error_class"], "URLError")
         self.assertEqual(doctor.check_secure_connection(online=True, check=lambda: 200)["status"], doctor.OK)
 

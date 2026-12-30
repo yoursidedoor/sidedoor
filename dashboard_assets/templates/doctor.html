@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1 class="title">Checks</h1>
-<p class="muted">Every part Sidedoor needs, checked on this computer. No key or token is shown. To ask for help, copy the report into an email to support@yoursidedoor.com.</p>
+<p class="muted">Every part Yoursidedoor needs, checked on this computer. No key or token is shown. To ask for help, copy the report into an email to support@yoursidedoor.com.</p>
 <ul class="fail-list doctor-list">
   {% for c in checks %}
   <li class="card doctor-item doctor-{{ c.status | lower }}">

@@ -113,6 +113,9 @@ PRUNE_SECONDS = 90 * 86400         # owner, 2026-11-10: "pruned on the same 90 d
 CAPTURE_SECONDS = 15               # the guard's captures while a session runs
 LOCK_WAIT_SECONDS = 2
 CONFIG_KEY = "_application_site_session"   # worker config -> browser_runtime.guard_command (--site-session)
+# Owner's pick Y1, 2026-12-29: the other sites whose saved sessions the job's session also restores and captures
+# (the sites its sign-in steps signed in on, `access_step.signed_in_sites`), each exactly as CONFIG_KEY's site.
+ALSO_CONFIG_KEY = "_application_site_session_also"   # worker config -> guard_command (--site-session-also, repeated)
 # "the read, the submit", and the reads that confirm a sent application (verify, reconcile; owner's pick
 # S7 a, 2026-11-13): after the user's step on a confirming read's card, that read is tried again with the
 # session the step saved.

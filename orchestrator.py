@@ -935,6 +935,26 @@ def reply_execution_cycle(root, database, config):
     return {"state": executed["state"], "promotion": promoted, "execution": executed, "champion_handoffs": champions}
 
 
+def nudge_cycle(root, database, config, port=None):
+    """E21 (owner, 2026-12-28): follow-ups after the contact replied. The silence reviews the rule makes
+    due (nudge_review: the reply AI decides NUDGE, WAIT or END), then the NUDGE actions through the send
+    judge, the review hold and the port send (nudge_execution). Unipile installs only; off unless
+    config["nudge_execution"]["enabled"] is true. The port is made ready first, so a missing license or
+    sender is a hold before any model call."""
+    import nudge_execution
+    import nudge_review
+    if not nudge_review.enabled(config):
+        return {"state": "DISABLED"}
+    if not unipile_install(config):
+        return {"state": "NOT_USED", "reason": "NUDGES_NEED_THE_UNIPILE_INBOX"}
+    if config.get("outreach_actions_enabled") is not True or config.get("outreach_agent", {}).get("enabled") is not True:
+        return {"state": "DISABLED", "reason": "OUTREACH_DISABLED"}
+    port = unipile_ready(config, port)
+    reviews = nudge_review.cycle(root, database, config)
+    executed = nudge_execution.cycle(root, database, config, port=port)
+    return {"state": executed.get("state"), "reviews": reviews, "execution": executed}
+
+
 def agent_cycle(root, config, database):
     if config.get("agent_worker", {}).get("enabled") is not True:
         return {"state": "DISABLED", "external_writes": 0}
@@ -1050,6 +1070,8 @@ def _service_cycle_steps(root, config, database):
             lambda: reply_execution_cycle(root, database, config))
         result["due_followups"] = worker_step(database, parent_run_id, "guarded-due-followups",
             lambda: followup_execution_cycle(root, database, config))
+        result["conversation_nudges"] = worker_step(database, parent_run_id, "guarded-conversation-nudges",
+            lambda: nudge_cycle(root, database, config, **port()))
         result["reply_decisions"] = reporting.reply_decisions(database)
     # Applications run as their own job (owner, 2026-10-02: "Run applications as their own job,
     # like research, with its own schedule and lock"); see `applications_service`.

@@ -1227,7 +1227,7 @@ class Proxy:
                  piece_chars=None, site_session=None, saved_sign_in=None, create_account=None,
                  access_step=False, make_tab_details=None, single_sign_on=False, starter_pid=None, no_page_code=False,
                  start_url=None,
-                 reset_recorded=None):
+                 reset_recorded=None, site_sessions_also=()):
         self.operation = operation
         # The process that started this session and stops its Chrome at the end (browser_runtime.STARTER_VARIABLE,
         # which every engine passes on to this server; tests give it).
@@ -1267,6 +1267,9 @@ class Proxy:
         # E15.T4 (site_sessions.py): the site whose saved cookies are restored after `initialized` and
         # captured while the session runs. Only the guard's own calls carry them; none is ever logged.
         self.site_session = site_session
+        # Owner's pick Y1: the other sites whose saved sessions are restored and captured the same way (the sites
+        # the job's sign-in steps signed in on: a posting found on one site whose wall is on another).
+        self.site_sessions_also = [site for site in (site_sessions_also or ()) if site and site != site_session]
         self.site_captured_at = None
         self.offscreen = offscreen
         # Headless (owner, 2026-10-24, option A): given --headless-user-agent with --background-chrome the
@@ -2180,17 +2183,18 @@ class Proxy:
         with counts only; never raises, never stops the session."""
         if not self.site_session:
             return
-        try:
-            import site_sessions
-            done = site_sessions.restore(self.site_session, self.site_call)
-            self.site_captured_at = self.clock()
-            outcome = done.pop("outcome")
-            if outcome == "restored":
-                self.log(decision="SITE_SESSION_RESTORED", site=self.site_session, **done)
-            elif outcome != "none":   # the browser did not answer, an error, or the key cannot be read
-                self.log(decision="SITE_SESSION_RESTORE_FAILED", site=self.site_session, outcome=outcome, **done)
-        except Exception as error:
-            self.log(decision="SITE_SESSION_FAILED", step="restore", reason=type(error).__name__)
+        for site in [self.site_session, *self.site_sessions_also]:
+            try:
+                import site_sessions
+                done = site_sessions.restore(site, self.site_call)
+                self.site_captured_at = self.clock()
+                outcome = done.pop("outcome")
+                if outcome == "restored":
+                    self.log(decision="SITE_SESSION_RESTORED", site=site, **done)
+                elif outcome != "none":   # the browser did not answer, an error, or the key cannot be read
+                    self.log(decision="SITE_SESSION_RESTORE_FAILED", site=site, outcome=outcome, **done)
+            except Exception as error:
+                self.log(decision="SITE_SESSION_FAILED", step="restore", reason=type(error).__name__)
 
     def capture_site_session(self, final=False):
         """Before a forwarded call (at most every site_sessions.CAPTURE_SECONDS) and once when the
@@ -2206,9 +2210,10 @@ class Proxy:
             if not final and self.clock() - self.site_captured_at < site_sessions.CAPTURE_SECONDS:
                 return
             self.site_captured_at = self.clock()
-            sites = site_sessions.save(self.site_session, self.site_call, pending=True)
-            if sites:   # a capture that found nothing to keep is not recorded
-                self.log(decision="SITE_SESSION_CAPTURED", site=self.site_session, sites=sites, final=final)
+            for site in [self.site_session, *self.site_sessions_also]:
+                sites = site_sessions.save(site, self.site_call, pending=True)
+                if sites:   # a capture that found nothing to keep is not recorded
+                    self.log(decision="SITE_SESSION_CAPTURED", site=site, sites=sites, final=final)
         except Exception as error:
             self.log(decision="SITE_SESSION_FAILED", step="capture", reason=type(error).__name__)
 
@@ -2449,6 +2454,8 @@ def main(argv=None):
     parser.add_argument("--offscreen", action="store_true",
                         help="keep the session's Chrome windows minimized, and the front with the user's app")
     parser.add_argument("--site-session", help="the site (host) whose saved session is restored and captured")
+    parser.add_argument("--site-session-also", action="append", default=[],
+                        help="with --site-session: another site whose saved session is restored and captured (repeated)")
     parser.add_argument("--saved-sign-in", help="the site (host) whose saved sign-in the guard may type (E15.T7)")
     parser.add_argument("--reset-recorded", help="with --access-step: the email of Sidedoor's own recorded sign-up on the site")
     parser.add_argument("--no-page-code", action="store_true", help="the in-page code tool is neither listed nor run (Sidedoor's own steps)")
@@ -2475,7 +2482,9 @@ def main(argv=None):
                  site_session=options.site_session, saved_sign_in=options.saved_sign_in,
                  create_account=options.create_account, access_step=options.access_step,
                  reset_recorded=options.reset_recorded, no_page_code=options.no_page_code,
-                 single_sign_on=options.single_sign_on, start_url=options.start_url).run()
+                 single_sign_on=options.single_sign_on, start_url=options.start_url,
+                 site_sessions_also=[site for site in options.site_session_also
+                                     if __import__("site_sessions").SITE.fullmatch(site)]).run()
 
 
 if __name__ == "__main__":

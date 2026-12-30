@@ -88,7 +88,7 @@ TOKEN_FILE = "dashboard-token"
 MODE_ERROR = "Choose Automatic or Review."
 COOKIE = "sidedoor_session"
 PORT = paths.DASHBOARD_PORT   # 47823; another port only in a release check (C4, paths.RELEASE_CHECK_PORT_VARIABLE)
-PORT_IN_USE = "Port %d is in use by another program. Close it and open Sidedoor again." % PORT
+PORT_IN_USE = "Port %d is in use by another program. Close it and open Yoursidedoor again." % PORT
 PING_PATH = "/_sidedoor/ping"
 # `sidedoor doctor` (E4.T4, UD4) asks the open dashboard whether its scheduler loop runs: GET with a
 # fresh nonce; the answer is "running" or "stopped" plus the HMAC of nonce and state under the token.
@@ -146,7 +146,7 @@ def token(home=None):
 
 
 # Two of the layout's banners, here so the desktop notification (E15.T3, desktop_alerts) says the same words.
-SETUP_FILE_BANNER = {"tone": "error", "text": "Sidedoor couldn't read its setup file, so it can't save setup changes.",
+SETUP_FILE_BANNER = {"tone": "error", "text": "Yoursidedoor couldn't read its setup file, so it can't save setup changes.",
                      "action_label": "Reset setup file", "action_href": "/setup-file"}
 
 
@@ -211,7 +211,7 @@ def _refresh_page(url, text="", delay=0, link=None):
     less), so Back from a browser error page returns to Setup (review J2, K1)."""
     extra = '<p><a href="%s">%s</a></p>' % (html.escape(link[1]), html.escape(link[0])) if link else ""
     return HTMLResponse('<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" '
-                        'content="%d;url=%s"><title>Sidedoor</title></head><body><p>%s</p>%s</body></html>'
+                        'content="%d;url=%s"><title>Yoursidedoor</title></head><body><p>%s</p>%s</body></html>'
                         % (delay, html.escape(url), html.escape(text), extra))
 
 
@@ -321,7 +321,7 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
                 used_nonces.add(nonce)
                 started = await run_in_threadpool(scheduler_loop.start)
                 response = (PlainTextResponse("started") if started
-                            else _refuse(409, "This Sidedoor has no scheduler to start."))
+                            else _refuse(409, "This Yoursidedoor has no scheduler to start."))
         elif request.url.path == SCHEDULER_PATH and request.method == "GET":
             nonce = request.query_params.get("n", "")
             state = "running" if scheduler_loop.running() else "stopped"   # what setup_steps.scheduler_running reads
@@ -342,9 +342,9 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
                 response = RedirectResponse(request.url.path + ("?" + kept if kept else ""), status_code=303)
                 response.set_cookie(COOKIE, secret, max_age=COOKIE_MAX_AGE, httponly=True, samesite="strict", path="/")
             else:
-                response = _refuse(403, "This link is not valid. Open the dashboard from the link Sidedoor printed.")
+                response = _refuse(403, "This link is not valid. Open the dashboard from the link Yoursidedoor printed.")
         elif not hmac.compare_digest(request.cookies.get(COOKIE, "").encode(), secret.encode()):
-            response = _refuse(403, "Open the dashboard from the link Sidedoor printed.")
+            response = _refuse(403, "Open the dashboard from the link Yoursidedoor printed.")
         else:
             if request.method not in SAFE_METHODS:
                 desktop_alerts.user_acted(request.url.path)   # E15.T3: the line the user just changed is not notified
@@ -391,7 +391,7 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
         elif result and result.get("error"):
             message = result["error"]
         context.update(broken=broken, result=result, message=message or (
-            "Sidedoor could not read its setup file (%s)." % (setup_steps._home(home) / setup_steps.STATE_FILE)))
+            "Yoursidedoor could not read its setup file (%s)." % (setup_steps._home(home) / setup_steps.STATE_FILE)))
         return templates.TemplateResponse(request, "setup_file.html", context, status_code=status_code)
 
     @app.get("/setup-file")
@@ -422,9 +422,9 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
             banners.append(dict(SETUP_FILE_BANNER))
         email = state["steps"].get("email", {})
         if email.get("mismatch"):
-            banners.append({"tone": "error", "text": "Sidedoor's browser is signed in to a different mailbox. Sign in to %s "
-                            "in Sidedoor's browser." % state.get("locked_email", ""),
-                            "action_label": "Open Sidedoor's browser",
+            banners.append({"tone": "error", "text": "Yoursidedoor's browser is signed in to a different mailbox. Sign in to %s "
+                            "in Yoursidedoor's browser." % state.get("locked_email", ""),
+                            "action_label": "Open Yoursidedoor's browser",
                             # After setup is finished the fix lives in Settings, never back in Setup.
                             "action_href": "/settings#connections" if progress["finished"] else "/setup?open=8#step-8"})
         if progress["finished"]:
@@ -1492,7 +1492,7 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
                     setup_steps.record(home, "email", "failed", setup_steps.BUSY_LINE)
         elif action == "check":
             if not setup_steps.chrome_path():
-                setup_steps.record(home, "browser", "failed", "Sidedoor needs Google Chrome. Install it, then click Check again.")
+                setup_steps.record(home, "browser", "failed", "Yoursidedoor needs Google Chrome. Install it, then click Check again.")
             else:
                 setup_steps.record(home, "browser", "not_started", "Google Chrome is installed.")
         else:
@@ -1694,7 +1694,7 @@ def start_there(secret, port=PORT, timeout=5):
 
 def announce(url, open_browser):
     # Machine contract (E2.T6): the dashboard URL line `serve` announces; stays print.
-    print(f"Your Sidedoor dashboard: {url}", flush=True)
+    print(f"Yoursidedoor dashboard: {url}", flush=True)
     # On Linux webbrowser runs xdg-open with the URL in its argv, which other local users can read
     # in /proc/<pid>/cmdline, so the link is only printed there.
     if sys.platform.startswith("linux"):
@@ -1771,7 +1771,7 @@ def data_move_banner(home, error=None):
 
 
 WAITING_PAGE = ("<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"10\">"
-                "<title>Sidedoor</title></head><body style=\"font-family:sans-serif;max-width:40em;margin:4em auto\">"
+                "<title>Yoursidedoor</title></head><body style=\"font-family:sans-serif;max-width:40em;margin:4em auto\">"
                 "<h1>Moving your data</h1><p>Waiting for a running job to finish&hellip;</p><p>%s</p>"
                 "<p>This page refreshes by itself.</p></body></html>")
 
@@ -1825,7 +1825,7 @@ class WaitingPage:
                     used.add(nonce)
                     page.start_requested = True
                     return self._send(200, "started")
-                self._send(503, "Sidedoor is moving your data; try again in a minute.")
+                self._send(503, "Yoursidedoor is moving your data; try again in a minute.")
 
         class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
             daemon_threads = True
@@ -1903,13 +1903,13 @@ def _serve(open_browser, home, path, start, scheduler, tray=False, resume=False)
         listener = bind()
     except OSError:
         if running_here(secret):
-            print("Sidedoor's dashboard is already running.", flush=True)
+            print("Yoursidedoor's dashboard is already running.", flush=True)
             # A login-started launch (E5.T2) finding Sidedoor already open leaves it as it is: the
             # user opened it, or just ticked start at login in it (which launches the entry now).
             if login_item.started_at_login():
                 return 0
             if start and setup_steps.started(home) and not start_there(secret):
-                print("Could not start the scheduler of the Sidedoor already running.", file=sys.stderr, flush=True)
+                print("Could not start the scheduler of the Yoursidedoor already running.", file=sys.stderr, flush=True)
                 return 1
             announce(url, open_browser)
             return 0
@@ -1931,7 +1931,7 @@ def _serve(open_browser, home, path, start, scheduler, tray=False, resume=False)
     try:
         credentials.migrate(home_path, log=lambda line: print(line, file=sys.stderr, flush=True))
     except Exception as error:  # never stops the dashboard: the files stay and are read first
-        print("Sidedoor could not move its keys this start (%s); it tries again next start." % type(error).__name__,
+        print("Yoursidedoor could not move its keys this start (%s); it tries again next start." % type(error).__name__,
               file=sys.stderr, flush=True)
     if not paths.RELEASE_CHECK:   # C4/D2: a release check's copy never rewrites the user's login entry
         setup_steps.refresh_login_entry(home)  # a moved program, folder or Codex: rewrite the entry (E5.T2)
@@ -2102,7 +2102,7 @@ def run_with_tray(server, listener, icon, home):
         except Exception as error:
             tray_icon.write_state(home, "unavailable", "The tray icon could not start (%s: %s)."
                                   % (type(error).__name__, str(error)[:200]))
-            LOG.warning("Sidedoor runs without its tray icon (%s).", type(error).__name__)
+            LOG.warning("Yoursidedoor runs without its tray icon (%s).", type(error).__name__)
         finally:
             for number in previous:  # Python's own signal handling again (macOS: after the Mach hooks)
                 signal.signal(number, request_stop)

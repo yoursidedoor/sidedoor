@@ -1,7 +1,7 @@
 {# Settings > Connections > OpenRouter; swapped on its own (E6.T8 T6). #}
 <div class="connection" id="connection-openrouter"{% if oob %} hx-swap-oob="true"{% endif %}>
   <h3>OpenRouter</h3>
-  <p class="why">Sidedoor needs an OpenRouter key. It stays on this computer.</p>{# round 3 (11): as Setup #}
+  <p class="why">Yoursidedoor needs an OpenRouter key. It stays on this computer.</p>{# round 3 (11): as Setup #}
   {% set o = x.openrouter %}
   {% if x.keychain_notice %}<p class="note note-warning" role="status">{{ x.keychain_notice }}</p>{% endif %}
   {% if x.keychain_wait and x.keychain_wait != x.keychain_notice %}<p class="note note-warning" role="status">{{ x.keychain_wait }}</p>{% endif %}
@@ -19,7 +19,7 @@
     <label for="s-openrouter-key">OpenRouter key</label>
     <span class="secret"><input id="s-openrouter-key" type="password" name="key" value="{{ x.openrouter_box }}" autocomplete="off" spellcheck="false" required><button class="reveal" type="button" data-reveal="s-openrouter-key" aria-controls="s-openrouter-key" aria-label="Show key" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></span>
     {% if not x.keychain_wait %}<button class="button" type="submit">Save and test</button>{% endif %}
-    {% if x.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
+    {% if x.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Yoursidedoor's folder instead</button>{% endif %}
     <span class="htmx-indicator muted">Checking...</span>
   </form>
   {% endif %}

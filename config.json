@@ -69,7 +69,8 @@
     "PREPARE_CAMPAIGN",
     "FOLLOWUP",
     "REPLY",
-    "INVITE"
+    "INVITE",
+    "NUDGE"
   ],
   "outreach_agent": {
     "enabled": true,
@@ -90,6 +91,9 @@
   "engagement_page_size": 20,
   "sender_profile": null,
   "reply_execution": {
+    "enabled": true
+  },
+  "nudge_execution": {
     "enabled": true
   },
   "followup_execution": {

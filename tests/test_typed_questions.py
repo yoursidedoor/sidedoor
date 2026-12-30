@@ -194,7 +194,7 @@ class RefusedAnswer(upload.UploadFailureLimitTests):
         reader = overview_page.Reader(self.database)
         self.assertEqual(applications_page.closed_reason(reader, self.key, job["state"], job["blocker"]),
                          "The site's date field for \u201cGraduation date\u201d doesn't show whether it's day/month or "
-                         "month/day, so Sidedoor didn't guess and nothing was submitted. Apply by hand if you want this one.")
+                         "month/day, so Yoursidedoor didn't guess and nothing was submitted. Apply by hand if you want this one.")
 
 
 class ClosedReason(unittest.TestCase):

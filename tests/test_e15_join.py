@@ -281,7 +281,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.open_waits(), {self.key, held})  # nothing moves while the user is there
         # Done: saved, then released.
         ended = self.end_live("done")
-        self.assertEqual((ended["reason"], ended["words"]), ("done", "Done. Sidedoor carries on from here."))
+        self.assertEqual((ended["reason"], ended["words"]), ("done", "Done. Yoursidedoor carries on from here."))
         self.assertIsNone(self.view.session)
         self.assertTrue(site_sessions.has(SITE))
         entry = self.store()["sites"][SITE]
@@ -518,7 +518,7 @@ class Flow(unittest.TestCase):
         self.session(stop("AUTHENTICATION_REQUIRED"))
         self.step()
         job = self.app_job()                                   # after Done: what is true, never "Will try again automatically."
-        self.assertEqual((job["todo"], job["problem"]), ("Sidedoor tries this application on its next round.", None))
+        self.assertEqual((job["todo"], job["problem"]), ("Yoursidedoor tries this application on its next round.", None))
         self.assertNotIn("Will try again automatically", self.page("/applications?job=" + self.key))
         shown = [access_cards.RELEASED_ONE, access_cards.RELEASED_MANY, access_cards.REOPENED, access_cards.GONE,
                  live_view.GONE_WORDS, live_view.OVER_WORDS, *live_view.ENDED_WORDS.values(),
@@ -570,7 +570,7 @@ class Flow(unittest.TestCase):
         self.assertIn("Saved: Ask me each time.</p>", answer)
         self.assertEqual((self.app_job()["closed"], self.app_job()["try_again"]), (closed, "Try again"))
         self.assertNotIn("skips jobs", self.page("/applications?job=" + self.key))
-        self.assertIn("Reopened. Sidedoor reads the posting again on its next round.", self.post("/access/try-again", self.key))
+        self.assertIn("Reopened. Yoursidedoor reads the posting again on its next round.", self.post("/access/try-again", self.key))
         self.session(stop("AUTHENTICATION_REQUIRED"), self.key)
         self.assertIn(self.key, self.open_waits())
         self.assertEqual(self.waits()[-1]["reason"], "ASK_EACH_TIME")
@@ -612,7 +612,7 @@ class Flow(unittest.TestCase):
         for at in ("overview", "approvals"):
             section = self.page("/access/section?at=%s&ended=done" % at)
             self.assertEqual(self.cards(section), [])
-            self.assertIn('role="status">Done. Sidedoor carries on from here.</p>', section)
+            self.assertIn('role="status">Done. Yoursidedoor carries on from here.</p>', section)
             self.assertNotIn("sign-in or human check to do", section)
         self.assertIn("Nothing needs you right now.", self.page("/access/section?at=overview"))
         self.assertNotIn("carries on", self.page("/access/section?at=approvals&ended=<b>x</b>"))   # only the server's own sentence
@@ -678,7 +678,7 @@ class Flow(unittest.TestCase):
                              [("div" if section_id == "overview-needs" else "section", section_id)], path)
             page.swap(page.target_of(holder), "outerHTML", redraw)
             self.assertEqual([page.text(card) for card in page.all("article")], heads)   # nothing was done: the same three cards
-            self.assertIn("Done. Sidedoor carries on from here.", page.source)
+            self.assertIn("Done. Yoursidedoor carries on from here.", page.source)
             self.assertIsNotNone(page.by_id(section_id))
             self.view.withdraw(target_id)
         # A press that cannot start (the step is gone): its sentence also stays inside the card.
@@ -879,7 +879,7 @@ class Flow(unittest.TestCase):
                 self.assertIn("You can also apply yourself.", card)
                 self.assertIn(">Open the posting</a>", card)
                 self.assertIn(">Abandon</button>", card)
-        self.assertIn("This step can't be done inside Sidedoor on this computer yet.", self.post("/access/step", self.key))
+        self.assertIn("This step can't be done inside Yoursidedoor on this computer yet.", self.post("/access/step", self.key))
         self.assertEqual(self.view.targets, {})
 
     def test_the_page_opened_is_the_jobs_own_never_what_a_session_reported(self):
@@ -1240,7 +1240,7 @@ class Flow(unittest.TestCase):
         self.assertEqual({name for name, body in text.items() if pattern.search(body)}, set())
         queued = applications_page._what_to_do({"state": "QUEUED", "blocker": None, "next_at": None, "job_key": "k"},
                                                "Co", None, False, False, str)
-        self.assertEqual(queued[0], "Sidedoor reads the posting on its next round.")
+        self.assertEqual(queued[0], "Yoursidedoor reads the posting on its next round.")
 
     def test_d11_a_stale_press_on_a_passkey_card_says_the_passkey_sentence(self):
         self.session(stop("AUTHENTICATION_REQUIRED", PASSKEY_WALL))
@@ -1536,10 +1536,10 @@ class Flow(unittest.TestCase):
         for supported in (True, False):
             self.supported = supported
             card = self.cards(self.page("/approvals"))[0]
-            self.assertIn("Closes on Sidedoor's next round.", card)
+            self.assertIn("Closes on Yoursidedoor's next round.", card)
             for wrong in ("Waits for you until", "unless you abandon", "yesterday"):
                 self.assertNotIn(wrong, card + self.app_job()["todo"])
-            self.assertEqual(self.app_job()["todo"], ASK_WORDS + " Closes on Sidedoor's next round.")
+            self.assertEqual(self.app_job()["todo"], ASK_WORDS + " Closes on Yoursidedoor's next round.")
         self.now = desktop_adapter.later(self.now, 60)
         with self.database:                                    # and the next round does close it
             self.assertEqual(access_outcomes.expire(self.database, applications.stamp()), [self.key])

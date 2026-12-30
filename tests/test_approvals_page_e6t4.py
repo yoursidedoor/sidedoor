@@ -327,7 +327,7 @@ class MessagesWaiting(PageBase):
             self.db.execute("INSERT INTO notification_outbox(event_key,message,state,delivery,updated_at) VALUES (?,?,?,?,?)",
                             ("other", "Sent by Telegram.", "DELIVERED", json.dumps({"provider": "telegram"}), NOW.isoformat()))
         page = self.page()
-        self.assertIn("A site asked for a human check (a CAPTCHA) while Sidedoor was applying.", page)
+        self.assertIn("A site asked for a human check (a CAPTCHA) while Yoursidedoor was applying.", page)
         self.assertNotIn("Sent by Telegram.", page)
 
     def test_a1_notices_read_in_plain_words_with_a_link(self):
@@ -359,7 +359,7 @@ class MessagesWaiting(PageBase):
         notices = page.split('id="notices"')[1].split("</section>")[0]
         self.assertIn("Nimbus Labs (Platform Engineer): The application site asked for a sign-in.", notices)
         self.assertIn("Nimbus Labs (Platform Engineer): Application submitted and confirmed.", notices)
-        self.assertIn("Nimbus Labs (Platform Engineer): A site asked for a human check (a CAPTCHA) while Sidedoor was applying.", notices)
+        self.assertIn("Nimbus Labs (Platform Engineer): A site asked for a human check (a CAPTCHA) while Yoursidedoor was applying.", notices)
         self.assertIn("Daily summary for Oct 21: 1 application submitted, 16 new jobs found, 0 invitations sent, "
                       "0 messages received.", notices)
         self.assertIn('<a href="/">See Overview</a>', notices)
@@ -431,11 +431,11 @@ class MessagesWaiting(PageBase):
     # Owner-approved copy, 2026-11-06.
     def test_refused_temporary_read_failure_says_it_retries(self):
         card = self.refused_card(["INSPECTION_RETRY_WAIT"], "UnipileHTTPError: HTTP_502: bad gateway")
-        self.assertIn("LinkedIn didn't respond. Sidedoor will try again automatically.", card)
+        self.assertIn("LinkedIn didn't respond. Yoursidedoor will try again automatically.", card)
 
     def test_refused_session_or_setup_hold_says_reconnect(self):
         card = self.refused_card(["INSPECTION_RETRY_WAIT"], "LINKEDIN_NOT_CONNECTED")
-        self.assertIn("Reconnect LinkedIn in Settings. Sidedoor sends it after that.", card)
+        self.assertIn("Reconnect LinkedIn in Settings. Yoursidedoor sends it after that.", card)
         self.assertNotIn("didn't respond", card)
 
     def test_refused_license_hold_says_license_and_linkedin_hold_says_reconnect(self):
@@ -443,8 +443,8 @@ class MessagesWaiting(PageBase):
         for error, line, other in (("LICENSE_REQUIRED", "Your license needs attention. Open Settings, then License.", "Reconnect LinkedIn"),
                                    ("LICENSE_INVALID", "Your license needs attention. Open Settings, then License.", "Reconnect LinkedIn"),
                                    ("LICENSE_HOLD", "Your license needs attention. Open Settings, then License.", "Reconnect LinkedIn"),
-                                   ("LINKEDIN_NOT_CONNECTED", "Reconnect LinkedIn in Settings. Sidedoor sends it after that.", "license"),
-                                   ("SENDER_NOT_CONFIGURED", "Reconnect LinkedIn in Settings. Sidedoor sends it after that.", "license")):
+                                   ("LINKEDIN_NOT_CONNECTED", "Reconnect LinkedIn in Settings. Yoursidedoor sends it after that.", "license"),
+                                   ("SENDER_NOT_CONFIGURED", "Reconnect LinkedIn in Settings. Yoursidedoor sends it after that.", "license")):
             with self.db:
                 self.db.execute("UPDATE outreach_read_retries SET last_error=? WHERE action_id='invite-k'", (error,))
             card = self.card(self.page(), "invite-k")
@@ -453,24 +453,24 @@ class MessagesWaiting(PageBase):
 
     def test_refused_session_invalid_and_sender_not_ready_say_reconnect(self):
         card = self.refused_card(["INSPECTION_INVALID_PROOF", "SENDER_READY_MISSING"], "SessionInvalid: HTTP_401")
-        self.assertIn("Reconnect LinkedIn in Settings. Sidedoor sends it after that.", card)
+        self.assertIn("Reconnect LinkedIn in Settings. Yoursidedoor sends it after that.", card)
         self.assertNotIn("couldn't send", card)
 
     def test_refused_heyreach_sender_not_ready_says_reconnect(self):
         card = self.refused_card(["SENDER_NOT_READY"])
-        self.assertIn("Reconnect LinkedIn in Settings. Sidedoor sends it after that.", card)
+        self.assertIn("Reconnect LinkedIn in Settings. Yoursidedoor sends it after that.", card)
 
     def test_refused_unknown_send_result_says_it_is_checking(self):
         card = self.refused_card(["UNRESOLVED_ACTION_NO_RETRY"])
-        self.assertIn("Checking whether this was sent. Sidedoor won't send it twice.", card)
+        self.assertIn("Checking whether this was sent. Yoursidedoor won't send it twice.", card)
 
     def test_refused_unknown_code_falls_back_without_promising_a_retry(self):
         card = self.refused_card(["SOMETHING_NEW"])
-        self.assertIn("Sidedoor couldn't send this. Dismiss it, or email support@yoursidedoor.com.", card)
+        self.assertIn("Yoursidedoor couldn't send this. Dismiss it, or email support@yoursidedoor.com.", card)
         self.assertNotIn("again", card)
         page = self.page()
         self.assertIn("Not sent yet.</h2>", page)
-        self.assertIn("You approved these. Sidedoor hasn't sent them yet.", page)
+        self.assertIn("You approved these. Yoursidedoor hasn't sent them yet.", page)
 
     def test_d3_an_unapproved_blocked_message_is_not_listed(self):
         action = invite("invite-l", "lou", note(100))

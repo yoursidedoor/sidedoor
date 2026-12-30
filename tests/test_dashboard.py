@@ -228,7 +228,7 @@ class DashboardTest(unittest.TestCase):
     def test_port_held_by_another_program_is_a_plain_error(self):
         status, opened, text = self.serve("darwin", bound=False, ours=False)
         self.assertEqual((status, opened), (1, False))
-        self.assertIn("Port 47823 is in use by another program. Close it and open Sidedoor again.", text)
+        self.assertIn("Port 47823 is in use by another program. Close it and open Yoursidedoor again.", text)
         self.assertNotIn("?t=", text)
 
     def test_bind_refuses_beside_another_programs_wildcard_listener(self):

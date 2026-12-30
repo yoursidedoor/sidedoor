@@ -47,7 +47,7 @@ RECENT_DAYS = 30
 UNKNOWN_SITE = "Site not recorded"
 # Bucket key -> the plain label shown (page, doctor, Report a problem). No codes, no jargon.
 MET_LABEL = "Times a site asked"
-BUCKETS = (("sidedoor", "Sidedoor handled"),
+BUCKETS = (("sidedoor", "Yoursidedoor handled"),
            ("you", "You handled"),
            ("waiting", "Still waiting for you"),
            ("closed_7_days", "Closed after 7 days"),
@@ -55,7 +55,7 @@ BUCKETS = (("sidedoor", "Sidedoor handled"),
            ("skipped", "Skipped by your setting"),
            ("posting_closed", "Posting closed first"),
            ("other", "Ended another way"))
-COULD_NOT_SHOW_LABEL = "Times Sidedoor could not show you the step"
+COULD_NOT_SHOW_LABEL = "Times Yoursidedoor could not show you the step"
 NONE_YET = "No site has asked for a sign-in or a check yet."
 USER_OUTCOME = "released"   # what `access_outcomes.resume` writes (`_release`'s default outcome)
 # Seam 1a: the outcome values a row gets when Sidedoor itself got a waiting job through (a saved

@@ -28,14 +28,14 @@ WAIT_SECONDS = WAIT_DAYS * 86400
 # PASSKEY; SIGN_IN is what an account wall is once the access step exists, and stays readable on rows
 # written before the setting. The rest are the extension points the later stages and T8 fill.
 MAILBOX = "MAILBOX_SIGN_IN"
-MAILBOX_WORDS = "Sign in to %s in Sidedoor's browser."
+MAILBOX_WORDS = "Sign in to %s in Yoursidedoor's browser."
 # K7: the mailbox asked for a second step (a code or a "verify it's you" check) on the candidate's account.
-MAILBOX_CHECK_WORDS = "Finish signing in to %s in Sidedoor's browser."
+MAILBOX_CHECK_WORDS = "Finish signing in to %s in Yoursidedoor's browser."
 WAIT_REASONS = {
     "SIGN_IN": "The site needs you to sign in.",
     "HUMAN_CHECK": "The site needs a human check.",
     "ACCOUNT_EXISTS": "You already have an account on this site. Sign in once.",
-    "CODE_UNREADABLE": "The site sent a sign-in code Sidedoor cannot read. Sign in once.",
+    "CODE_UNREADABLE": "The site sent a sign-in code Yoursidedoor cannot read. Sign in once.",
     "SIGN_UP_FAILED": "The site did not accept a new account. Sign in or create it yourself.",
     "CONFIRMATION_EMAIL_MISSING": "The site's confirmation email did not arrive. Confirm it yourself.",
     # E15.T8 (owner, 2026-11-13, H12 A): the site was asked to email a sign-in link or code and none came.
@@ -45,7 +45,7 @@ WAIT_REASONS = {
     # E15.T8: a password was typed into the sign-up and its outcome is not known (never "the site refused").
     "SIGN_UP_UNCONFIRMED": "Your account on this site may or may not exist. Sign in once, or reset the password on the site.",
     "SSO_SCOPE": "Signing in with Google asks for more than your name and email. Approve it yourself or abandon.",
-    "STEP_NOT_SHOWN": "Sidedoor could not show you the sign-in step. Apply yourself if you want this job.",
+    "STEP_NOT_SHOWN": "Yoursidedoor could not show you the sign-in step. Apply yourself if you want this job.",
     # The site's own profile, required before the application can be reached (owner, 2026-11-14).
     # Owner, 2026-11-14 ("No. The AI completes the Profile based on the info it has about the user"): with
     # "Sign in and create accounts for me" the user is never told to complete a site's profile, and a field
@@ -61,7 +61,7 @@ WAIT_REASONS = {
     # K1 (owner's pick K1 a): an email application's session found the candidate's own mailbox not signed
     # in to Sidedoor's browser. Never Sidedoor's own step (it never signs in to the user's mailbox); the
     # card names the address (`mailbox_words`); these words only where the address is not on record.
-    MAILBOX: "Sign in to your application email in Sidedoor's browser.",
+    MAILBOX: "Sign in to your application email in Yoursidedoor's browser.",
 }
 # The session stop codes this task handles, each mapped to its wait reason.
 WALL_REASONS = {"AUTHENTICATION_REQUIRED": "SIGN_IN", "MFA_REQUIRED": "SIGN_IN", "CAPTCHA_REQUIRED": "HUMAN_CHECK"}
@@ -102,15 +102,15 @@ def skip_saved_words(report):
 ACCOUNT_SETTING_LABELS = {SIGN_IN_FOR_ME: "Sign in and create accounts for me", ASK: "Ask me each time",
                           SKIP: "Skip jobs that need an account"}
 UNREADABLE = "UNREADABLE"   # `install_account_setting`: the database could not be read right now
-UNREADABLE_WORDS = "Sidedoor couldn't read this setting just now. Reload the page in a moment."
-NOT_CHOSEN_WORDS = "Not chosen yet. Until you choose, Sidedoor asks you each time."
+UNREADABLE_WORDS = "Yoursidedoor couldn't read this setting just now. Reload the page in a moment."
+NOT_CHOSEN_WORDS = "Not chosen yet. Until you choose, Yoursidedoor asks you each time."
 # One line under the choices while "Sign in and create accounts for me" is offered (design: "A line explains
 # that passwords are kept encrypted on the computer and listed under Saved sign-ins"; consent to terms said plainly).
 # Owner's wording rule (2026-11-13): what is true and what the user must know, nothing about how it works.
 ACCOUNT_SETTING_NOTE = "The first choice accepts each site's terms for you. Passwords stay on this computer."
 SETTING_TABLE = "application_account_setting"
 SETTING_RELEASED = "setting_changed"   # the outcome of a wait released because the setting changed
-SETTING_RELEASED_WORDS = "Your setting changed. Sidedoor tries this application on its next round."
+SETTING_RELEASED_WORDS = "Your setting changed. Yoursidedoor tries this application on its next round."
 
 # What the session that met an account wall reports about it, inside its blocked result (`wall`):
 # structured values only, cleaned by `clean_description`. Python compares these and never page text.
@@ -133,7 +133,7 @@ SINGLE_SIGN_ON_STOPS = ("NOT_OFFERED", "PASSWORD", "SECOND_STEP", "SITE_NOT_SIGN
 # Every way a wait closes, each with the job's blocker code and its plain words.
 CLOSE_REASONS = {
     "ABANDONED": ("ACCESS_ABANDONED_BY_YOU", "You abandoned this application."),
-    "WAITED_7_DAYS": ("ACCESS_WAITED_7_DAYS", "Sidedoor waited 7 days for you and closed this application."),
+    "WAITED_7_DAYS": ("ACCESS_WAITED_7_DAYS", "Yoursidedoor waited 7 days for you and closed this application."),
     # Past tense, true whatever the setting says now (owner, 2026-11-12, F4).
     "SKIPPED": ("ACCESS_SKIPPED_BY_SETTING", "Closed by your setting."),
     "POSTING_CLOSED": ("ACCESS_POSTING_CLOSED", "The posting closed while this application waited for you."),
@@ -150,7 +150,7 @@ PLAIN_CLOSE_REASONS = {
     # A read stopped on a code Python has no rule for and the AI marked the stop final (its structured
     # `final` true, owner's pick Z1 a, 2026-11-14): closed at once. The AI's own sentence is kept in the
     # close's event for the record only; these words are all the page shows (owner's pick Y2 b).
-    "FINAL_STOP": ("POSTING_CANNOT_TAKE_APPLICATION", "Sidedoor's AI found this posting cannot take your application."),
+    "FINAL_STOP": ("POSTING_CANNOT_TAKE_APPLICATION", "Yoursidedoor's AI found this posting cannot take your application."),
     # The submit session, before Submit, found the site saying this candidate already applied (owner's
     # pick Y1 a, 2026-11-14): closed at once, with no retry and no Try again (`NO_TRY_AGAIN_CLOSE_CODES`).
     # Never SUBMITTED and no receipt: Sidedoor saw the site's statement, not a submission.
@@ -178,7 +178,7 @@ def held_words(reason):
 # A job released from a host hold had no problem: what its page says until its session starts.
 # A job held behind another job's profile step or open profile questions on its site: nobody is asked to sign in.
 PROFILE_HELD_WORDS = "Waiting for another application on this site."
-HOST_RELEASED_WORDS = "Sidedoor tries this application on its next round."
+HOST_RELEASED_WORDS = "Yoursidedoor tries this application on its next round."
 JOB_FINISHED = "job_finished"     # the outcome of a wait whose job reached a final state another way
 CLOSED_EVENT = "ACCESS_WAIT_CLOSED"
 TABLE = "application_access_waits"
@@ -200,6 +200,9 @@ def initialize(database):
     # E16.T2: what is known about a human-check wait's check (`check_of`); older rows read as "nothing known".
     if "human_check" not in {row[1] for row in database.execute(f"PRAGMA table_info({TABLE})")}:
         database.execute(f"ALTER TABLE {TABLE} ADD COLUMN human_check TEXT")
+    # S1 a (2026-12-29): the page the wall was met on, where it is known; older rows read as "not known".
+    if "origin" not in {row[1] for row in database.execute(f"PRAGMA table_info({TABLE})")}:
+        database.execute(f"ALTER TABLE {TABLE} ADD COLUMN origin TEXT")
     _initialize_setting(database)
     import access_step   # E15.T8: the steps Sidedoor takes itself under "Sign in and create accounts for me"
     access_step.initialize(database)
@@ -372,7 +375,7 @@ def set_install_account_setting(value, *, root, now=None, report=None):
 # The release banner (E15.T10, R15): one banner for an install that finished Setup before the question
 # was in it. The owner's sentence is "New: Sidedoor can sign in to job sites for you. Choose how.";
 # its last two words are the link to the setting.
-BANNER_TEXT = "New: Sidedoor can sign in to job sites for you."
+BANNER_TEXT = "New: Yoursidedoor can sign in to job sites for you."
 BANNER_ACTION = "Choose how"
 BANNER_HREF = "/settings#account-setting"
 BANNER_DISMISS = "/account-banner/dismiss"
@@ -412,6 +415,24 @@ def origin_of(url):
         return None
 
 
+PAGE_LIMIT = 2000   # characters of a page address kept (`page_of`)
+
+
+def page_of(url):
+    """scheme://host[:port]/path of a page address (owner's pick Q2, 2026-12-29: a Workday tenant's path is
+    where its sign-in starts), lower-case host, WITHOUT query string or fragment (they may carry tokens);
+    the bare origin when it has no path. None for anything that is not a web page."""
+    origin = origin_of(url)
+    if not origin:
+        return None
+    try:
+        path = urllib.parse.urlsplit(url).path or ""
+    except ValueError:
+        return origin
+    page = origin + (path if path not in ("", "/") else "")
+    return page if len(page) <= PAGE_LIMIT and not any(mark.isspace() for mark in page) else origin
+
+
 def clean_description(value):
     """The model's wall description fitted to its contract: only the known keys, a wrong type or an
     unknown value dropped to None (second_step: UNKNOWN), never an error. None when it is not an
@@ -430,6 +451,17 @@ def clean_description(value):
         cleaned["single_sign_on"] = stopped
     cleaned["signed_in_as"] = (shown.strip() if isinstance(shown, str) and 3 <= len(shown.strip()) <= 254
                                and "@" in shown and not any(mark.isspace() for mark in shown.strip()) else None)
+    # Owner's pick Q5, 2026-12-29: the address of the site whose account the application needs (the
+    # employer's or its job system's, never a shared sign-in provider's), as the session AI judged it. Data:
+    # only its shape is checked (a web page, as `page_of`); absent unless reported.
+    account = page_of(value.get("account_site")) if isinstance(value.get("account_site"), str) else None
+    if account:
+        cleaned["account_site"] = account
+    # Owner's pick P1: true when the last page shown belongs to a separate sign-in service (a single sign-on or
+    # identity provider) rather than the site the application is on. Only then is account_site used for the
+    # wall's site (`wall_site`). Absent unless reported as a boolean.
+    if isinstance(value.get("last_page_is_sign_in_service"), bool):
+        cleaned["last_page_is_sign_in_service"] = value["last_page_is_sign_in_service"]
     return cleaned
 
 
@@ -582,6 +614,58 @@ def host_of(job):
     except (TypeError, ValueError, AttributeError):
         url = None
     return site(urllib.parse.urlsplit(url).hostname) if isinstance(url, str) else None
+
+
+def observed_site(result):
+    """(site, origin) of the page a session last showed (`observed_origin`, written by
+    `application_browser.normalize` for a sign-in wall), or (None, None)."""
+    origin = origin_of(result.get("observed_origin")) if isinstance(result, dict) else None
+    if not origin:
+        return None, None
+    # Q2: the full page (no query or fragment) where it is known and on the same origin, else the origin.
+    page = page_of(result.get("observed_page")) if isinstance(result.get("observed_page"), str) else None
+    return site(urllib.parse.urlsplit(origin).hostname), (page if page and origin_of(page) == origin else origin)
+
+
+def account_site(result):
+    """(site, page) of the site whose account the session said the application needs (`wall.account_site`,
+    owner's pick Q5), or (None, None). Only when the session also said its last page belongs to a separate
+    sign-in service (`wall.last_page_is_sign_in_service` exactly true, owner's pick P1): otherwise the last
+    page is the wall's own site and wins (an employer's home page reported beside its Workday wall)."""
+    stop = result.get("blocked") if isinstance(result, dict) else None
+    wall = clean_description(stop.get("wall")) if isinstance(stop, dict) else None
+    page = (wall or {}).get("account_site") if (wall or {}).get("last_page_is_sign_in_service") is True else None
+    return (site(urllib.parse.urlsplit(page).hostname), page) if page else (None, None)
+
+
+def met_site(result):
+    """The site where a session met its wall: the account site it reported, when its last page was a sign-in
+    service (Q5, P1: `account_site`), else the site of its last page (`observed_site`), else None."""
+    return account_site(result)[0] or observed_site(result)[0]
+
+
+def wall_site(database, job, result=None):
+    """(site, origin) where the wall a session stopped on was met (owner's pick S1 a, 2026-12-29: the job
+    found on LinkedIn whose Apply led to the employer's Workday met its wall there, not on LinkedIn). The
+    site of the page the session last showed (`observed_site`); for the ending of Sidedoor's own step,
+    which shows no page of its own (`access_step.stop_result`), that step's site and start page
+    (`access_step.ended_step`); the posting's host (`host_of`, origin None) only when neither is recorded.
+    The site Sidedoor's step signs in on and the host a wait is kept under, so every reader of either
+    (the host rule, the step's records, the cards) sees the one site."""
+    # Q5, P1: when the session's last page was a separate sign-in service, the account site it reported
+    # (`account_site`); its start page is the last page shown when that was on the same site.
+    claimed, page = account_site(result)
+    seen, shown = observed_site(result)
+    if claimed:
+        return claimed, (shown if seen == claimed else page)
+    found, origin = seen, shown
+    if found:
+        return found, origin
+    import access_step
+    step = access_step.ended_step(database, job["job_key"], result)
+    if step is not None and site(step["site"]):
+        return site(step["site"]), step.get("origin")
+    return host_of(job), None
 
 
 def site(host):
@@ -774,7 +858,7 @@ def _end(database, wait, state, outcome, now):
 
 
 def record(database, job, code, now, reason=None, source="session", config=None, deadline=None, since=None, notice=None,
-           result=None, mailbox=None):
+           result=None, mailbox=None, wall=None):
     """A wall stopped a session (or `wait_on_host` found the host already waiting): the job waits on
     the user for WAIT_DAYS, or, for an account wall under the "Skip" setting, closes at once. Call
     inside a transaction. `result` is the session's result, for its wall description.
@@ -783,7 +867,8 @@ def record(database, job, code, now, reason=None, source="session", config=None,
     An account wall a session met (E15.T6 stage 1; decided by the setting and the description's
     structured values only): Skip closes it (owner's pick R4 b: account walls only, a human check
     always waits); a site that signs in only with a passkey waits as PASSKEY (R8 b); otherwise, while
-    Sidedoor asks (`effective_setting`), it waits as ASK_EACH_TIME."""
+    Sidedoor asks (`effective_setting`), it waits as ASK_EACH_TIME. `wall`: (site, origin) where the wall was
+    met, when the caller already knows it (sign-in recovery's card, `access_recovery`); else `wall_site`."""
     import applications
     _lock(database)
     if _finished(database, job["job_key"]):
@@ -793,6 +878,9 @@ def record(database, job, code, now, reason=None, source="session", config=None,
     since = since or now   # when the wall was met; a result read late still counts its 7 days from then
     described = None
     host = None
+    # S1 a: the site where the wall was met (a job held behind a site keeps its posting's host: that is the
+    # site it was held on, `wait_on_host`). The mailbox (K1, below) has its own.
+    wall, origin = (host_of(job), None) if source.startswith("host:") else wall or wall_site(database, job, result)
     if mailbox and WALL_REASONS.get(code) == "SIGN_IN" and not source.startswith("host:"):
         # K1: the wall is the candidate's own mailbox (an email application), not the posting's site:
         # the user's sign-in whatever the account setting (Sidedoor's own step and Skip are for job sites).
@@ -807,14 +895,15 @@ def record(database, job, code, now, reason=None, source="session", config=None,
         reason = ("PASSKEY" if described and described["second_step"] == "PASSKEY"
                   else "PROFILE_REQUIRED" if profile
                   else "ASK_EACH_TIME" if setting == ASK else "SIGN_IN")
-        if setting == SKIP and not profile and _skip(database, job, code, reason, now, source, since, described):
+        if setting == SKIP and not profile and _skip(database, job, code, reason, now, source, since, described,
+                                                     host=wall, origin=origin):
             return CLOSED
         if setting == SIGN_IN_FOR_ME and reason in ("SIGN_IN", "PROFILE_REQUIRED") and source == "session" \
                 and open_wait(database, job["job_key"]) is None:
             # E15.T8: Sidedoor's own step first (one per job and site until something changes); the job
             # goes on without a wait, or the step's outcome is the reason it now waits on the user.
             import access_step
-            verdict, reason = access_step.on_wall(database, job, code, now, profile=profile)
+            verdict, reason = access_step.on_wall(database, job, code, now, profile=profile, site=wall, origin=origin)
             if verdict in (access_step.PLANNED, access_step.ASKED):
                 return verdict   # a step is planned, or the user was asked on Approvals: no wait, no card
     reason = reason or WALL_REASONS.get(code, "SIGN_IN")
@@ -829,7 +918,7 @@ def record(database, job, code, now, reason=None, source="session", config=None,
         (form_check_hold.TIMED_OUT_WORDS if known and known.get("timed_out")
          else mailbox_words({"reason": reason, "wall": code, "description": json.dumps(described)}) if reason == MAILBOX
          else WAIT_REASONS.get(reason, WAIT_REASONS["SIGN_IN"]))
-        + " Sidedoor waits %d days, then closes this application." % WAIT_DAYS)
+        + " Yoursidedoor waits %d days, then closes this application." % WAIT_DAYS)
     # Route ORDINARY as today (the dashboard's words and counts are unchanged until the Needs you
     # cards, T2); `process` starts nothing for a job with an open wait. The hold comes first: a
     # refused hold (the job already reached a final state) leaves no waiting row behind.
@@ -847,22 +936,25 @@ def record(database, job, code, now, reason=None, source="session", config=None,
         return None
     if current is None:
         # A repeated wall on one job after a release brings the hold back: a new row, never a close.
-        _insert(database, job, code, reason, source, since, deadline, now, described, known, host=host)
+        _insert(database, job, code, reason, source, since, deadline, now, described, known, host=host or wall,
+                origin=None if host else origin)
         applications.event(database, job["job_key"], RECORDED_EVENT,
                            {"wall": code, "reason": reason, "source": source, "since": since, "deadline": deadline}, now)
     return WAITING
 
 
-def _insert(database, job, code, reason, source, since, deadline, now, described=None, known=None, host=None):
+def _insert(database, job, code, reason, source, since, deadline, now, described=None, known=None, host=None, origin=None):
+    """`host`: the site the wall was met on (`wall_site`); `origin`: the page there it was met on, when known
+    (where the user's step on the card opens when the posting is on another site, `user_step`)."""
     return database.execute(
-        f"INSERT INTO {TABLE}(job_key,host,wall,reason,source,since,deadline,state,updated_at,description,human_check) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        f"INSERT INTO {TABLE}(job_key,host,wall,reason,source,since,deadline,state,updated_at,description,human_check,origin) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         (job["job_key"], host or host_of(job), code, reason, source, since, deadline, WAITING, now,
          json.dumps(described, sort_keys=True) if described else None,
-         json.dumps(known, sort_keys=True) if known else None)).lastrowid
+         json.dumps(known, sort_keys=True) if known else None, page_of(origin))).lastrowid
 
 
-def _skip(database, job, code, reason, now, source, since, described=None):
+def _skip(database, job, code, reason, now, source, since, described=None, host=None, origin=None):
     """The "Skip" setting closes a job behind an account wall: its wait row is written and closed
     SKIPPED in the caller's one transaction, so Try again finds a wait this module closed and its
     guards apply. Never with a submission that may have reached the employer: False, and the caller
@@ -873,7 +965,7 @@ def _skip(database, job, code, reason, now, source, since, described=None):
     created = None
     if open_wait(database, job["job_key"]) is None:
         deadline = (dt.datetime.fromisoformat(since) + dt.timedelta(seconds=WAIT_SECONDS)).isoformat()
-        created = _insert(database, job, code, reason, source, since, deadline, now, described)
+        created = _insert(database, job, code, reason, source, since, deadline, now, described, host=host, origin=origin)
     if close(database, job, "SKIPPED", now, wall=code, reason=reason):
         return True
     if created is not None:   # the hold was refused (the job already finished another way): no row stays
@@ -1303,7 +1395,7 @@ NO_DEADLINE = "9999-12-31T23:59:59+00:00"
 TRY_AGAIN_REFUSED = {
     "NOT_CLOSED": "This application is not closed.",
     "NOT_CLOSED_BY_A_WALL": "This application was not closed while it waited for you.",
-    "SUBMISSION_UNCERTAIN": "This application may already have reached the employer, so Sidedoor will not apply again.",
+    "SUBMISSION_UNCERTAIN": "This application may already have reached the employer, so Yoursidedoor will not apply again.",
     "POSTING_TAKEN_OVER": "Another listing of this role is carrying this application.",
 }
 

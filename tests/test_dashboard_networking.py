@@ -392,7 +392,7 @@ class NetworkingPageTest(Page, unittest.TestCase):
         (self.root / "state").mkdir()
         (self.root / "state" / "orchestrator.sqlite3").write_bytes(os.urandom(4096))
         page = self.get()
-        self.assertIn("Sidedoor couldn't read its records.", page)
+        self.assertIn("Yoursidedoor couldn't read its records.", page)
         self.assertIn("Not available", page)
         (self.root / "state" / "orchestrator.sqlite3").unlink()
         old = sqlite3.connect(self.root / "state" / "orchestrator.sqlite3")
@@ -635,7 +635,7 @@ class ReviewFixesTest(Page, unittest.TestCase):
         self.action("invite-d", "dee-d", "INVITE", "INVITE_RETRY_WAIT", "Hi Dee.", claimed=at(4),
                     result={"attempts": [{"started_at": at(4), "outcome": "UNCERTAIN"}]})
         found = {entry["name"]: entry for entry in self.entries()}
-        line = "Checking whether this was sent. Sidedoor won't send it twice."
+        line = "Checking whether this was sent. Yoursidedoor won't send it twice."
         self.assertEqual(networking_page.CHECKING_SENT, line)
         self.assertEqual(approvals_page.CHECKING_SENT, line)
         self.assertEqual(found["Cal Example"]["conversation"][0]["state"], line)
@@ -659,7 +659,7 @@ class ReviewFixesTest(Page, unittest.TestCase):
         found = {entry["name"]: entry for entry in self.entries()}
         self.assertEqual(found["Gus Example"]["conversation"][0]["state"], "Not sent: This person asked not to be contacted.")
         self.assertEqual(found["Hal Example"]["conversation"][0]["state"],
-                         "Not sent: Sidedoor couldn't send this. Email support@yoursidedoor.com if you need it sent.")
+                         "Not sent: Yoursidedoor couldn't send this. Email support@yoursidedoor.com if you need it sent.")
         self.assertNotIn("Ida Example", found)
 
     def test_a_reply_retry_reply_ended_stays_visible(self):
@@ -695,7 +695,7 @@ class ReviewFixesTest(Page, unittest.TestCase):
         self.assertEqual(found["Oz Example"]["conversation"][0]["state"],
                          "Not sent: The conversation moved on after this reply was written.")
         self.assertEqual(found["Pat Example"]["conversation"][0]["state"],
-                         "Not sent: Sidedoor couldn't send this. Email support@yoursidedoor.com if you need it sent.")
+                         "Not sent: Yoursidedoor couldn't send this. Email support@yoursidedoor.com if you need it sent.")
 
     def test_check_before_resend_that_ended_unconfirmed_says_so(self):
         # Owner pick (review Q1 a): a start_chat whose chat was never found ends for good.
@@ -705,7 +705,7 @@ class ReviewFixesTest(Page, unittest.TestCase):
         self.action("follow-f", "fay-f", "FOLLOWUP", "UNCERTAIN_NO_RETRY", "Following up.", claimed=at(3), result=result)
         found = {entry["name"]: entry for entry in self.entries()}
         self.assertEqual(found["Fay Example"]["conversation"][0]["state"],
-                         "Couldn't confirm it went out. Check LinkedIn; Sidedoor won't resend it.")
+                         "Couldn't confirm it went out. Check LinkedIn; Yoursidedoor won't resend it.")
         self.assertEqual(found["Fay Example"]["status"], "Couldn't confirm it went out")
 
     def test_n13_a_refused_message_needs_you(self):
@@ -826,12 +826,12 @@ class PolishTest(Page, unittest.TestCase):
         self.assertEqual(lines, {"Invitation queued · after today's limit resets 17:10"})
         self.assertEqual({entry["sequence"] for entry in self.entries(now=now, running=False)
                           if entry["status"] == "Invitation queued"},
-                         {"Invitation queued · goes out once Sidedoor is running again"})
+                         {"Invitation queued · goes out once Yoursidedoor is running again"})
         with self.db:
             scheduler_control.initialize(self.db)
             self.db.execute("UPDATE scheduler_control SET user_paused_at=? WHERE id=1", (now.isoformat(),))
         self.assertEqual({entry["sequence"] for entry in self.entries(now=now) if entry["status"] == "Invitation queued"},
-                         {"Invitation queued · on hold while Sidedoor is paused"})
+                         {"Invitation queued · on hold while Yoursidedoor is paused"})
 
     def test_n3_a_unipile_install_goes_out_on_the_15_minute_invitation_step(self):
         import pacing

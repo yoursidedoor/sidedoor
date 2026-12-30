@@ -46,7 +46,7 @@ class UpdateCheckTest(unittest.TestCase):
 
     def test_newer_shows_banner(self):
         banner = self.banner_after(answer("1.2.0"))
-        self.assertEqual(banner["text"], "Sidedoor 1.2.0 is available.")
+        self.assertEqual(banner["text"], "Yoursidedoor 1.2.0 is available.")
         self.assertEqual(banner["action_href"], "https://yoursidedoor.com/download")
         self.assertEqual(banner["notes"], "Faster research.")
         self.assertTrue(banner["external"])
@@ -60,10 +60,10 @@ class UpdateCheckTest(unittest.TestCase):
         self.assertIsNone(self.banner_after(offline))
         for raw in (b"not json", b"[]", b'{"latest": "v2"}', b"x" * (update_check.MAX_BYTES + 1)):
             self.assertIsNone(self.banner_after(lambda _url, raw=raw: raw), raw[:20])
-        self.assertEqual(self.banner_after(answer("2.0.0"))["text"], "Sidedoor 2.0.0 is available.")
+        self.assertEqual(self.banner_after(answer("2.0.0"))["text"], "Yoursidedoor 2.0.0 is available.")
         for get in (offline, lambda _url: b"not json", answer("3.0.0", "https://evil.example/d")):
             banner = self.banner_after(get)  # a later failure keeps the last good answer
-            self.assertEqual(banner["text"], "Sidedoor 2.0.0 is available.")
+            self.assertEqual(banner["text"], "Yoursidedoor 2.0.0 is available.")
 
     def test_pre_release_is_not_understood(self):
         self.assertIsNone(self.banner_after(answer("1.2.0-rc1")))
@@ -80,7 +80,7 @@ class UpdateCheckTest(unittest.TestCase):
         self.assertTrue(update_check.dismiss("1.2.0", self.home))
         self.assertIsNone(update_check.banner(self.home))
         self.assertIsNone(self.banner_after(answer("1.2.0")))  # the next day's check, same version
-        self.assertEqual(self.banner_after(answer("1.3.0"))["text"], "Sidedoor 1.3.0 is available.")
+        self.assertEqual(self.banner_after(answer("1.3.0"))["text"], "Yoursidedoor 1.3.0 is available.")
 
     def test_broken_state_file_never_raises(self):
         (self.home / update_check.STATE_FILE).write_text("{broken")
@@ -123,13 +123,13 @@ class UpdateBannerPageTest(unittest.TestCase):
         update_check.check(self.home, answer("999.0.0", notes="<b>bold</b>"))
         client = self.client()
         page = client.get("/applications").text
-        self.assertIn("Sidedoor 999.0.0 is available.", page)
+        self.assertIn("Yoursidedoor 999.0.0 is available.", page)
         self.assertIn('<label class="banner-link" for="update-notes-toggle">What\'s new</label>', page)
         self.assertIn('<p class="banner-notes-panel">', page)  # below the row, full width
         self.assertIn('class="button" href="https://yoursidedoor.com/download"', page)  # Windows: Download stays the button
         self.assertEqual(page.count(">Dismiss</button>"), 1)
         self.assertIn("&lt;b&gt;bold&lt;/b&gt;", page)  # notes are escaped
-        self.assertGreater(page.index("Sidedoor 999.0.0"), page.index("Setup is not finished"))
+        self.assertGreater(page.index("Yoursidedoor 999.0.0"), page.index("Setup is not finished"))
         response = client.post("/update/dismiss", data={"version": "999.0.0", "next": "/applications"},
                                headers={"origin": f"http://127.0.0.1:{PORT}"})
         self.assertEqual((response.status_code, response.headers["location"]), (303, "/applications"))

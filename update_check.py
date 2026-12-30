@@ -232,7 +232,7 @@ def banner(home=None):
     try:
         import mac_update
         notice = mac_update.read_notice(_home(home))
-        named = re.match(r"Sidedoor (\S+) ", notice or "")
+        named = re.match(r"(?:Yoursidedoor|Sidedoor) (\S+) ", notice or "")
         installed = parse_version(installed_version())
         if named and installed is not None and parse_version(named.group(1)) is not None \
                 and parse_version(named.group(1)) <= installed:
@@ -287,7 +287,7 @@ def _banner(home):
             return None
         notes = available.get("notes") if isinstance(available.get("notes"), str) else ""
         # `update_phase` is the banner's phase (banner_item.html): available, working, restarting, failed.
-        found = {"tone": "info", "text": "Sidedoor %s is available." % available["latest"], "update_phase": "available",
+        found = {"tone": "info", "text": "Yoursidedoor %s is available." % available["latest"], "update_phase": "available",
                  "action_label": "Download", "action_href": available["download_url"], "external": True,
                  "notes": notes[:MAX_NOTES] or None, "dismiss": available["latest"]}
         return _with_update_now(found, available, home)
@@ -313,7 +313,7 @@ def _required_banner(home):
             return None
         available = state.get("available") if isinstance(state.get("available"), dict) else {}
         href = available.get("download_url") if _allowed_download(available.get("download_url")) else DOWNLOAD_PAGE
-        return {"tone": "info", "text": "Please update Sidedoor to version %s or newer." % minimum,
+        return {"tone": "info", "text": "Please update Yoursidedoor to version %s or newer." % minimum,
                 "update_phase": "available", "action_label": "Download", "action_href": href, "external": True,
                 "notes": None, "dismiss": minimum}
     except Exception:

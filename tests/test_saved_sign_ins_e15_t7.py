@@ -696,13 +696,13 @@ class PageTest(unittest.TestCase):
         recent, old = saved_sign_ins_page._day(1762000000.0).split(), saved_sign_ins_page._day(40 * DAY).split()
         self.assertEqual((recent[0], recent[2], old[2]), ("Nov", "2025", "1970"))   # "Nov 01, 2025", local time
         self.assertEqual(self.rows(page), [
-            [["jobs.ashbyhq.com"], [EMAIL], ["Sidedoor", "created", "it"], recent],
+            [["jobs.ashbyhq.com"], [EMAIL], ["Yoursidedoor", "created", "it"], recent],
             [["login.other-site.test"], ["me@example.test"], ["You", "signed", "in"], recent],
-            [["old.example.test", "Password", "removed"], [EMAIL], ["Sidedoor", "created", "it"], old]])
+            [["old.example.test", "Password", "removed"], [EMAIL], ["Yoursidedoor", "created", "it"], old]])
         for form in FORMS + ["gone"]:
             self.assertNotIn(form, page)                                       # never a password on the page
         self.assertNotIn("Show password", page)                                # this computer cannot confirm the person
-        self.assertEqual(page.count("This computer can&#39;t confirm it&#39;s you, so Sidedoor can&#39;t show passwords here."), 1)
+        self.assertEqual(page.count("This computer can&#39;t confirm it&#39;s you, so Yoursidedoor can&#39;t show passwords here."), 1)
         self.assertNotIn("—", page)
         self.assertNotIn("automation", page.lower())
         self.assertEqual(page.count('action="/settings/saved-sign-ins/remove"'), 3)
@@ -779,7 +779,7 @@ class PageTest(unittest.TestCase):
         (self.root / "vault.key").unlink()
         credentials.clear_cache()
         page = self.page()
-        self.assertIn("Sidedoor can&#39;t read your saved sign-ins right now.", page)
+        self.assertIn("Yoursidedoor can&#39;t read your saved sign-ins right now.", page)
         self.assertNotIn("No saved sign-ins yet.", page)
 
 

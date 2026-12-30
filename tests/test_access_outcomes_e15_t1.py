@@ -1049,7 +1049,7 @@ class AccessOutcomeTests(unittest.TestCase):
         for wrong in ("closes this application", "This site needs an account", "automation", "—", ".."):
             self.assertNotIn(wrong, shown)
         # The job that met the wall keeps its own words.
-        self.assertIn("This site needs an account. Sidedoor waits 7 days, then closes this application. Deadline:",
+        self.assertIn("This site needs an account. Yoursidedoor waits 7 days, then closes this application. Deadline:",
                       self.notices()[0])
 
     def test_no_notice_or_stored_text_has_a_doubled_full_stop(self):
@@ -1125,7 +1125,7 @@ class AccessOutcomeTests(unittest.TestCase):
     def test_a_released_job_says_the_site_is_free_and_names_no_problem(self):
         with patch.object(applications, "same_posting_duplicate", return_value=False):
             other, _ = self.released_behind_a_new_holder()
-        words = "Sidedoor tries this application on its next round."
+        words = "Yoursidedoor tries this application on its next round."
         view = self.view(other)
         self.assertEqual((self.row(other)["state"], self.row(other)["blocker"]), ("RETRY_WAIT", None))
         self.assertEqual((view["problem"], view["todo"]), (None, words))
@@ -1200,7 +1200,7 @@ class AccessOutcomeTests(unittest.TestCase):
         notices = dict(self.database.execute("SELECT event_key,message FROM notification_outbox WHERE event_key LIKE ?", (other + ":%",)).fetchall())
         self.assertEqual(sorted(notices), [other + ":AUTHENTICATION_REQUIRED", other + ":AUTHENTICATION_REQUIRED:SITE_HOLD:%d" % first["id"]])
         self.assertEqual(notices[other + ":AUTHENTICATION_REQUIRED:SITE_HOLD:%d" % first["id"]], held[0])
-        self.assertIn("This site needs an account. Sidedoor waits 7 days, then closes this application. Deadline: " + own["deadline"],
+        self.assertIn("This site needs an account. Yoursidedoor waits 7 days, then closes this application. Deadline: " + own["deadline"],
                       notices[other + ":AUTHENTICATION_REQUIRED"])
         self.assertNotEqual(own["deadline"], first["deadline"])
         self.assertEqual(len(self.notices()), 1)        # the job that only met its own wall: one notice
@@ -1245,7 +1245,7 @@ class AccessOutcomeTests(unittest.TestCase):
         rows, wait = self.notice_rows(), [wait for wait in self.waits() if wait["state"] == "WAITING"][0]
         self.assertEqual([row[0] for row in rows],
                          [self.key + ":" + code + (":WAIT:%d" % number if number > 1 else "") for number in range(1, count + 1)])
-        self.assertIn("Sidedoor waits 7 days, then closes this application. Deadline: " + wait["deadline"] + ".", rows[-1][1])
+        self.assertIn("Yoursidedoor waits 7 days, then closes this application. Deadline: " + wait["deadline"] + ".", rows[-1][1])
         import approvals_page
         view = approvals_page.notice_view(self.database, rows[-1][0], rows[-1][1], None)
         self.assertEqual(view["href"], approvals_page._job_href(self.key))

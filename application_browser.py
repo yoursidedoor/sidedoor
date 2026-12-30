@@ -293,7 +293,10 @@ SMS, AUTHENTICATOR, PASSKEY when the site signs in only with a passkey, or UNKNO
 (the account address the page shows as signed in, or null); profile_required (true when the candidate
 is signed in and the site requires its own candidate profile or onboarding to be completed before this
 application can be reached: that is such a stop too, reported with code AUTHENTICATION_REQUIRED and
-this value, never with a code of your own; else false or null). Human verification (a CAPTCHA,
+this value, never with a code of your own; else false or null); last_page_is_sign_in_service (true when the
+last page you were shown belongs to a separate sign-in service, a single sign-on or identity provider,
+rather than the site the application is on; else false); account_site (when it is true: the address of the
+site that sent you to that sign-in service; else null). Human verification (a CAPTCHA,
 hCaptcha, reCAPTCHA or an "I am human" box) is for the owner alone: never click, tick, solve
 or otherwise touch it. When one is in the way, do not interact with it in any way and do not
 wait for it to clear: stop at once and return blocked with code CAPTCHA_REQUIRED and next_action.
@@ -2519,6 +2522,7 @@ def normalize(request, raw, trace, observed_at, trace_path):
     # It is an observation for the record, NOT trustworthy for any security decision: the model
     # decides where the session goes last (`access_outcomes.description_of`).
     result.pop("observed_origin", None)
+    result.pop("observed_page", None)
     if isinstance(result.get("blocked"), dict):
         result["blocked"].pop("observed_origin", None)
         if access_outcomes.WALL_REASONS.get(result["blocked"].get("code")) == "SIGN_IN":
@@ -2527,6 +2531,8 @@ def normalize(request, raw, trace, observed_at, trace_path):
                 result["blocked"]["wall"] = described
             if access_outcomes.origin_of(last_page):
                 result["observed_origin"] = access_outcomes.origin_of(last_page)
+                # Q2: the same page's address without query or fragment, where the sign-in step starts.
+                result["observed_page"] = access_outcomes.page_of(last_page)
     evidence = raw["evidence"]
     if not isinstance(evidence, list):
         raise ValueError("APPLICATION_EVIDENCE_LIMIT")
@@ -3193,14 +3199,22 @@ def consume(root, database, config, request_id, executor=None):
                    "result_json": encoded({"blocked": {"code": wall, "next_action": site_sessions.EXPIRED_ACTION}})}
             trace = b""
         elif step:
-            settled, site = site, None       # the step settles the site session itself, whatever happens
-            code = access_step.run(database, worker_config, request, directory, timeout, executor, step, settled,
+            site = None       # the step settles its own site's session itself, whatever happens
+            # Run for the step's own site: where the wall was met, which may not be the posting's (S1 a).
+            code = access_step.run(database, worker_config, request, directory, timeout, executor, step, step["site"],
                                    applications.stamp(), root=root)
             (directory / "trace.jsonl").write_text("")
             raw, trace = access_step.stop_result(request, code), b""
         else:
             if site:
                 worker_config[site_sessions.CONFIG_KEY] = site
+                # Owner's pick Y1: the sites this job's sign-in steps got in on are restored and captured too.
+                also = [other for other in access_step.signed_in_sites(database, envelope["payload"]["job"]["job_key"])
+                        if other != site]
+                for other in also:
+                    site_sessions.before_session(other)   # a crashed session's capture there is dropped, as for `site`
+                if also:
+                    worker_config[site_sessions.ALSO_CONFIG_KEY] = also
             with tempfile.TemporaryDirectory(prefix="private-claim-", dir=directory) as private:
                 if operation == "submit":
                     private_claim = Path(private) / "claim.json"
@@ -3233,8 +3247,16 @@ def consume(root, database, config, request_id, executor=None):
             # or a second-step code leaves it for the next session (owner, 2026-11-12).
             blocked = result.get("blocked") if isinstance(result.get("blocked"), dict) else {}
             walled = blocked.get("code") in access_outcomes.WALL_REASONS
+            # Q1: a sign-in is forgotten only for the site the wall was met on (or when that is not recorded).
             site_sessions.settle(site, signed_in=completion["accepted"] is True and not walled and not result.get("error"),
-                                 sign_in_again=blocked.get("code") == site_sessions.SIGN_IN_AGAIN)
+                                 sign_in_again=blocked.get("code") == site_sessions.SIGN_IN_AGAIN
+                                 and access_outcomes.met_site(result) in (None, site))
+            # Y1: each also-site is settled the same way; its sign-in is forgotten only when the sign-in wall was
+            # met on that site itself (the page the session last showed, S1).
+            for other in worker_config.get(site_sessions.ALSO_CONFIG_KEY) or []:
+                site_sessions.settle(other, signed_in=completion["accepted"] is True and not walled and not result.get("error"),
+                                     sign_in_again=blocked.get("code") == site_sessions.SIGN_IN_AGAIN
+                                     and access_outcomes.met_site(result) == other)
             site = None
         if result["observed_browser_calls"]:
             execution_context = ("mock" if executor is not None else "launchd" if os.environ.get(
@@ -3250,6 +3272,8 @@ def consume(root, database, config, request_id, executor=None):
     except Exception as error:
         if site:
             site_sessions.settle(site, signed_in=False)   # a failed session saves nothing
+            for other in worker_config.get(site_sessions.ALSO_CONFIG_KEY) or []:
+                site_sessions.settle(other, signed_in=False)
         summary["error_type"] = type(error).__name__
         summary["code"] = "APPLICATION_BROWSER_FAILED"
         if re.fullmatch(r"APPLICATION_[A-Z_]+", str(error)):

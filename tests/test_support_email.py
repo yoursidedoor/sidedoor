@@ -28,7 +28,7 @@ if DEPENDENCIES:
     import dashboard
 
 ORIGIN = {"origin": f"http://127.0.0.1:{base.PORT}"}
-SUMMARY = "Sidedoor diagnostic summary\nVersion: 0.1.0\n\nChecks:\nOK  Home folder: fine\n"
+SUMMARY = "Yoursidedoor diagnostic summary\nVersion: 0.1.0\n\nChecks:\nOK  Home folder: fine\n"
 
 
 class FakeHold:
@@ -52,9 +52,9 @@ class BodyTest(unittest.TestCase):
         for label in labels:
             self.assertIn(label + "\n", text)
         self.assertIn("Your computer\nmacOS Apple chip\n", text)
-        self.assertIn("Sidedoor version\n0.1.0\n", text)
+        self.assertIn("Yoursidedoor version\n0.1.0\n", text)
         self.assertIn("Diagnostic summary\n" + SUMMARY, text)
-        self.assertEqual(support_email.subject("0.1.0"), "Sidedoor problem report 0.1.0")
+        self.assertEqual(support_email.subject("0.1.0"), "Yoursidedoor problem report 0.1.0")
 
     def test_prompt_forbids_send(self):
         self.assertIn("NEVER press Send", support_email.PROMPT)
@@ -221,7 +221,7 @@ class SignInTest(unittest.TestCase):
         status, hold, seen, end, front = self.run_with({"draft_open": True, "needs_sign_in": False, "reason": "Open."})
         self.assertEqual(seen["during"]["state"], "signin")
         self.assertEqual(seen["during"]["message"], "Sign in to Gmail in the window that opened. "
-                                                    "Sidedoor starts your email once you're signed in.")
+                                                    "Yoursidedoor starts your email once you're signed in.")
         self.assertTrue(status.busy() is False)
         self.assertEqual([value["state"] for value in status.seen], ["signin", "open", "idle"])
         self.assertTrue(front.activate.called)    # the window came forward for the sign-in
@@ -239,7 +239,7 @@ class SignInTest(unittest.TestCase):
         self.assertEqual(state["state"], "failed")
         self.assertEqual(state["settings"], "/settings#connection-browser")
         self.assertIn("weren't signed in to Gmail", state["message"])
-        self.assertIn("Sidedoor's browser in Settings", state["message"])
+        self.assertIn("Yoursidedoor's browser in Settings", state["message"])
         self.assertEqual(state["address"], support_email.SUPPORT)
         self.assertEqual(state["fallback"], support_email.FALLBACK)
         end.assert_called_once()                  # the session is over: its Chrome is closed
@@ -249,7 +249,7 @@ class SignInTest(unittest.TestCase):
         status, _, _, _, _ = self.run_with({"draft_open": False, "needs_sign_in": False,
                                             "reason": "The page would not load."}, sign_in=False)
         state = status.get()
-        self.assertEqual(state["message"], "Sidedoor couldn't open your email: The page would not load.")
+        self.assertEqual(state["message"], "Yoursidedoor couldn't open your email: The page would not load.")
         self.assertNotIn("settings", state)
         self.assertNotIn("signin", [value["state"] for value in status.seen])
 
@@ -594,7 +594,7 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(answer["summary"], SUMMARY)
         payload = calls[0][5]
         self.assertEqual(payload["to"], "support@yoursidedoor.com")
-        self.assertEqual(payload["subject"], "Sidedoor problem report %s" % version.current())
+        self.assertEqual(payload["subject"], "Yoursidedoor problem report %s" % version.current())
         self.assertIn("What happened?\n", payload["body"])
         self.assertIn("Diagnostic summary\n" + SUMMARY, payload["body"])
         self.assertEqual(payload["webmail"]["provider"], "Outlook.com")

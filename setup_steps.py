@@ -79,7 +79,7 @@ BUSY_LINE = "Busy with a scheduled task. Try again in a few minutes."
 # the email check is part of the browser step ([I'm done] runs it); its record stays "email".
 STEPS = ((1, "license", "License key"), (2, "openrouter", "Create your OpenRouter key"), (3, "resume", "Résumé"),
          (4, "profile", "Profile and search"), (5, "mode", "Review or automatic"), (6, "codex", "Codex"),
-         (7, "linkedin", "Connect LinkedIn"), (8, "browser", "Sign in to the browser Sidedoor uses"),
+         (7, "linkedin", "Connect LinkedIn"), (8, "browser", "Sign in to the browser Yoursidedoor uses"),
          (9, "login", "Start at login (optional)"), (10, "start", "Start"))
 REQUIRED = tuple(number for number, _, _ in STEPS if number <= 8)
 # The order the code forces (E6.T0 3.2): step -> the steps it needs first. The browser step itself is
@@ -122,7 +122,7 @@ class StateFileUnreadable(RuntimeError):
 
     def __init__(self, path):
         self.path = path
-        super().__init__("Sidedoor could not read its setup file (" + str(path) + "), so nothing was saved. "
+        super().__init__("Yoursidedoor could not read its setup file (" + str(path) + "), so nothing was saved. "
                          "Fix or remove that file, then try again.")
 
 
@@ -269,7 +269,7 @@ def _rederived_steps(home, root, run=subprocess.run):
     return steps, extra
 
 
-RESET_WRITE_FAILED = ("Sidedoor couldn't reset its setup file: it can't write to its folder (%s). Your old file "
+RESET_WRITE_FAILED = ("Yoursidedoor couldn't reset its setup file: it can't write to its folder (%s). Your old file "
                       "was left where it was. Check the folder's permissions, then try again.")
 
 
@@ -406,7 +406,7 @@ def save_and_test_openrouter(api_key, config, home=None, transport=None, to_file
         return record(home, "openrouter", "failed", "Could not reach OpenRouter. Check your internet and try again.",
                       error_class="TimeoutError")
     except ValueError:
-        return record(home, "openrouter", "failed", "Sidedoor has no OpenRouter model configured (config.json text_model).")
+        return record(home, "openrouter", "failed", "Yoursidedoor has no OpenRouter model configured (config.json text_model).")
     try:
         _write_private(_home(home) / OPENROUTER_TESTED_FILE,
                        json.dumps({"key_sha256": hashlib.sha256(api_key.encode()).hexdigest(), "tested_at": now_iso()}) + "\n")
@@ -416,7 +416,7 @@ def save_and_test_openrouter(api_key, config, home=None, transport=None, to_file
 
 
 LICENSE_KEY_PREFIX = "SD-"   # every Sidedoor license key starts with it (activate_license)
-LICENSE_KEY_IN_OPENROUTER = "That's your Sidedoor license key. It goes in the License key step."
+LICENSE_KEY_IN_OPENROUTER = "That's your license key for Yoursidedoor. It goes in the License key step."
 
 
 def is_license_key(text):
@@ -445,12 +445,12 @@ def current_words(message):
 
 
 # A certificate failure is not a missing internet connection (hotfix 2026-10-28).
-CERTIFICATE_FAILED = ("Sidedoor couldn't verify %s secure connection on this computer. Run Report a problem so "
+CERTIFICATE_FAILED = ("Yoursidedoor couldn't verify %s secure connection on this computer. Run Report a problem so "
                       "we can see why.")
-KEY_FOLDER_UNWRITABLE = ("Sidedoor couldn't save your key: it can't write to its folder (%s). Check the folder's "
+KEY_FOLDER_UNWRITABLE = ("Yoursidedoor couldn't save your key: it can't write to its folder (%s). Check the folder's "
                          "permissions, then try again.")
-TESTED_NOT_SAVED = "Key works, but Sidedoor couldn't save that it was tested."
-KEY_NOT_REMOVED = ("Sidedoor couldn't remove your key because the keychain isn't answering. Nothing was changed; "
+TESTED_NOT_SAVED = "Key works, but Yoursidedoor couldn't save that it was tested."
+KEY_NOT_REMOVED = ("Yoursidedoor couldn't remove your key because the keychain isn't answering. Nothing was changed; "
                    "try again once it's unlocked.")
 
 
@@ -490,8 +490,8 @@ def openrouter_tested(home=None):
 # --- Step 3: Résumé (E4.T2: resume_intake.ingest, run in the background) -------------------------
 
 READING_MESSAGE = "Reading your résumé... This can take a few minutes. You can fill in the other steps meanwhile."
-STILL_READING = "Sidedoor is still reading your résumé. Wait until it finishes, then upload again."
-INTERRUPTED = "Reading your résumé was interrupted (Sidedoor was closed or restarted). Click Try again."
+STILL_READING = "Yoursidedoor is still reading your résumé. Wait until it finishes, then upload again."
+INTERRUPTED = "Reading your résumé was interrupted (Yoursidedoor was closed or restarted). Click Try again."
 _reads = set()          # read ids running in this process; a "reading" state with another id was lost
 _reads_lock = threading.Lock()
 
@@ -579,7 +579,7 @@ def start_resume_read(config, home=None, raw=None, ingest=None):
         try:
             result = (ingest or resume_intake.ingest)(config, raw["path"])
         except Exception as error:  # the read must always end in a state the page can show
-            result = {"state": "FAILED", "reason": "Sidedoor could not read your résumé (%s). Click Try again."
+            result = {"state": "FAILED", "reason": "Yoursidedoor could not read your résumé (%s). Click Try again."
                       % type(error).__name__}
         def finish(value):
             current = value["steps"].get("resume", {})
@@ -587,12 +587,12 @@ def start_resume_read(config, home=None, raw=None, ingest=None):
                 return  # a newer upload took over
             if result.get("state") == "READY":
                 value["steps"]["resume"] = {"status": "done", "raw": raw, "read_id": read_id, "at": now_iso(),
-                                            "message": "Résumé read: %s sentences Sidedoor can use in outreach."
+                                            "message": "Résumé read: %s sentences Yoursidedoor can use in outreach."
                                             % result.get("claims"),
                                             "claims": result.get("claims"), "pages": result.get("page_count")}
             else:
                 value["steps"]["resume"] = {"status": "failed", "raw": raw, "read_id": read_id, "at": now_iso(),
-                                            "message": result.get("reason") or "Sidedoor could not read your résumé.",
+                                            "message": result.get("reason") or "Yoursidedoor could not read your résumé.",
                                             "code": result.get("code"), "reason": "failed"}
         try:
             update_state(finish, home)
@@ -1842,13 +1842,13 @@ def check_antigravity(home=None, run=subprocess.run):
     if models:   # M2: the models the user may pick from
         update_state(lambda value: value.update(antigravity_models=[list(model) for model in models]), home)
     if status is None:
-        return record(home, "antigravity", "failed", "Sidedoor couldn't check Antigravity's sign-in. Click Check again.")
+        return record(home, "antigravity", "failed", "Yoursidedoor couldn't check Antigravity's sign-in. Click Check again.")
     if status is False:
         return record(home, "antigravity", "failed", "Antigravity is installed but not signed in.")
     try:   # Setup is where the user's own uncached servers are asked for their tools (N3a)
         engines.ANTIGRAVITY.ensure_allow_rules(probe=True)
     except (OSError, ValueError):
-        return record(home, "antigravity", "failed", "Sidedoor could not update Antigravity's settings file.")
+        return record(home, "antigravity", "failed", "Yoursidedoor could not update Antigravity's settings file.")
     import provider_limits
     provider_limits.clear(provider_limits.ANTIGRAVITY_WAIT_FILES[provider_limits.ANTIGRAVITY_SIGNED_OUT], home)
     gone = antigravity_models_in_use(load_state(home))[1]   # P3: Check says it too
@@ -1860,7 +1860,7 @@ ENGINE_LABELS = {"codex": "Codex", "claude": "Claude", "antigravity": "Antigravi
 ENGINE_CHOICE_LABELS = {"codex": "Codex CLI (powered by ChatGPT)", "claude": "Claude Code CLI (powered by Claude)",
                         "antigravity": "Antigravity (powered by Gemini)"}
 ENGINE_TITLES = {"codex": "Codex", "claude": "Claude", "antigravity": "Antigravity"}
-ANTIGRAVITY_RISK = ("Google's terms don't allow apps like Sidedoor to run Antigravity. If you choose it, Google "
+ANTIGRAVITY_RISK = ("Google's terms don't allow apps like Yoursidedoor to run Antigravity. If you choose it, Google "
                     "may suspend your Antigravity or Gemini CLI account.")
 CLAUDE_SUBSCRIPTION, CLAUDE_API_KEY = "subscription", "api_key"
 
@@ -1927,11 +1927,11 @@ def clear_antigravity_waits(home=None):
         provider_limits.clear(name, home)
 
 
-ANTIGRAVITY_MODEL_NOTE = ("In Sidedoor's tests, Gemini 3.8 Flash often froze while reading job pages. "
+ANTIGRAVITY_MODEL_NOTE = ("In Yoursidedoor's tests, Gemini 3.8 Flash often froze while reading job pages. "
                           "A Claude model is the safer choice.")
 
 
-ANTIGRAVITY_MODEL_GONE = "The model you picked is no longer offered by Antigravity, so Sidedoor uses %s."
+ANTIGRAVITY_MODEL_GONE = "The model you picked is no longer offered by Antigravity, so Yoursidedoor uses %s."
 
 
 def antigravity_models_in_use(state):
@@ -2017,7 +2017,7 @@ def check_claude(home=None, run=subprocess.run):
     import engines
     status = claude_auth_status(path, engines.CLAUDE.environment(None, home=home), run)
     if status is None:
-        return record(home, "claude", "failed", "Sidedoor couldn't check Claude's sign-in. Click Check again.")
+        return record(home, "claude", "failed", "Yoursidedoor couldn't check Claude's sign-in. Click Check again.")
     if status["loggedIn"]:
         return record(home, "claude", "done", "Claude is installed and signed in.")
     return record(home, "claude", "failed", "Claude is installed but not signed in.")
@@ -2152,7 +2152,7 @@ def check_codex(home=None, run=subprocess.run, search_path=None):
     if status == "SIGNED_IN":
         return record(home, "codex", "done", "Codex is installed and signed in.")
     if status == "API_KEY":
-        return record(home, "codex", "failed", "Codex is signed in with an API key. Sidedoor works with Sign in "
+        return record(home, "codex", "failed", "Codex is signed in with an API key. Yoursidedoor works with Sign in "
                       "with ChatGPT; here is how to switch.")
     return record(home, "codex", "failed", "Codex is installed but not signed in.")
 
@@ -2288,7 +2288,7 @@ def _linkedin_unreachable(error):
     import tls_setup
     if tls_setup.is_certificate_error(error):
         return CERTIFICATE_FAILED % "the LinkedIn service's"
-    return "Could not reach Sidedoor's LinkedIn service. Check your internet and try again."
+    return "Could not reach Yoursidedoor's LinkedIn service. Check your internet and try again."
 
 
 def _network_cause(error):
@@ -2377,7 +2377,7 @@ def linkedin_status(home=None, relay_url=RELAY_URL, transport=None, resend=False
         if saved.get("status") in ("needs_you", "failed") and saved.get("message") in linkedin_connection.kept_messages():
             return state
         return record(home, "linkedin", "needs_you", "LinkedIn is not connected.", offer="connect")
-    return record(home, "linkedin", "failed", "Sidedoor's LinkedIn service answered HTTP %s. Try again in a few "
+    return record(home, "linkedin", "failed", "Yoursidedoor's LinkedIn service answered HTTP %s. Try again in a few "
                   "minutes." % status, offer="retry")
 
 
@@ -2574,7 +2574,7 @@ def guess_webmail(home=None):
     return bool(load_state(home).get("webmail"))
 
 
-BROWSER_CLOSED = "Sidedoor's browser is closed."
+BROWSER_CLOSED = "Yoursidedoor's browser is closed."
 
 
 def browser_closed(home=None):
@@ -2582,7 +2582,7 @@ def browser_closed(home=None):
     still missing, so the step never looks finished-but-blocked with no reason."""
     if guess_webmail(home):
         return record(home, "browser", "done", BROWSER_CLOSED)
-    return record(home, "browser", "done", "Sidedoor's browser is closed. Now choose your webmail below to "
+    return record(home, "browser", "done", "Yoursidedoor's browser is closed. Now choose your webmail below to "
                   "finish this step.")
 
 
@@ -2607,15 +2607,15 @@ def webmail_choice(label, other_url, home=None):
 # What [Open Sidedoor's browser] shows for each BrowserSession.open outcome (step 8 and Settings >
 # Connections): (status, message).
 BROWSER_OPEN_MESSAGES = {
-    "opened": ("needs_you", "Sidedoor's browser is open. Sign in there, then click I'm done."),
-    "brought_forward": ("needs_you", "Sidedoor's browser is in front. Sign in there, then click I'm done."),
-    "already_open": ("needs_you", "Sidedoor's browser is already open. Sign in there, then click I'm done."),
+    "opened": ("needs_you", "Yoursidedoor's browser is open. Sign in there, then click I'm done."),
+    "brought_forward": ("needs_you", "Yoursidedoor's browser is in front. Sign in there, then click I'm done."),
+    "already_open": ("needs_you", "Yoursidedoor's browser is already open. Sign in there, then click I'm done."),
     "busy": ("failed", BUSY_LINE),
-    "unclean": ("failed", "Sidedoor's browser did not shut down cleanly last time. Quit Google Chrome completely "
-                "(Chrome menu > Quit Google Chrome), then click Open Sidedoor's browser again. If this message stays, "
+    "unclean": ("failed", "Yoursidedoor's browser did not shut down cleanly last time. Quit Google Chrome completely "
+                "(Chrome menu > Quit Google Chrome), then click Open Yoursidedoor's browser again. If this message stays, "
                 "restart your computer and try again."),
-    "no_chrome": ("failed", "Sidedoor needs Google Chrome. Install it, then click Check again."),
-    "failed": ("failed", "Sidedoor could not start Google Chrome. Click Open Sidedoor's browser to try again.")}
+    "no_chrome": ("failed", "Yoursidedoor needs Google Chrome. Install it, then click Check again."),
+    "failed": ("failed", "Yoursidedoor could not start Google Chrome. Click Open Yoursidedoor's browser to try again.")}
 
 
 def lock_holder_alive(profile):
@@ -2835,8 +2835,8 @@ def read_signed_in_account(webmail_url, codex_path, profile, config=None, execut
             import provider_limits
             raise CodexMissingForCheck(provider_limits.CODEX_WORDS)
     if browser_runtime.missing(config):
-        raise MailboxReadNotBuilt("The email check needs Sidedoor's browser, which is not installed on this "
-                                  "computer. Reinstall Sidedoor, then click Run check again.")
+        raise MailboxReadNotBuilt("The email check needs Yoursidedoor's browser, which is not installed on this "
+                                  "computer. Reinstall Yoursidedoor, then click Run check again.")
     if not webmail_url:
         return None
     try:
@@ -2948,7 +2948,7 @@ def run_email_check(home=None, read=None):
     except MailboxReadNotBuilt as missing:
         return record(home, "email", NOT_BUILT, str(missing))
     if not signed_in:
-        return record(home, "email", "failed", "We could not see which mailbox is signed in. Open Sidedoor's "
+        return record(home, "email", "failed", "We could not see which mailbox is signed in. Open Yoursidedoor's "
                       "browser and check you are signed in to your inbox, then click I'm done.", reason="unreadable")
     if compare_mailboxes(application_email, signed_in):
         def lock(value):
@@ -2958,10 +2958,10 @@ def run_email_check(home=None, read=None):
         return record(home, "email", "done", "Your browser is signed in to %s, the same as your application email."
                       % signed_in)
     if email_locked(state):
-        return record(home, "email", "done", "Sign in to %s in Sidedoor's browser." % state["locked_email"],
+        return record(home, "email", "done", "Sign in to %s in Yoursidedoor's browser." % state["locked_email"],
                       mismatch=True)
     return record(home, "email", "failed", "Your browser is signed in to %s, but your application email is %s. "
-                  "Sign in to %s in Sidedoor's browser, or change your application email in Profile and search."
+                  "Sign in to %s in Yoursidedoor's browser, or change your application email in Profile and search."
                   % (signed_in, application_email, application_email), reason="mismatch")
 
 
@@ -3031,7 +3031,7 @@ def login_view(saved, home=None):
         return {"on": True, "supported": True, "status": "done", "message": login_item.ON}
     if not saved:
         return {"on": False, "default": True, "supported": True, "status": "not_started",
-                "message": "Ticked for you. It turns on when you click Start Sidedoor. Untick it to leave it off."}
+                "message": "Ticked for you. It turns on when you click Start Yoursidedoor. Untick it to leave it off."}
     return {"on": False, "supported": True, "status": "not_started",
             "message": saved.get("message") if saved.get("status") == "not_started" else None}
 
@@ -3047,9 +3047,9 @@ def start_scheduler(home=None):
     `sidedoor serve` (and `dashboard`, `setup`) installs one; anywhere else this says so."""
     import scheduler_loop
     if scheduler_loop.start():
-        return record(home, "start", "done", "Sidedoor is running.")
-    return record(home, "start", "failed", "Sidedoor couldn't start from this window. Close it, open Sidedoor "
-                  "from its app icon, then click Start Sidedoor.")
+        return record(home, "start", "done", "Yoursidedoor is running.")
+    return record(home, "start", "failed", "Yoursidedoor couldn't start from this window. Close it, open Yoursidedoor "
+                  "from its app icon, then click Start Yoursidedoor.")
 
 
 def end_account_banner(home=None):

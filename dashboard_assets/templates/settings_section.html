@@ -5,7 +5,7 @@
 {% if x.name == "profile" %}
   {% set f = x.form %}{% set e = x.errors %}
   <h2>Profile and search</h2>
-  <p class="why">Your contact details, what you are looking for and the answers Sidedoor gives on application forms.</p>
+  <p class="why">Your contact details, what you are looking for and the answers Yoursidedoor gives on application forms.</p>
   {% if x.saved.status == "failed" and x.saved.message %}<p class="note note-error" role="status">{{ x.saved.message }}</p>
   {% elif x.saved_now %}<p class="note note-success" role="status">{{ x.saved.message }}</p>{% endif %}
   <form class="profile" method="post" action="/settings/profile" hx-post="/settings/profile" hx-target="#profile" hx-swap="outerHTML">
@@ -26,7 +26,7 @@
         <p class="muted">{{ x.locked_line }}</p>
         {% else %}
         <input id="s-email" type="email" name="email" value="{{ f.email or '' }}" autocomplete="email">
-        <p class="muted">Use the email you will sign in to in Sidedoor's browser.</p>
+        <p class="muted">Use the email you will sign in to in Yoursidedoor's browser.</p>
         {% endif %}
         {% if e.email %}<p class="field-error">{{ e.email }}</p>{% endif %}{{ override(x.overrides or {}, "email") }}</div>
       <div class="field{% if e.phone %} has-error{% endif %}"><label for="s-phone">Phone</label>
@@ -77,7 +77,7 @@
 
 {% elif x.name == "answers" %}
   <h2>Your saved answers</h2>
-  <p class="why">Answers you gave on Approvals. Sidedoor reuses these when a form asks the same question.</p>
+  <p class="why">Answers you gave on Approvals. Yoursidedoor reuses these when a form asks the same question.</p>
   <div class="settings-kept-answers" id="kept-answers">
   {% if x.kept_answers %}
     {% for key, answer in x.kept_answers %}{% with notice = None, over = x.kept_over or {}, oob = False, status = x.kept_status or {}, companies = x.kept_companies or {} %}{% include "settings_kept_answer.html" %}{% endwith %}{% endfor %}
@@ -89,7 +89,7 @@
 {% elif x.name == "resume" %}
   {% set s = x.saved %}
   <h2>Résumé</h2>
-  <p class="why">Sidedoor writes outreach from your résumé. Choose which file it uploads in job applications.</p>
+  <p class="why">Yoursidedoor writes outreach from your résumé. Choose which file it uploads in job applications.</p>
   {% if x.raw %}
   {# Which file applications upload (owner, 2026-10-24): one choice across the two cards, the ATS version
      by default; saved on change (user_profile.application_resume reads it). #}
@@ -149,9 +149,9 @@
      doesnt need to see it and it just causes clutter"). Only the no-claims problem is surfaced, with
      its way forward. #}
   {% if not x.claims and x.raw and x.removed %}
-  <p class="note note-warning">Sidedoor found nothing in this résumé it can use for outreach. Upload a different résumé above.</p>
+  <p class="note note-warning">Yoursidedoor found nothing in this résumé it can use for outreach. Upload a different résumé above.</p>
   {% elif not x.claims and x.raw %}
-  <p class="note note-warning">Sidedoor couldn't find anything in your résumé to use for outreach.{% if s.raw and s.status != "reading" and s.code != "ALL_CLAIMS_REMOVED" %} Read it again to try once more.{% endif %}</p>
+  <p class="note note-warning">Yoursidedoor couldn't find anything in your résumé to use for outreach.{% if s.raw and s.status != "reading" and s.code != "ALL_CLAIMS_REMOVED" %} Read it again to try once more.{% endif %}</p>
   {% if s.raw and s.status != "reading" and not x.locked and s.code != "ALL_CLAIMS_REMOVED" %}<form method="post" action="/settings/resume/retry" hx-post="/settings/resume/retry" hx-target="#resume" hx-swap="outerHTML" hx-disabled-elt="find button">
     <button class="button" type="submit">Read my résumé again</button></form>{% endif %}
   {% endif %}
@@ -166,9 +166,9 @@
   <h3>Mode</h3>
   <form class="mode" method="post" action="/settings/mode" hx-post="/settings/mode" hx-trigger="change" hx-target="#mode" hx-swap="outerHTML">
     <label class="choice"><input type="radio" name="mode" value="automatic"{% if x.state.mode != "review" %} checked{% endif %}>
-      <span><strong>Automatic.</strong> Sidedoor sends LinkedIn invitations, messages, follow-ups and replies, and submits job applications, on its own, within its safety rules. Messages are shown on Networking &amp; Referrals, applications on Applications.</span></label>
+      <span><strong>Automatic.</strong> Yoursidedoor sends LinkedIn invitations, messages, follow-ups and replies, and submits job applications, on its own, within its safety rules. Messages are shown on Networking &amp; Referrals, applications on Applications.</span></label>
     <label class="choice"><input type="radio" name="mode" value="review"{% if x.state.mode == "review" %} checked{% endif %}>
-      <span><strong>Review.</strong> Nothing goes out until you approve it on the Approvals page: invitations, messages, follow-ups, replies and job applications, including applications sent by email. Sidedoor still researches roles and fills in applications on its own.</span></label>
+      <span><strong>Review.</strong> Nothing goes out until you approve it on the Approvals page: invitations, messages, follow-ups, replies and job applications, including applications sent by email. Yoursidedoor still researches roles and fills in applications on its own.</span></label>
     <noscript><button class="button" type="submit">Save</button></noscript>
   </form>
   {% if x.mode_error %}<p class="field-error" role="alert">{{ x.mode_error }}</p>{% endif %}
@@ -229,7 +229,7 @@
   <form method="post" action="/settings/license/change" hx-post="/settings/license/change" hx-target="#license" hx-swap="outerHTML" hx-disabled-elt="find button">
     <label for="s-license-key-file">License key</label>
     <input id="s-license-key-file" type="password" name="key" value="{{ x.key_box }}" placeholder="SD-..." autocomplete="off" spellcheck="false" required>
-    {% if x.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
+    {% if x.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Yoursidedoor's folder instead</button>{% endif %}
   </form>
   {% endif %}
   {% else %}
@@ -263,7 +263,7 @@
     <label for="s-license-key">{% if x.chip.label == "Expired" %}Bought a new key? Paste it here{% else %}License key{% endif %}</label>
     <span class="secret"><input id="s-license-key" type="password" name="key" value="{{ x.key_box }}" placeholder="SD-..." autocomplete="off" spellcheck="false" required><button class="reveal" type="button" data-reveal="s-license-key" aria-controls="s-license-key" aria-label="Show key" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></span>
     <button class="button" type="submit">{% if x.has_key %}Change key{% else %}Activate{% endif %}</button>
-    {% if x.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Sidedoor's folder instead</button>{% endif %}
+    {% if x.offer_file %}<button class="button button-quiet" type="submit" name="to_file" value="1">Save in Yoursidedoor's folder instead</button>{% endif %}
     <span class="htmx-indicator muted">Checking...</span>
   </form>
   {% if not x.has_key %}
@@ -273,8 +273,8 @@
   {% endif %}
   {% if x.has_any_key %}{# round 3 (6): only when a key is saved #}
   <form method="post" action="/settings/keys/remove" hx-post="/settings/keys/remove" hx-target="#license" hx-swap="outerHTML"
-        hx-confirm="Remove your OpenRouter key and license key from this computer? Sidedoor stops until you paste them again." hx-disabled-elt="find button">
-    <button class="button button-quiet" type="submit">Remove Sidedoor's saved keys from this computer</button>
+        hx-confirm="Remove your OpenRouter key and license key from this computer? Yoursidedoor stops until you paste them again." hx-disabled-elt="find button">
+    <button class="button button-quiet" type="submit">Remove Yoursidedoor's saved keys from this computer</button>
   </form>
   {% endif %}
   {% endif %}
@@ -292,11 +292,11 @@
 
 {% elif x.name == "login" %}
   <h2>Start at login</h2>
-  <p class="why">Sidedoor runs in the background after you log in, and your computer restarts it if it crashes. Quitting Sidedoor yourself never restarts it.</p>
+  <p class="why">Yoursidedoor runs in the background after you log in, and your computer restarts it if it crashes. Quitting Yoursidedoor yourself never restarts it.</p>
   {% if x.login.message %}<p class="note note-{{ {'done': 'success', 'failed': 'error'}.get(x.login.status, 'muted') }}" role="status">{{ x.login.message }}</p>{% endif %}
   {% if x.login.supported %}
   <form method="post" action="/settings/login" hx-post="/settings/login" hx-trigger="change" hx-target="#login" hx-swap="outerHTML">
-    <label class="choice"><input type="checkbox" name="enabled"{% if x.login.on %} checked{% endif %}> <span>Start Sidedoor when I log in</span></label>
+    <label class="choice"><input type="checkbox" name="enabled"{% if x.login.on %} checked{% endif %}> <span>Start Yoursidedoor when I log in</span></label>
     <noscript><button class="button" type="submit">Save</button></noscript>
   </form>
   {% if x.login.retry %}

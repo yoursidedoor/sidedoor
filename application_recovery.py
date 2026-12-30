@@ -473,15 +473,16 @@ def unreachable_record(item):
     return item.get("reason") in UNREACHABLE_CODES or exception.get("exception_type") == "TimeoutError"
 
 
-def consecutive_unreachable(database, key, since=None):
+def consecutive_unreachable(database, key, since=None, events=("APPLICATION_RECOVERY_DECISION_FAILED", "APPLICATION_RECOVERY_DECIDED")):
     """How many of the job's latest coordinator results in scope were unreachable in a row: counted back
-    from the newest recorded result (a failure or a decision) to the last one of any other kind."""
+    from the newest recorded result (a failure or a decision) to the last one of any other kind. `events`:
+    (failure event, decision event); sign-in recovery (`access_recovery`) passes its own."""
     count = 0
     for event, detail in database.execute(
             "SELECT event,detail FROM application_events WHERE job_key=? AND id>COALESCE(?,-1) "
-            "AND event IN ('APPLICATION_RECOVERY_DECISION_FAILED','APPLICATION_RECOVERY_DECIDED') ORDER BY id DESC", (key, since)):
+            "AND event IN (?,?) ORDER BY id DESC", (key, since) + tuple(events)):
         try:
-            unreachable = event == "APPLICATION_RECOVERY_DECISION_FAILED" and unreachable_record(json.loads(detail))
+            unreachable = event == events[0] and unreachable_record(json.loads(detail))
         except (TypeError, ValueError):
             unreachable = False
         if not unreachable:

@@ -222,7 +222,7 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("FAIL  Secure connection: " + doctor.SECURE_FAILED, text)
         self.assertIn("    trust: truststore\n    error_class: URLError\n", text)
         self.assertIn("    error: transport URLError: [SSL: CERTIFICATE_VERIFY_FAILED] at [path]", text)
-        self.assertIn("Setup steps that failed:\n  openrouter: Sidedoor couldn't verify OpenRouter's secure connection", text)
+        self.assertIn("Setup steps that failed:\n  openrouter: Yoursidedoor couldn't verify OpenRouter's secure connection", text)
         self.assertIn("unable to get local issuer certificate", text)
         for planted in (EMAIL, OPENROUTER, LICENSE, "7Q2W", str(self.home), "raw"):
             self.assertNotIn(planted, text, planted)
@@ -270,8 +270,8 @@ class SummaryTest(unittest.TestCase):
                  "\\\\fileserver\\team share\\cv.pdf": "fileserver"}
         for path, word in cases.items():
             with self.subTest(path):
-                scrubbed = report_problem.scrub("Sidedoor runs from %s, so it can't start." % path)
-                self.assertEqual(scrubbed, "Sidedoor runs from [path], so it can't start.")
+                scrubbed = report_problem.scrub("Yoursidedoor runs from %s, so it can't start." % path)
+                self.assertEqual(scrubbed, "Yoursidedoor runs from [path], so it can't start.")
         text = self.summary_of([
             doctor._line("WARN", "Tray icon", "Not shown at the last start: no tray in /Volumes/Ext/Sidedoor.app (x)."),
             doctor._line("WARN", "App location", "Sidedoor runs from E:\\Downloads\\Sidedoor.exe, so it can't start at login.")])
@@ -346,7 +346,7 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         answer = response.json()
         self.assertTrue(report_problem.allowed_url(answer["url"]))
-        self.assertIn("Sidedoor diagnostic summary", answer["summary"])
+        self.assertIn("Yoursidedoor diagnostic summary", answer["summary"])
         self.assertNotIn(base.SECRET, json.dumps(answer))
         self.assertEqual(self.client.get("/report-problem").status_code, 405)
 
@@ -357,7 +357,7 @@ class EndpointTest(unittest.TestCase):
             response = self.client.post("/report-problem", headers=ORIGIN)
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"error": report_problem.REFUSED})
-        self.assertEqual(report_problem.REFUSED, "Sidedoor couldn't build a safe summary right now. Try again in a minute.")
+        self.assertEqual(report_problem.REFUSED, "Yoursidedoor couldn't build a safe summary right now. Try again in a minute.")
 
     def test_setup_step_one_reports_a_certificate_failure_through_the_app_defaults(self):
         # T1 + T2 through the app's entry point with its defaults (home=None, SIDEDOOR_HOME set): a new
@@ -389,7 +389,7 @@ class EndpointTest(unittest.TestCase):
         self.assertIn("FAIL  Secure connection: " + doctor.SECURE_FAILED, text)
         self.assertNotIn("OK  Secure connection", text)
         self.assertIn("    trust: truststore\n    error_class: URLError\n", text)
-        self.assertIn("  openrouter: Sidedoor couldn't verify OpenRouter's secure connection", text)
+        self.assertIn("  openrouter: Yoursidedoor couldn't verify OpenRouter's secure connection", text)
 
     def test_button_renders_on_failures_and_settings(self):
         self.client.get("/", params={"t": base.SECRET})

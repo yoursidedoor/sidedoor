@@ -95,7 +95,7 @@ class HealthyHomeTest(DoctorBase):
         with mock.patch.object(setup_steps, "validate_profile", lambda form, state: ({}, {})):
             lines = self.run_doctor()
         names = [line["name"] for line in lines]
-        self.assertEqual(names, ["Python and Sidedoor", "Home folder", "Setup file", "Profile", "Résumé", "Credentials", "OpenRouter",
+        self.assertEqual(names, ["Python and Yoursidedoor", "Home folder", "Setup file", "Profile", "Résumé", "Credentials", "OpenRouter",
                                  "Codex", "Google Chrome", "Browser runtime", "Secure connection", "License", "LinkedIn",
                                  "Database", "Recent failures", "Model cost", "Sign-ins and checks",
                                  "Scheduler", "Tray icon", "PDF writer", "App location",
@@ -172,7 +172,7 @@ class OnlineIsReadOnlyTest(DoctorBase):
 class SchedulerAndPathsTest(DoctorBase):
     def test_closed_app_is_warn_not_fail(self):
         line = doctor.check_scheduler(False, {})
-        self.assertEqual((line["status"], line["line"], line["todo"]), ("WARN", "Sidedoor isn't running.", "Open it and click Start."))
+        self.assertEqual((line["status"], line["line"], line["todo"]), ("WARN", "Yoursidedoor isn't running.", "Open it and click Start."))
 
     def test_cli_asks_the_dashboard_for_the_loop_state(self):
         (self.home / "dashboard-token").write_text(TOKEN + "\n")
@@ -272,7 +272,7 @@ class JsonAndCliTest(DoctorBase):
         output = io.StringIO()
         with mock.patch.object(doctor, "run", lambda online=False: self.run_doctor()), contextlib.redirect_stdout(output):
             self.assertEqual(doctor.main([]), 1)
-        self.assertTrue(output.getvalue().startswith("Sidedoor doctor, "))
+        self.assertTrue(output.getvalue().startswith("Yoursidedoor doctor, "))
 
     def test_orchestrator_dispatches_doctor(self):
         import orchestrator
@@ -322,7 +322,7 @@ class RunChecksPageTest(unittest.TestCase):
         report = client.get("/failures/doctor")
         self.assertEqual(report.status_code, 200)
         self.assertIn("Copy report", report.text)
-        self.assertIn("Sidedoor doctor, ", report.text)
+        self.assertIn("Yoursidedoor doctor, ", report.text)
         self.assertIn("OpenRouter", report.text)
         self.assertNotIn(OPENROUTER, report.text)
         self.assertNotIn(base.SECRET, report.text)
@@ -408,13 +408,13 @@ class AppLocationRedactionTest(DoctorBase):
         # is unchanged, so a web address elsewhere on that line, or on any other line, is still hidden.
         import scheduler_loop
         program = "/Applications/Sidedoor.app/Contents/MacOS/sidedoor"
-        lines = [doctor._line(doctor.OK, "App location", "Fine for start at login (Sidedoor runs from %s)." % program,
+        lines = [doctor._line(doctor.OK, "App location", "Fine for start at login (Yoursidedoor runs from %s)." % program,
                               "See openrouter.ai/settings/keys?k=abc"),
                  doctor._line(doctor.OK, "Computer", "Ran %s." % program)]
         with mock.patch("failures_page.secrets_of", return_value=[TOKEN]), \
                 mock.patch.object(scheduler_loop, "program", return_value=program):
             app, other = doctor.redacted(lines, self.home, {})
-        self.assertEqual(app["line"], "Fine for start at login (Sidedoor runs from %s)." % program)
+        self.assertEqual(app["line"], "Fine for start at login (Yoursidedoor runs from %s)." % program)
         self.assertEqual(app["todo"], "See <url>")
         self.assertNotIn(program, other["line"])
 

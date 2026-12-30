@@ -91,7 +91,7 @@ class SetupStepsTest(unittest.TestCase):
         for pasted in ("SD-abc123", "  sd-abc123 ", '"SD-abc123"', "'Sd-abc123'"):   # U4: case, spaces, quotes
             state = setup_steps.save_and_test_openrouter(pasted, CONFIG, self.home,
                                                          transport=lambda *args: calls.append(args))
-            self.assertEqual(state["license_key_notice"], "That's your Sidedoor license key. It goes in the License key step.")
+            self.assertEqual(state["license_key_notice"], "That's your license key for Yoursidedoor. It goes in the License key step.")
             self.assertNotIn("openrouter", state["steps"])   # U1: nothing recorded
         self.assertEqual(setup_steps.NUMBER["license"], 1)
         self.assertEqual(calls, [])
@@ -101,7 +101,7 @@ class SetupStepsTest(unittest.TestCase):
         with mock.patch.object(setup_steps, "keychain_refusal", return_value="Sidedoor can't save to your keychain."):
             state = setup_steps.save_and_test_openrouter("SD-abc123", CONFIG, self.home,
                                                          transport=lambda *args: calls.append(args))
-        self.assertEqual(state["license_key_notice"], "That's your Sidedoor license key. It goes in the License key step.")
+        self.assertEqual(state["license_key_notice"], "That's your license key for Yoursidedoor. It goes in the License key step.")
         self.assertNotIn("keychain_refused", state)
 
     def test_openrouter_failures_in_plain_words(self):
@@ -117,7 +117,7 @@ class SetupStepsTest(unittest.TestCase):
                                                                        "verify failed: unable to get local issuer certificate"))
         step = self.openrouter(failure, "")[0]
         self.assertEqual(step["status"], "failed")
-        self.assertEqual(step["message"], "Sidedoor couldn't verify OpenRouter's secure connection on this computer. "
+        self.assertEqual(step["message"], "Yoursidedoor couldn't verify OpenRouter's secure connection on this computer. "
                                           "Run Report a problem so we can see why.")
         self.assertNotIn("internet", step["message"])
         self.assertEqual(step["error_class"], "URLError")       # the cause is kept for a support report
@@ -965,7 +965,7 @@ class ResetSetupFileTest(unittest.TestCase):
         with mock.patch("text_model._post", ok), mock.patch.object(setup_steps, "_write_private", side_effect=marker_fails):
             state = setup_steps.save_and_test_openrouter("sk-or-good", config, self.home)
         self.assertEqual((state["steps"]["openrouter"]["status"], state["steps"]["openrouter"]["message"]),
-                         ("done", "Key works, but Sidedoor couldn't save that it was tested."))
+                         ("done", "Key works, but Yoursidedoor couldn't save that it was tested."))
         self.assertEqual(setup_steps.saved_openrouter_key(self.home), "sk-or-good")   # the key is kept
         with mock.patch.object(Path, "unlink", side_effect=PermissionError("denied")), mock.patch("text_model._post") as post:
             state = setup_steps.save_and_test_openrouter("sk-or-other", config, self.home)

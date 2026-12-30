@@ -145,7 +145,7 @@ def verify(config=None, run=None):
 def require(config=None):
     absent = missing(config)
     if absent:
-        raise RuntimeMissing("Sidedoor's browser runtime is not installed: " + ", ".join(absent))
+        raise RuntimeMissing("Yoursidedoor's browser runtime is not installed: " + ", ".join(absent))
 
 
 def profile(config=None):
@@ -429,7 +429,7 @@ def display_state(config=None, root=None, run=None, kill=None):
     return "PROFILE_IN_USE"
 
 
-BUSY_WORDS = "Sidedoor's browser is busy with an application."
+BUSY_WORDS = "Yoursidedoor's browser is busy with an application."
 
 
 def unavailable(config=None, run=None, root=None, kill=None):
@@ -453,11 +453,11 @@ class BrowserProfileBusy(Exception):
 UNAVAILABLE_TABLE = """CREATE TABLE IF NOT EXISTS browser_unavailable (
     code TEXT PRIMARY KEY, source TEXT NOT NULL, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL)"""
 UNAVAILABLE_WORDS = {
-    "RUNTIME_MISSING": "Sidedoor's browser component is missing.",
-    "PROFILE_IN_USE": "The Sidedoor Chrome window is open."}
+    "RUNTIME_MISSING": "Yoursidedoor's browser component is missing.",
+    "PROFILE_IN_USE": "The Yoursidedoor Chrome window is open."}
 UNAVAILABLE_TODO = {
-    "RUNTIME_MISSING": "Reinstall Sidedoor.",
-    "PROFILE_IN_USE": "Close the Sidedoor Chrome window."}
+    "RUNTIME_MISSING": "Reinstall Yoursidedoor.",
+    "PROFILE_IN_USE": "Close the Yoursidedoor Chrome window."}
 
 
 def _utc_now():
@@ -602,9 +602,9 @@ WINDOW_SWITCHES = ("--window-position=%d,%d" % OFFSCREEN_POSITION, "--window-siz
 # a card too (confirm_read), but a check that fires as Submit is pressed has none until a confirming
 # read meets it, so the sentence does not claim every state.
 CHECK_WORDS = "When a site asks for a human check before an application is sent, the job waits for you under Needs you."
-OFFSCREEN_WORDS = "Sidedoor's browser runs minimized in the Dock. " + CHECK_WORDS
-HEADLESS_WORDS = "Sidedoor's browser runs without a window. " + CHECK_WORDS
-MIXED_WORDS = "Sidedoor's browser runs without a window (some jobs run it minimized in the Dock). " + CHECK_WORDS
+OFFSCREEN_WORDS = "Yoursidedoor's browser runs minimized in the Dock. " + CHECK_WORDS
+HEADLESS_WORDS = "Yoursidedoor's browser runs without a window. " + CHECK_WORDS
+MIXED_WORDS = "Yoursidedoor's browser runs without a window (some jobs run it minimized in the Dock). " + CHECK_WORDS
 # Headless (owner, 2026-10-24: "sometimes the browser still comes to the front and doesn't return me to my
 # last screen", option A): on macOS each operation named in config["browser_driver"]["headless_operations"]
 # (default: every one) runs Sidedoor's Chrome in Chrome's own headless mode (--headless=new) on the same
@@ -1241,6 +1241,16 @@ def devtools_cookies(endpoint, seconds=LAST_CAPTURE_SECONDS, connect=None, opene
             pass
 
 
+def also_sites(config):
+    """The other sites a session restores and captures beside its own (site_sessions.ALSO_CONFIG_KEY, owner's pick
+    Y1): host names only, each valid, never the session's own site, at most 10."""
+    import site_sessions
+    own = (config or {}).get(site_sessions.CONFIG_KEY)
+    given = (config or {}).get(site_sessions.ALSO_CONFIG_KEY)
+    return [site for site in dict.fromkeys(given if isinstance(given, (list, tuple)) else [])
+            if isinstance(site, str) and site_sessions.SITE.fullmatch(site) and site != own][:10]
+
+
 def last_capture(config, directory, endpoint, seconds, read=None):
     """A session that restores and captures a site's session (site_sessions.CONFIG_KEY), at its end: what
     Chrome holds for that site now is kept as the session's capture (site_sessions.save_last), by this
@@ -1254,16 +1264,24 @@ def last_capture(config, directory, endpoint, seconds, read=None):
         site = (config or {}).get(site_sessions.CONFIG_KEY)
         if not isinstance(site, str) or not site_sessions.SITE.fullmatch(site) or seconds <= 0:
             return False
-        failed, asked = [], []
+        failed, asked, held = [], [], []
 
         def cookies():
+            # One DevTools read for the session's own site and every also-site (owner's pick Q7): the first
+            # call reads, the others are handed the same cookies.
+            if asked:
+                return list(held[0]) if held else []
             asked.append(True)
             try:
-                return (read or devtools_cookies)(endpoint, min(seconds, LAST_CAPTURE_SECONDS))
+                held.append((read or devtools_cookies)(endpoint, min(seconds, LAST_CAPTURE_SECONDS)))
+                return list(held[0]) if isinstance(held[0], list) else held[0]
             except Exception as error:
                 failed.append(type(error).__name__)   # the kind only: never the text
                 return []
         kept = site_sessions.save_last(site, cookies)
+        for also in also_sites(config):   # Y1: each also-site's capture, as its own
+            more = site_sessions.save_last(also, cookies)
+            kept = kept + more if isinstance(kept, int) and isinstance(more, int) else kept
         if failed:
             row = {"decision": "SITE_SESSION_FAILED", "step": "capture", "reason": failed[0]}
         elif isinstance(kept, str):
@@ -1374,6 +1392,8 @@ def guard_command(config, directory, operation, claim=None, human_check=None):
     if isinstance(site, str) and site_sessions.SITE.fullmatch(site):
         # E15.T4: the site whose saved session the guard restores and captures (a host name, never a secret).
         command.extend(["--site-session", site])
+        for also in also_sites(config):   # Y1: the job's sign-in sites, restored and captured the same way
+            command.extend(["--site-session-also", also])
     import browser_guard
     if (config or {}).get(browser_guard.NO_CODE_CONFIG_KEY) is True:
         command.append("--no-page-code")   # Sidedoor's own steps: the tool that ends a session is not offered

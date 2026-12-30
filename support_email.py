@@ -47,7 +47,7 @@ import log
 
 LOG = log.get(__name__)
 SUPPORT = "support@yoursidedoor.com"
-SUBJECT = "Sidedoor problem report %s"
+SUBJECT = "Yoursidedoor problem report %s"
 OPERATION = "support_email"
 SESSION_SECONDS = 300
 WATCH_SECONDS = 2.0
@@ -68,7 +68,7 @@ FIELDS = (("What happened?", "Describe what you saw, in your own words."),
           ("What did you expect to happen?", None),
           ("How can we see it happen?", "The steps you took, one per line, if you remember them."),
           ("Your computer", None),
-          ("Sidedoor version", None),
+          ("Yoursidedoor version", None),
           ("Diagnostic summary", None),
           ("Before you send", None))
 PRIVACY = "[ ] I removed any keys, passwords, résumé text and personal details"
@@ -76,17 +76,17 @@ PRIVACY = "[ ] I removed any keys, passwords, résumé text and personal details
 WORDS = {
     "starting": "Opening your email...",
     "open": ("Your draft is open in your browser. Add anything else and press Send, then close that window. "
-             "Applications wait until you close it. After 30 minutes Sidedoor closes it for you; an unsent "
+             "Applications wait until you close it. After 30 minutes Yoursidedoor closes it for you; an unsent "
              "draft stays in your webmail's Drafts."),
-    "signin": "Sign in to %s in the window that opened. Sidedoor starts your email once you're signed in.",
-    "no_webmail": "Choose your webmail in Settings first, so Sidedoor knows where to open the email.",
-    "busy": ("Sidedoor's browser is busy right now (an application or the Sidedoor browser window is using it). "
+    "signin": "Sign in to %s in the window that opened. Yoursidedoor starts your email once you're signed in.",
+    "no_webmail": "Choose your webmail in Settings first, so Yoursidedoor knows where to open the email.",
+    "busy": ("Yoursidedoor's browser is busy right now (an application or the Yoursidedoor browser window is using it). "
              "Try again in a few minutes."),
 }
 # How the last session ended, shown while the status is idle again (state "idle", `last`).
 ENDED = {"closed": "Your draft window was closed. Click Email support to start a new one."}
-SIGNED_OUT = ("Sidedoor couldn't open your email because you weren't signed in to %s. Sign in to it in "
-              "Sidedoor's browser in Settings, then click Email support again.")
+SIGNED_OUT = ("Yoursidedoor couldn't open your email because you weren't signed in to %s. Sign in to it in "
+              "Yoursidedoor's browser in Settings, then click Email support again.")
 FALLBACK = "Your summary is copied. You can paste it into an email to %s yourself." % SUPPORT
 
 _INTRO = """Start an email to Sidedoor support for the user, using only the tools of the MCP server `browser`
@@ -277,7 +277,7 @@ def subject(version):
 
 def body(summary, version, label):
     """The bug-report template's fields as plain text, the computer, version and summary filled in."""
-    filled = {"Your computer": label, "Sidedoor version": str(version),
+    filled = {"Your computer": label, "Yoursidedoor version": str(version),
               "Diagnostic summary": summary.rstrip("\n"), "Before you send": PRIVACY}
     out = []
     for name, hint in FIELDS:
@@ -326,7 +326,7 @@ class Status:
             value["last"] = last
             value["message"] = ENDED[last]
         if state == "failed":
-            value["message"] = "Sidedoor couldn't open your email: %s" % (reason or "something went wrong.")
+            value["message"] = "Yoursidedoor couldn't open your email: %s" % (reason or "something went wrong.")
             if signed_out:
                 value["message"] = SIGNED_OUT % (webmail or "your webmail")
                 value["settings"] = SETTINGS_BROWSER
@@ -482,7 +482,7 @@ def run_session(status, hold, home, root, config, payload, executor=None, frontm
             status.set("failed", provider_limits.CODEX_WORDS)
             return
         if browser_runtime.missing(config):
-            status.set("failed", "Sidedoor's browser component is missing. Reinstall Sidedoor.")
+            status.set("failed", "Yoursidedoor's browser component is missing. Reinstall Yoursidedoor.")
             return
         if not browser_runtime.settings(config).get("isolated"):
             try:

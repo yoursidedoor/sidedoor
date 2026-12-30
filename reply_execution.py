@@ -556,6 +556,11 @@ class Adapter(outreach_agent.Adapter):
     def _unipile_reply(self, action):
         return action.get("purpose") == "REPLY" and action.get("provider") == engagement.UNIPILE
 
+    def final_gates(self, config, action, proof):
+        """The stops checked in the port send right before the one write (stop_gates for a REPLY;
+        nudge_execution.Adapter answers its own for a NUDGE)."""
+        return stop_gates(self.database, config, action, proof)
+
     def collect(self, action, phase, claim=None, **named):
         if self._unipile_reply(action):
             import followup_execution
@@ -958,7 +963,7 @@ class Adapter(outreach_agent.Adapter):
             action = json.loads(claim[0])
             allowed = config.get("outreach_allowed_purposes")
             if (config.get("outreach_actions_enabled") is not True or config.get("outreach_mode") != "guarded"
-                    or not isinstance(allowed, list) or "REPLY" not in allowed or action.get("purpose") != "REPLY"
+                    or not isinstance(allowed, list) or action.get("purpose") not in allowed or not self._unipile_reply(action)
                     or action.get("action_id") != action_id or action.get("provider") != engagement.UNIPILE
                     or action.get("channel") != "linkedin"
                     or profile_key(outreach_provider._profile(action.get("profile"))) != claim[2]
@@ -976,7 +981,7 @@ class Adapter(outreach_agent.Adapter):
                 raise ValueError("Request already consumed or unrecognized durable result")
             checked_at = outreach_provider._now()
             proof = json.loads(claim[4])
-            gates = stop_gates(self.database, config, action, proof if isinstance(proof, dict) else {})
+            gates = self.final_gates(config, action, proof if isinstance(proof, dict) else {})
             if gates:
                 result["provider_guard"] = {"checked_at": checked_at, "gates": sorted(set(gates))}
                 self.database.execute("UPDATE outreach_actions SET state='CANCELLED_BEFORE_SEND',result=? WHERE action_id=? AND state='REQUEST_STARTED'",

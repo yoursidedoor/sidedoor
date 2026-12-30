@@ -618,7 +618,7 @@ def check_message(result, value):
     if result == "offline" and value.get("bad_signature"):
         return BAD_SIGNATURE_TEXT
     if result == "offline":
-        return "Still can't reach the license server. Check your internet; Sidedoor tries again every hour."
+        return "Still can't reach the license server. Check your internet; Yoursidedoor tries again every hour."
     if value["state"] == "expired" and value.get("paused"):   # R3: still paused after [Check again]
         return PAUSED_CHECK_TEXT
     if result in ("ok", "recent") and value["state"] in ("trial", "active", "payment_retrying"):
@@ -992,22 +992,22 @@ def _dress(result):
     elif state == "grace":
         label, tone, href, action = "Offline, %s left" % _plural(hours, "hour"), "warning", SETTINGS_LICENSE, CHECK_AGAIN
         if result.get("certificate"):   # T7: not the internet
-            text = ("Sidedoor couldn't verify the license server's secure connection on this computer. It keeps "
+            text = ("Yoursidedoor couldn't verify the license server's secure connection on this computer. It keeps "
                     "working for %s more. Run Report a problem so we can see why." % _plural(hours, "hour"))
         elif result.get("bad_signature"):
-            text = "%s Sidedoor keeps working for %s more." % (BAD_SIGNATURE_TEXT, _plural(hours, "hour"))
+            text = "%s Yoursidedoor keeps working for %s more." % (BAD_SIGNATURE_TEXT, _plural(hours, "hour"))
         else:
-            text = ("Sidedoor couldn't reach the license server. It keeps working for %s more; check your internet."
+            text = ("Yoursidedoor couldn't reach the license server. It keeps working for %s more; check your internet."
                     % _plural(hours, "hour"))
     elif state == "grace_spent":
         label, tone, href, action = "Offline, paused", "error", SETTINGS_LICENSE, CHECK_AGAIN
         if result.get("certificate"):   # T7
-            text = ("Sidedoor is paused: it couldn't verify the license server's secure connection on this computer "
-                    "for 3 days. Run Report a problem so we can see why; Sidedoor resumes on its own once it connects.")
+            text = ("Yoursidedoor is paused: it couldn't verify the license server's secure connection on this computer "
+                    "for 3 days. Run Report a problem so we can see why; Yoursidedoor resumes on its own once it connects.")
         elif result.get("bad_signature"):
-            text = "Sidedoor is paused. " + BAD_SIGNATURE_TEXT
+            text = "Yoursidedoor is paused. " + BAD_SIGNATURE_TEXT
         else:
-            text = ("Sidedoor could not reach the license server for 3 days. Check your internet; Sidedoor resumes on "
+            text = ("Yoursidedoor could not reach the license server for 3 days. Check your internet; Yoursidedoor resumes on "
                     "its own once it connects.")
     elif state == "expired" and result.get("paused"):
         unpaid = result.get("status") == "unpaid"   # D2
@@ -1016,7 +1016,7 @@ def _dress(result):
         actions = [action, CHECK_AGAIN]   # after adding the card, check without waiting a day
     elif state == "expired":
         label, tone, href, action = "Expired", "error", SETTINGS_LICENSE, RENEW
-        text = "Sidedoor is paused. Renew to continue."
+        text = "Yoursidedoor is paused. Renew to continue."
     elif problem == "invalid":
         label, tone, href, action = "License problem", "error", SETTINGS_LICENSE, OPEN_LICENSE
         text = "Your subscription isn't active. Check Settings > License."
@@ -1030,7 +1030,7 @@ def _dress(result):
         label, tone, href = "License problem", "error", SETTINGS_LICENSE
         text = ("This key is already used on 2 computers. Email %s to free a computer, then click Activate in "
                 "Settings > License." if copied else
-                "Sidedoor now recognises this computer by its hardware, and your key is already used on 2 computers. "
+                "Yoursidedoor now recognises this computer by its hardware, and your key is already used on 2 computers. "
                 "Email %s to free a computer, then click Activate in Settings > License.") % setup_steps.SUPPORT_EMAIL
         action, actions = {"label": "Activate", "href": SETTINGS_LICENSE}, []
     elif problem == "clock":
@@ -1038,7 +1038,7 @@ def _dress(result):
         text = CLOCK_TEXT
     else:  # signature: an entitlement that is missing, unreadable or not signed for this key and computer
         label, tone, href, action = "License problem", "error", SETTINGS_LICENSE, CHECK_AGAIN
-        text = ("License problem: Sidedoor couldn't read or verify the license saved on this computer. Click Check "
+        text = ("License problem: Yoursidedoor couldn't read or verify the license saved on this computer. Click Check "
                 "again to fetch it from the license server.")
     if actions is None:
         actions = [action] if action else []
