@@ -257,6 +257,13 @@ def _ended(ended, live=None, wait_id=None):
     except Exception as error:
         LOG.warning("USER_STEP_NOT_RELEASED (%s)", type(error).__name__)
     LOG.info("USER_STEP_FINISHED purpose=%s site_session_saved=%s released=%d", ended.purpose, saved, len(released))
+    if released and ended.purpose == SIGN_IN:
+        # J1 a (owner, 2026-12-30): the application runs now, while the login is fresh.
+        try:
+            import scheduler_loop
+            scheduler_loop.run_now("applications")
+        except Exception as error:
+            LOG.warning("USER_STEP_RUN_NOT_STARTED (%s)", type(error).__name__)
     # The one LinkedIn card (owner, 2026-11-13): the same sign-in also connects outreach when that was
     # waiting on the user. Nothing is read or sent for an install whose outreach is connected.
     import linkedin_contacts

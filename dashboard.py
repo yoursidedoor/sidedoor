@@ -648,7 +648,19 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
     @app.post("/access/done")
     async def access_done(request: Request):
         """"I've signed in" / the check is done: the job, and every job waiting on that site's sign-in, is due again."""
-        return await access_action(request, lambda cards, database, job_key, now: cards.done(database, job_key, now))
+        def done(cards, database, job_key, now):
+            flash = cards.done(database, job_key, now)
+            if isinstance(flash, dict) and flash.get("tone") == "success":
+                # J1 a (owner, 2026-12-30): the application runs now, while the login is fresh; a run already
+                # going takes the released jobs itself (`applications.signed_in_since`). The press is already
+                # recorded: a run that does not start here starts at the scheduler's next tick (U5).
+                try:
+                    import scheduler_loop
+                    scheduler_loop.run_now("applications")
+                except Exception as error:
+                    LOG.warning("ACCESS_DONE_RUN_NOT_STARTED (%s)", type(error).__name__)
+            return flash
+        return await access_action(request, done)
 
     @app.post("/access/resend")
     async def access_resend(request: Request):

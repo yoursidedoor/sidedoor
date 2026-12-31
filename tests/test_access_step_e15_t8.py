@@ -277,7 +277,12 @@ class Creating(Case):
         summary, code, verdict = self.request(lambda config, prompt, directory, timeout: (
             self.configs.append(config), write_output(directory, request_at(directory), self.fixture.review())))
         self.assertEqual((summary["state"], code), ("COMPLETE", None))
-        self.assertNotIn(saved_sign_ins.CONFIG_KEY, self.configs[-1])          # a read holds no sign-in tool
+        # J1b (owner pick J1 c): the read holds the fill for the site its step got into, and no step tool or flag.
+        self.assertEqual((self.configs[-1][saved_sign_ins.CONFIG_KEY], self.configs[-1][browser_guard.RE_SIGN_IN_CONFIG_KEY]),
+                         (SITE, True))
+        for key in (saved_sign_ins.ACCESS_CONFIG_KEY, saved_sign_ins.CREATE_CONFIG_KEY, saved_sign_ins.RESET_CONFIG_KEY,
+                    browser_guard.SSO_CONFIG_KEY):
+            self.assertNotIn(key, self.configs[-1])
         # A wall again after a step that got through, with the sign-in saved: a sign-in step, no card (SignedOutAgain).
         summary, code, verdict = self.meet_wall()
         self.assertEqual((verdict, self.wait(), len(self.steps())), (access_step.PLANNED, None, 2))

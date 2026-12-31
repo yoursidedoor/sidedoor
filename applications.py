@@ -5393,6 +5393,52 @@ def settle_all_browser_reservations(database, now=None):
     return total
 
 
+def _last_event_id(database):
+    """The newest application event's id (J1 a: what happened while one job was in hand is what comes after it)."""
+    row = database.execute("SELECT MAX(id) FROM application_events").fetchone()
+    return (row[0] if row else None) or 0
+
+
+def signed_in_since(database, after_id, only=None, upto=None):
+    """J1 a (owner, 2026-12-30): the jobs a sign-in got through for after event `after_id`: a job's own sign-in
+    step that ended got through (`access_step.GOT_THROUGH`), or the user's own sign-in on a card ("I've signed
+    in", or Done in the live view), which releases every job waiting on that site. In the order they happened."""
+    import access_step
+    import access_outcomes
+    keys = []
+    for key, name, at, detail in database.execute(
+            "SELECT job_key,event,at,detail FROM application_events WHERE id>? AND id<=? AND event IN (?,?) ORDER BY id",
+            (after_id, upto if upto is not None else 2 ** 62, access_step.FINISHED_EVENT, access_step.USER_SIGNED_IN_EVENT)):
+        try:
+            value = json.loads(detail)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(value, dict):
+            continue
+        if name == access_step.FINISHED_EVENT:
+            if value.get("outcome") in access_step.GOT_THROUGH:
+                keys.append(key)
+            continue
+        keys.append(key)
+        # The same press released the site's other waiting jobs too (`access_outcomes.resume`, same instant).
+        for other, host in database.execute(f"SELECT job_key,host FROM {access_outcomes.TABLE} WHERE state=? "
+                                            "AND outcome='released' AND ended_at=?", (access_outcomes.RESOLVED, at)):
+            if access_outcomes.site(host) == value.get("site"):
+                keys.append(other)
+    seen = []
+    for key in keys:
+        if key not in seen and (only is None or key in only):
+            seen.append(key)
+    return seen
+
+
+def due_now(database, job_key, at):
+    """The job's row when the round's own selection would take it at `at` (`cycle`'s query), else None."""
+    return database.execute("""SELECT * FROM application_jobs WHERE job_key=? AND state NOT IN ('SUBMITTED','DUPLICATE','INELIGIBLE','EXHAUSTED','ABANDONED')
+        AND blocker IS NOT 'APPLICATION_BROWSER_INVESTIGATION_EXHAUSTED' AND blocker IS NOT 'AWAITING_APPLICATION_APPROVAL'
+        AND blocker IS NOT 'APPLICATION_RECOVERY_NEEDS_YOU' AND (next_at IS NULL OR next_at<=?)""", (job_key, at)).fetchone()
+
+
 def cycle(database, config, root, adapter=None, now=None, only=None, should_stop=None):
     """One application cycle. `only` restricts it to an explicit set of job keys.
 
@@ -5505,6 +5551,10 @@ def cycle(database, config, root, adapter=None, now=None, only=None, should_stop
     import session_yield
     with database:
         session_yield.round_started(database, only, now)   # what a pressed card may stop a session for (`round_takes`)
+    # J1 a (owner, 2026-12-30): a sign-in that just got through is used in this run, not the next one an hour
+    # later (a site may end the login in between, as Nvidia's Workday did). Each job at most once per run.
+    taken_after_sign_in = set()
+    seen_event = _last_event_id(database)   # U4: every later event is looked at once, none skipped between jobs
     for job in ready:   # `ready` grows below: an application approved during this run joins it
         if should_stop is not None and should_stop():
             stopped = "YIELDED_TO_DAILY_RESEARCH"
@@ -5555,6 +5605,24 @@ def cycle(database, config, root, adapter=None, now=None, only=None, should_stop
             if approved["job_key"] not in listed and (only is None or approved["job_key"] in only):
                 listed.add(approved["job_key"])
                 ready.append(approved)
+        # J1 a: this job's own sign-in step got through just now, or the user signed in on a card while this run
+        # is going: that job is taken next, after the job in hand, with the login still fresh.
+        position = next((index for index, item in enumerate(ready) if item is job), len(ready) - 1) + 1
+        upto = _last_event_id(database)
+        for key in signed_in_since(database, seen_event, only, upto):
+            if key in taken_after_sign_in:
+                continue
+            fresh = due_now(database, key, clock() if clock else now)
+            if fresh is not None:
+                taken_after_sign_in.add(key)
+                listed.add(key)
+                # U1: a job still waiting its turn later in this run moves up; it is not taken twice.
+                later = next((index for index in range(position, len(ready)) if ready[index]["job_key"] == key), None)
+                if later is not None:
+                    del ready[later]
+                ready.insert(position, fresh)
+                position += 1
+        seen_event = upto
         # E16.T2 (Y5): an attended submit asked for while this run is going is taken next, after the job in
         # hand; nothing running is interrupted.
         # Each REQUEST is taken once in a round, with a fresh row, also for a job this round already handled

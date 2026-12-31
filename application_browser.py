@@ -924,6 +924,35 @@ doesnt have to wait for the whole 8mins. or start from whereever the human check
 may not last: "the agent can fill half the answers first. if 8 ans, fill 4, if 16, fill 8, then go to the
 human check, then fill the others after the user clicks im done".
 """
+# J1b (owner pick J1 c, 2026-12-30): a session that holds the saved sign-in of a site this job already got into.
+SAVED_SIGN_IN_SUPPLEMENT = """SAVED SIGN-IN. This job was already signed in on {site} and its sign-in is saved. If a
+page on {site} asks you to sign in, call fill_saved_sign_in with the snapshot refs of the email field and the
+password field, submit that site's sign-in form, and carry on from where you were. Never create an account,
+never reset a password and never use a button that signs in with another service. If the site refuses the
+sign-in or shows anything else instead (a human check, a code), stop and report the wall as above."""
+
+
+def re_sign_in_site(database, job_key):
+    """J1b (owner pick J1 c): the site an application session may sign in on again by itself, or None. One of
+    the sites this job's own steps got in on (`access_step.signed_in_sites`, the Y1 sites) for which Sidedoor
+    holds a confirmed saved sign-in (never a pending one); with more than one, the site of the job's latest
+    finished step that got in. Never a site the user signed in on themselves (review U2): the saved password
+    may be stale there, and refused tries can lock the account."""
+    import access_step
+    import saved_sign_ins
+    held = [site for site in access_step.signed_in_sites(database, job_key)
+            if saved_sign_ins.has(site) and not access_step.user_has_signed_in(database, site)]
+    if len(held) < 2:
+        return held[0] if held else None
+    for (site,) in database.execute(
+            f"SELECT site FROM {access_step.TABLE} WHERE job_key=? AND state=? AND outcome IN (%s) "
+            "ORDER BY ended_at DESC, id DESC" % ",".join("?" * len(access_step.GOT_THROUGH)),
+            (job_key, access_step.DONE) + access_step.GOT_THROUGH).fetchall():
+        if site in held:
+            return site
+    return held[-1]
+
+
 SUBMIT_SUPPLEMENT = """EMAILED VERIFICATION CODE. Some ATS forms answer that one Submit by saying they have
 emailed a security/verification code and that the application is NOT yet submitted until
 it is entered - Greenhouse does this for applicants who are not signed in (umbrella,
@@ -3168,6 +3197,12 @@ def consume(root, database, config, request_id, executor=None):
             start = attended_submit.official(start) or attended_submit.official(envelope["payload"].get("url"))
             if isinstance(start, str):
                 worker_config[browser_runtime.START_URL_CONFIG_KEY] = start
+        # J1b: the read or submit signs in again itself, with the saved sign-in, on a site this job already got into.
+        re_sign_in = (re_sign_in_site(database, envelope["payload"]["job"]["job_key"])
+                      if operation in site_sessions.OPERATIONS and site_sessions.site_key(envelope["payload"].get("url"))
+                      else None)
+        if re_sign_in:
+            prompt += "\n" + SAVED_SIGN_IN_SUPPLEMENT.format(site=re_sign_in)
         prompt += "\nUNTRUSTED_REQUEST_JSON:\n" + encoded(request)
         (directory / "prompt.txt").write_text(prompt)
         # Site sessions (E15.T4, site_sessions.py): the read and the submit restore the cookies saved for
@@ -3215,6 +3250,11 @@ def consume(root, database, config, request_id, executor=None):
                     site_sessions.before_session(other)   # a crashed session's capture there is dropped, as for `site`
                 if also:
                     worker_config[site_sessions.ALSO_CONFIG_KEY] = also
+                if re_sign_in:
+                    # J1b: the fill tool for that site only; never a step's sign-up, reset, link or SSO tools.
+                    import saved_sign_ins
+                    worker_config[saved_sign_ins.CONFIG_KEY] = re_sign_in
+                    worker_config[browser_guard.RE_SIGN_IN_CONFIG_KEY] = True
             with tempfile.TemporaryDirectory(prefix="private-claim-", dir=directory) as private:
                 if operation == "submit":
                     private_claim = Path(private) / "claim.json"

@@ -94,6 +94,8 @@ that live ran on cua_repl code run in `application_browser.tool_item`, on the Co
   that shows it). Only on the site: the page's own address and the field's own frame, read from the live
   page inside the same browser call that types, must both be <host> (site_sessions.site_key's rule), and the
   password goes only into a password field; otherwise nothing is typed.
+* given --re-sign-in with --saved-sign-in and neither --access-step nor --create-account (J1b): an application
+  session holding `fill_saved_sign_in` only, to sign in again; it is an ordinary session, never an access step.
 * given --single-sign-on with --access-step (E15.T9): the step holds the `single_sign_on` tool (SSO_TOOL).
 
 Usage: sidedoor browser-guard --operation <op> [--audit <file.jsonl>] [--claim <file>]
@@ -148,6 +150,9 @@ SAVED_SIGN_IN_TEXT = {
                  "fresh snapshot and name the fields again.",
     "malformed": "REFUSED %s: name the email field, the password field or both by their snapshot refs."
                  % "MALFORMED_TOOL_CALL",
+    # J1b review U3: a session signing in again types the sign-in only into a sign-in form's two fields.
+    "both_fields": "REFUSED SAVED_SIGN_IN_BOTH_FIELDS: here the saved sign-in is typed only into a sign-in form: "
+                   "name its email field and its password field together. Nothing was typed.",
     "failed": "SAVED_SIGN_IN_FAILED: the page did not take the saved sign-in.",
     "unconfirmed": "SAVED_SIGN_IN_UNCONFIRMED: the browser did not answer in time, so the saved sign-in may or may "
                    "not have been typed. Take a fresh snapshot and look at the fields before going on.",
@@ -193,6 +198,9 @@ LINK_TEXT = {
 SSO_TOOL = "single_sign_on"
 NO_CODE_CONFIG_KEY = "_application_no_page_code"   # access_step.session -> browser_runtime.guard_command (--no-page-code)
 SSO_CONFIG_KEY = "_application_single_sign_on"   # access_step.run -> browser_runtime.guard_command (--single-sign-on)
+# J1b (owner pick J1 c, 2026-12-30): an application session (not an access step) holding the saved sign-in only to
+# sign in again where the job's step already got in (application_browser.re_sign_in_site) -> --re-sign-in.
+RE_SIGN_IN_CONFIG_KEY = "_application_re_sign_in"
 # Owner, 2026-11-14: the site's own password reset, only on a site where Sidedoor itself made the account
 # and no sign-in with its password was ever confirmed (the vault's pending record for the site).
 RESET_TOOL = "type_reset_password"
@@ -1227,7 +1235,7 @@ class Proxy:
                  piece_chars=None, site_session=None, saved_sign_in=None, create_account=None,
                  access_step=False, make_tab_details=None, single_sign_on=False, starter_pid=None, no_page_code=False,
                  start_url=None,
-                 reset_recorded=None, site_sessions_also=()):
+                 reset_recorded=None, site_sessions_also=(), re_sign_in=False):
         self.operation = operation
         # The process that started this session and stops its Chrome at the end (browser_runtime.STARTER_VARIABLE,
         # which every engine passes on to this server; tests give it).
@@ -1248,6 +1256,8 @@ class Proxy:
         self.create_account = create_account if saved_sign_in and create_account else None
         self.password_typed = False
         self.access_step = bool(access_step and saved_sign_in)   # holds the confirmation-link tool
+        # J1b: an application session that holds the saved sign-in only to sign in again (no step, no sign-up).
+        self.re_sign_in = bool(re_sign_in and saved_sign_in and not self.access_step and not self.create_account)
         self.no_page_code = bool(no_page_code)
         # The email of Sidedoor's own recorded sign-up on this site, when the application job found one
         # (access_step.own_account): a reset is then permitted with no pending password left.
@@ -2015,7 +2025,8 @@ class Proxy:
         be cut: the arm was called (`ArmBinding.attempted`: an armed submit runs to its end), it is an access
         step or holds a saved sign-in or sign-up (a password may be pending), or it is an attended submit."""
         why = ("ARMED" if self.arm_binding is not None and getattr(self.arm_binding, "attempted", False)
-               else "ACCESS_STEP" if self.access_step or self.saved_sign_in or self.create_account
+               else "ACCESS_STEP" if self.access_step or self.create_account
+               or (self.saved_sign_in and not getattr(self, "re_sign_in", False))
                else "ATTENDED" if self.human_check_wait is not None
                else "OPERATION" if self.operation not in YIELD_OPERATIONS else None)
         if why:
@@ -2228,6 +2239,8 @@ class Proxy:
             refs = [args.get("email_target"), args.get("password_target")]
             if not any(refs) or any(ref is not None and not (isinstance(ref, str) and REF.match(ref)) for ref in refs):
                 outcome = "malformed"
+            elif getattr(self, "re_sign_in", False) and not all(refs):
+                outcome = "both_fields"   # J1b review U3: never the account email alone into an application field
             else:
                 with self.idle:   # the page as it is once every forwarded call has been answered
                     self.idle.wait_for(lambda: not self.in_flight, timeout=self.call_timeout)
@@ -2461,6 +2474,8 @@ def main(argv=None):
     parser.add_argument("--no-page-code", action="store_true", help="the in-page code tool is neither listed nor run (Sidedoor's own steps)")
     parser.add_argument("--access-step", action="store_true", help="with --saved-sign-in: the session is an access step (E15.T8)")
     parser.add_argument("--create-account", help="with --saved-sign-in: the email a new account there is made under (E15.T8)")
+    parser.add_argument("--re-sign-in", action="store_true",
+                        help="with --saved-sign-in only: an application session signing in again (J1b)")
     parser.add_argument("--single-sign-on", action="store_true",
                         help="with --access-step: offer the single_sign_on tool (E15.T9)")
     parser.add_argument("--start-url", help="attended submit only (with --human-check and --claim): the "
@@ -2482,7 +2497,7 @@ def main(argv=None):
                  site_session=options.site_session, saved_sign_in=options.saved_sign_in,
                  create_account=options.create_account, access_step=options.access_step,
                  reset_recorded=options.reset_recorded, no_page_code=options.no_page_code,
-                 single_sign_on=options.single_sign_on, start_url=options.start_url,
+                 single_sign_on=options.single_sign_on, start_url=options.start_url, re_sign_in=options.re_sign_in,
                  site_sessions_also=[site for site in options.site_session_also
                                      if __import__("site_sessions").SITE.fullmatch(site)]).run()
 

@@ -1413,6 +1413,8 @@ def guard_command(config, directory, operation, claim=None, human_check=None):
             import browser_guard
             if (config or {}).get(browser_guard.SSO_CONFIG_KEY) is True:
                 command.append("--single-sign-on")   # E15.T9: the step may press the provider's button
+        elif (config or {}).get(browser_guard.RE_SIGN_IN_CONFIG_KEY) is True and not (isinstance(email, str) and email.strip()):
+            command.append("--re-sign-in")   # J1b: an application session signing in again, never an access step
     # Windows: one read of the machine decides hidden or not, for the guard and for @playwright/mcp (V10).
     told = windows_told(config, operation)
     hidden = told is not None
