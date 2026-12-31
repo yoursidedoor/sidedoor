@@ -48,6 +48,7 @@ import hashlib
 import json
 
 import applications
+import local_zone
 import log
 import paths
 import reply_resume
@@ -299,7 +300,7 @@ def late_stragglers(database, record):
     import workflow_tasks
     try:
         started = research_workflow.timestamp(record["started_at"])
-        day = workflow_tasks.service_date(started, "America/Los_Angeles")
+        day = workflow_tasks.service_date(started, local_zone.zone_at(started).key)
     except (KeyError, ValueError, TypeError):
         return []
     days = {row[0]: row[1] for row in database.execute("SELECT id,day FROM rw_plans")} if "rw_plans" in _tables(database) else {}

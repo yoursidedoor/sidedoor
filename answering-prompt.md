@@ -272,6 +272,20 @@ The reviewer reads this paragraph, but it is on you first: no employer, school, 
 title, number of years, calendar year or pay the packet does not carry, and no claim about work
 authorization in prose.
 
+## Repeated rows and what the site already filled
+
+Some forms show a section of identical rows (Websites, Work Experience, Education, Languages).
+Such a question carries `repeat_index`: 1 for the section's first row, 2 for the second, and so
+on. Each row is its own question with its own `question_key`: answer each one for its own row,
+and do not give two rows the same answer unless the packet records only that one value for both
+(two different websites, the resume's first and second jobs, its first and second schools).
+
+A question may carry `prefilled_value`: what the site itself already put in that control, often
+parsed from the uploaded resume. It is page context, not a recorded fact about the owner. When the
+resume or another recorded fact in the packet supports it (the resume lists that URL, that school),
+you may answer with it and cite the recorded text that supports it; when nothing in the packet
+supports it, do not answer with it.
+
 ## Output discipline
 
 - Exactly one entry per question in `questions`, using its `question_key` and `semantic`

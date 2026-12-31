@@ -71,12 +71,12 @@ One-row-per-person tables (referrals, engagement_closures, engagement_stops) and
 
 import datetime as dt
 import json
+import local_zone
 import math
 import re
 import sqlite3
 import urllib.parse
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import approvals
 import engagement
@@ -942,7 +942,7 @@ def entry(reader, contact, notes, refused, now=None, zone=None, queued=None):
                  conversation=conversation(reader, contact.ids, actions), referral=referral(reader, contact.ids),
                  notes=[note_view(note) for identity, note in notes.values() if identity in contact.ids],
                  dom="contact-" + _digest(contact.ids[0]),
-                 sequence=sequence_line(reader, contact, now, zone or ZoneInfo("America/Los_Angeles")))
+                 sequence=sequence_line(reader, contact, now, zone or local_zone.DISPLAY))
     if contact.status() == "queued":
         found["sequence"] = queued   # when it goes, when that is computed; else the chip says it all
     elif found["sequence"] == status:
@@ -974,7 +974,7 @@ def listing(reader, show, page, query, start, end, now=None, zone=None, config=N
     pages = max(1, math.ceil(len(chosen) / PAGE_SIZE))
     page = min(max(1, page), pages)
     window = chosen[(page - 1) * PAGE_SIZE:page * PAGE_SIZE]
-    zone = zone or ZoneInfo("America/Los_Angeles")
+    zone = zone or local_zone.DISPLAY
     queued = queued_line(queued_timing(reader, config or {}, now or dt.datetime.now(dt.timezone.utc), zone, running),
                          waiting) if any(contact.status() == "queued" for contact in window) else None
     with engagement.aliases_read_once(reader.database, getattr(reader, "alias_rows", None)):   # sequence_view
@@ -993,8 +993,8 @@ def _int(value):
 def gather(database, config, show="all", page=1, query=None, now=None, running=True):
     """Everything the page shows. `database` is a read-only connection or None (no file yet)."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    zone_name = config.get("timezone") or "America/Los_Angeles"
-    zone = ZoneInfo(zone_name)
+    zone_name = local_zone.name()   # the service day follows the computer's current zone (Z1 a)
+    zone = local_zone.DISPLAY       # each shown time in the zone in effect then (Z2 b)
     hour = workflow_tasks.day_start_hour(config)
     start = workflow_tasks.service_day_start(now, zone_name, hour).astimezone(dt.timezone.utc)
     end = workflow_tasks.next_day_start(now, zone_name, hour).astimezone(dt.timezone.utc)

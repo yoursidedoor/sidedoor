@@ -648,7 +648,9 @@ def contact_label(node):
 def arm_tool():
     """The arm tool's listing (name, description and input schema as live listed it)."""
     question = {"type": "object", "properties": {"id": {"type": ["string", "null"]}, "label": {"type": "string"},
-                                                 "required": {"type": "boolean"}}}
+                                                 "required": {"type": "boolean"},
+                                                 # The row of a repeated section (owner, 2026-12-31, N2 a).
+                                                 "repeat_index": {"type": ["integer", "null"]}}}
     return {"name": ARM_TOOL,
             "description": "Final one-shot application guard. Call immediately before Submit; never retry.",
             "inputSchema": {"type": "object", "additionalProperties": False,

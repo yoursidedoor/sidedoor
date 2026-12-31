@@ -11,6 +11,7 @@ import datetime as dt
 import hashlib
 import inspect
 import json
+import local_zone
 import queue
 import math
 from pathlib import Path
@@ -31,7 +32,6 @@ import paths
 import portable
 
 
-TIMEZONE = "America/Los_Angeles"
 LOG = log.get(__name__)
 
 # Session time limits (owner, 2026-10-27, from his own data: discovery sessions took 19-46 s;
@@ -134,7 +134,7 @@ def _day(value):
     """The research-day label: the local date on which the service day containing `value`
     started (workflow_tasks.service_date; day_start_hour 9 since 2026-09-30, the same hour
     research runs at, so it equals daily_schedule.due_day). Hour 0 is the local date."""
-    return workflow_tasks.service_date(dt.datetime.fromisoformat(value.replace("Z", "+00:00")), TIMEZONE)
+    return workflow_tasks.service_date(dt.datetime.fromisoformat(value.replace("Z", "+00:00")), local_zone.name())
 
 
 def next_compute_reset(value):
@@ -144,7 +144,7 @@ def next_compute_reset(value):
     Reservations are summed per service day (workflow_tasks.reserve_compute / budget_day),
     so the reset boundary is the earliest instant at which the allowance itself renews.
     """
-    return workflow_tasks.next_day_start(dt.datetime.fromisoformat(value.replace("Z", "+00:00")), TIMEZONE).isoformat()
+    return workflow_tasks.next_day_start(dt.datetime.fromisoformat(value.replace("Z", "+00:00")), local_zone.name()).isoformat()
 
 
 def _label(industry):
@@ -622,7 +622,7 @@ def run(root, config, database, pipeline, observation, research_id, *, runtime, 
         started_at = runtime.utcnow()
         with database:
             reserved = workflow_tasks.reserve_compute(
-                database, identity, started_at, math.ceil(seconds), TIMEZONE, compute_limit)
+                database, identity, started_at, math.ceil(seconds), local_zone.name(), compute_limit)
         if not reserved:
             raise ComputeWait("Daily existing-subscription compute allocation exhausted", phase)
         # Opens the measured window for a possible refund. The instant is stamped HERE, by the
@@ -1535,7 +1535,7 @@ def run(root, config, database, pipeline, observation, research_id, *, runtime, 
     phase_seconds = max([resume_seconds(industry) for industry in waiting] or [DISCOVERY_SECONDS])
     if (compute_wait and all(states[industry]["compute_wait"]["reason"] == "DAILY_COMPUTE_ALLOWANCE_EXHAUSTED"
                              for industry in waiting)
-            and compute_limit - workflow_tasks.compute_used(database, workflow_tasks.budget_day(runtime.utcnow(), TIMEZONE)) >= phase_seconds):
+            and compute_limit - workflow_tasks.compute_used(database, workflow_tasks.budget_day(runtime.utcnow(), local_zone.name())) >= phase_seconds):
         soon = (dt.datetime.fromisoformat(runtime.utcnow()) + dt.timedelta(minutes=5)).isoformat()
         for industry in waiting:
             states[industry]["compute_wait"]["next_retry_at"] = soon

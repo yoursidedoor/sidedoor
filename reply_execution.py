@@ -1,5 +1,6 @@
 """Source-bound contextual replies through the existing durable outreach sender."""
 
+import local_zone
 import resources
 import datetime as dt
 import hashlib
@@ -1102,7 +1103,7 @@ def repair_rejected(root, database, config, adapter, action, proof, now=None):
             database, "reply-repair:" + routing.digest([action["action_id"], action["message"], objection]))
         with database:
             if not workflow_tasks.reserve_compute(database, reference, current.isoformat(), timeout,
-                    config.get("timezone", "America/Los_Angeles"), config.get("daily_compute_seconds", 10800)):
+                    local_zone.name(), config.get("daily_compute_seconds", 10800)):
                 return None
         # The reply repair is a direct OpenRouter call (owner, 2026-10-27), unless an executor is injected.
         execute = ((adapter.text_execute("reply_decision", max_tokens=reply_worker.REPLY_MAX_TOKENS)

@@ -631,7 +631,7 @@ def check_model_cost(root, config, now=None):
         return _line(OK, "Model cost", "No model calls recorded yet.")
     database = overview._connect(path.resolve().as_uri() + "?mode=ro")
     try:
-        totals = model_calls.today(database, now, config.get("timezone") or "America/Los_Angeles")
+        totals = model_calls.today(database, now)
     finally:
         database.close()
     return _line(OK, "Model cost", model_calls.summary_line(totals) + ".")

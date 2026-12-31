@@ -553,6 +553,16 @@ limit (say it in the label instead). Other answer types report max_characters nu
 Every question also carries format: the input format the page itself states for the control (a
 placeholder, a mask or help text such as "mm/dd/yyyy" or "Date format: mm/dd/yyyy"), verbatim, and
 null when the page states none. Never guess one.
+Every question also carries repeat_index and prefilled_value (owner, 2026-12-31). repeat_index:
+when the page shows a repeatable section of identical rows (a Websites list with two URL rows, Work
+Experience or Education entries, a Languages list, often with an "Add another" button), each
+question inside such a row carries the row's number as the page shows the rows: 1 for the first
+row, 2 for the second, and so on; report every row's questions, each with its own row number. The
+same row seen twice while you read the form is the same row and keeps the same number. A question
+that is not in a repeated set of rows reports repeat_index null. prefilled_value: the value the
+control already holds when you read it, before anything is filled (the site often fills fields from
+the uploaded resume), as the page shows it: the text in a box, the chosen option of a select or
+radio group, "checked" for a ticked checkbox, the date as displayed; null when it is empty.
 Report role as the page renders it. When it is context.role.role under a different rendering
 (punctuation, a prefix or suffix, a level written differently), set role_matches_expected true;
 when it is a different role, leave it false. The same holds for employer and
@@ -738,7 +748,14 @@ then submit is a false legal statement to an employer.
 If a required question has no supplied answer and no recorded fact answers it, do NOT arm:
 return blocked with code CONDITIONAL_QUESTION_UNANSWERED, a next_action, and observed_questions listing every
 displayed required question as {id, label (verbatim), semantic, required, answer_type, control,
-choices, max_characters (a free-text field's shown character limit, else null)}. For an option control - a select, radio group or menu - `choices` MUST list every
+choices, max_characters (a free-text field's shown character limit, else null), repeat_index,
+prefilled_value}. repeat_index is the row number (1, 2, ...) of a question inside a repeatable
+section of identical rows as the page shows them (a Websites list with two URL rows, Work
+Experience, Education or Languages entries), null for a question in no such section; the same row
+seen twice is the same number. prefilled_value is what the control held before you filled it (the
+site often fills fields from the uploaded resume), null when it was empty. A required row that
+already holds a site-filled value but has no supplied answer of its own is still unanswered: report
+it with its repeat_index and prefilled_value; never treat the site's value as a supplied answer. For an option control - a select, radio group or menu - `choices` MUST list every
 option it displays, each verbatim, in the order shown, leaving out a placeholder entry that only prompts
 a choice and is not itself an answer (such as "Select..."); that is what lets the host render the
 right literal for the next attempt instead of re-deriving the same unusable one.
@@ -747,10 +764,13 @@ under. When you report a question that is one of those, copy that field VERBATIM
 entry for it and do not re-derive, reword or invent one - the label you transcribe is not
 how it is identified, so a required-marker asterisk or a reworded heading must not change
 it. Report a question WITHOUT a field only when it is genuinely new, that is, revealed by
-filling the form and absent from request.questions. When the
+filling the form and absent from request.questions. A request.questions entry with a repeat_index
+is that row of its repeated section: fill its answer into that row only (row 2's answer into the
+second row), copy its field and repeat_index into your entry for that row, and report a row that
+has no entry of its own with its repeat_index and no field, never with another row's field. When the
 form is fully ready, call the arm tool once with observed_questions (every
-displayed required question: id or null, verbatim label, required true, and the supplied
-field where there is one) and
+displayed required question: id or null, verbatim label, required true, repeat_index for a
+row of a repeated section, and the supplied field where there is one) and
 -- the arm tool IS present in this session; it is served by the same `browser` MCP
 server and may appear under a namespaced name. Call it directly when the form is ready.
 Never survey, test for or reason about its availability, and never report it missing:
@@ -1060,7 +1080,7 @@ def result_contract(operation):
         return {"acknowledged": False, "status": "UNKNOWN", "requires_independent_receipt": True, "confirmation_text": None,
                 "observed_questions": [{"id": None, "field": None, "label": None, "semantic": None,
                                         "required": True, "answer_type": None, "control": None, "choices": [],
-                                        "max_characters": None}],
+                                        "max_characters": None, "repeat_index": None, "prefilled_value": None}],
                 # Free-text answers rewritten to fit a character limit (owner, 2026-10-01).
                 "shortened_answers": [{"field": None, "label": None, "max_characters": None,
                                        "supplied_length": None, "typed_text": None}]}
@@ -1121,7 +1141,10 @@ def result_contract(operation):
                            # Owner, 2026-10-01: the answering AI writes free text within this.
                            "max_characters": "free text only: the character limit the page shows (maxlength, a counter like 0/300, or 'max N characters'), as a whole number; null when none",
                            # Owner, 2026-10-24: shown as the hint on the owner's question card.
-                           "format": "the input format the page states for this control (e.g. mm/dd/yyyy), verbatim; null when none"}],
+                           "format": "the input format the page states for this control (e.g. mm/dd/yyyy), verbatim; null when none",
+                           # Owner, 2026-12-31 (N2 a): rows of a repeated section get their own keys.
+                           "repeat_index": "the row number (1, 2, ...) when this question sits in a repeatable section of identical rows, as the page shows them; null otherwise",
+                           "prefilled_value": "the value the control already holds before anything is filled, as the page shows it; null when empty"}],
             "visible_required_questions_enumerated": False,
             "all_required_questions_enumerated": False, "form_revision": None,
             "application_method": "FORM|EMAIL",

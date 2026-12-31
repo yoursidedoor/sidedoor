@@ -1,4 +1,5 @@
 #!/opt/homebrew/bin/python3.13
+import local_zone
 import resources
 import argparse
 import contextlib
@@ -20,7 +21,6 @@ import unicodedata
 import urllib.parse
 import urllib.request
 import uuid
-from zoneinfo import ZoneInfo
 
 import daily_schedule
 import log
@@ -1163,10 +1163,10 @@ def research_holds_turn(config, database, now=None, read_only=False):
     if research_turn_pending(config, database, now, read_only):
         return True
     if (config.get("scope") == "monitor_existing_pipeline" or not config.get("research_enabled")
-            or "timezone" not in config or "research_hour" not in config):
+            or "research_hour" not in config):
         return False
     if not read_only:
-        daily_schedule.initialize(database, config["timezone"])
+        daily_schedule.initialize(database, local_zone.name())
     day = daily_schedule.due_day(now or dt.datetime.now(dt.timezone.utc), config)
     row = _schedule_row(database, "SELECT state FROM research_days WHERE day=?", (day,), read_only)
     return bool(row) and row[0] == "RUNNING"
@@ -1303,7 +1303,7 @@ def research_inputs(root, config, database, pipeline, observation, output_path, 
     research_workflow.initialize(database)
     research_workflow.seed_history(database, pipeline, prior_contacts(database),
                                    history_complete=config.get("execution_ownership_verified", False))
-    local_day = workflow_tasks.service_date(dt.datetime.now(dt.timezone.utc), config["timezone"])
+    local_day = workflow_tasks.service_date(dt.datetime.now(dt.timezone.utc), local_zone.name())
     plan_id = "industry-research-plan:" + local_day
     if industry:
         plan_id += ":" + hashlib.sha256(industry.encode()).hexdigest()[:12]
@@ -1346,7 +1346,7 @@ def research_inputs(root, config, database, pipeline, observation, output_path, 
             discovery_evidence.append(by_company[assignment["company_key"]])
     resume_proof = research_workflow.seed_designated_claims(database, root)
     research_workflow.register_document_claims(database)   # S9 a: claims read from supporting documents
-    context = {"today": dt.datetime.now(ZoneInfo(config["timezone"])).isoformat(),
+    context = {"today": dt.datetime.now(local_zone.zone()).isoformat(),
                "pipeline": pipeline,
                "contacted": [dict(row) for row in database.execute("SELECT recipient,company,profile FROM history")],
                "suppressed": [row[0] for row in database.execute("SELECT identity FROM suppressions")],
@@ -1480,7 +1480,7 @@ def run_research_worker(root, command, prompt, log_path, timeout, on_start=None,
 def research(root, config, database, pipeline, observation):
     if config.get("scope") == "monitor_existing_pipeline" or not config.get("research_enabled", True):
         return {"state": "DISABLED_BY_MONITOR_ONLY_SCOPE"}
-    daily_schedule.initialize(database, config["timezone"])
+    daily_schedule.initialize(database, local_zone.name())
     import engines
     missing = engines.engine(config).wait(config)
     if missing:
@@ -1618,15 +1618,15 @@ def research_turn_pending(config, database, now=None, read_only=False):
     EXHAUSTED - so from the next tick on this returns False and `run` proceeds normally.
     Every uncertainty resolves toward running, never toward waiting: this returns False
     unless the configuration positively describes a daily research that will write that
-    row. Disabled research, monitor-only scope, or a configuration missing `timezone` or
+    row. Disabled research, monitor-only scope, or a configuration missing
     `research_hour` all fall through to a normal cycle, so a deferral can never become a
     permanent stall.
     """
     if (config.get("scope") == "monitor_existing_pipeline" or not config.get("research_enabled")
-            or "timezone" not in config or "research_hour" not in config):
+            or "research_hour" not in config):
         return False
     if not read_only:
-        daily_schedule.initialize(database, config["timezone"])
+        daily_schedule.initialize(database, local_zone.name())
     day = daily_schedule.due_day(now or dt.datetime.now(dt.timezone.utc), config)
     row = _schedule_row(database, "SELECT state FROM research_days WHERE day=?", (day,), read_only)
     if row is None:
@@ -1928,10 +1928,8 @@ def main(argv=None, _awake=False):
                 # Machine contract (E2.T6): the command's JSON result; stays print.
                 print(json.dumps({"held_reply_senders": held_senders}, indent=2))
             import sequence  # each contact's place in the outreach sequence (E3.T3 sequence_view)
-            from zoneinfo import ZoneInfo
             # Machine contract (E2.T6): the command's JSON result; stays print.
-            print(json.dumps({"outreach_sequences": sequence.positions(
-                database, ZoneInfo(config.get("timezone") or "America/Los_Angeles"))}, indent=2))
+            print(json.dumps({"outreach_sequences": sequence.positions(database, local_zone.DISPLAY)}, indent=2))
             if database.execute("SELECT 1 FROM sqlite_master WHERE name='workflow_tasks'").fetchone():
                 # Machine contract (E2.T6): the command's JSON result; stays print.
                 print(json.dumps({"applications_job": reporting.applications_job(database)}, indent=2))
@@ -1985,7 +1983,7 @@ def main(argv=None, _awake=False):
         with contextlib.closing(connect(root)) as database:
             pipeline = snapshot_sources(root, config)
             import_history(database, root, pipeline)
-            daily_schedule.initialize(database, config["timezone"])
+            daily_schedule.initialize(database, local_zone.name())
             daily_schedule.recover_interrupted(database, config, dt.datetime.now(dt.timezone.utc))
             import outreach
             outreach.initialize(database)

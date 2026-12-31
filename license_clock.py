@@ -77,6 +77,7 @@ import datetime as dt
 import hashlib
 import http.client
 import json
+import local_zone
 import math
 import re
 import subprocess
@@ -1056,12 +1057,8 @@ def local_message(saved, config, now=None):
     message = (saved or {}).get("message")
     if not isinstance(message, str) or not RAW_TIME.search(message):
         return saved
-    from zoneinfo import ZoneInfo
     import overview_page
-    try:
-        zone = ZoneInfo((config or {}).get("timezone") or "America/Los_Angeles")
-    except (ValueError, KeyError, OSError):
-        zone = ZoneInfo("America/Los_Angeles")
+    zone = local_zone.DISPLAY
     now = _now(now)
 
     def local(match):

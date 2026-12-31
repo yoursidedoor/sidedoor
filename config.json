@@ -15,7 +15,6 @@
     "timeout_seconds": 60,
     "max_items": 1
   },
-  "timezone": "America/Los_Angeles",
   "scope": "job_search_e2e",
   "bridge_transport": {
     "url": "",

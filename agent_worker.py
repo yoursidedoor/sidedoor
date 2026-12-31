@@ -5,6 +5,7 @@ validation; it must write output.json and trace.jsonl using the production forma
 Task completion records investigation evidence only, never permission for actions.
 """
 
+import local_zone
 import resources
 import datetime as dt
 import hashlib
@@ -267,14 +268,14 @@ def cycle(root, database, config, now=None, execute=None):
                 # engine's own pacing key.
                 paced = provider_pacing.take(None, timeout, provider=engines.engine(config).pacing_provider)
             stamp = current()
-            day = workflow_tasks.budget_day(stamp, "America/Los_Angeles")
+            day = workflow_tasks.budget_day(stamp, local_zone.name())
             # A retry that would reuse an already refunded booking books a numbered successor (owner T2, 2026-11-19).
             reservation = workflow_tasks.unsettled_booking(
                 database, WORKER + ":" + task["task_id"] + ":" + str(task["attempts"] + 1) + ":" + day)
             if task["attempts"] < task["max_attempts"] and workflow_tasks.instant(stamp) < workflow_tasks.instant(task["deadline"]):
                 with database:
                     reserved = workflow_tasks.reserve_compute(database, reservation, stamp, timeout,
-                                                              "America/Los_Angeles", budget)
+                                                              local_zone.name(), budget)
                 if not reserved:
                     if paced is not None:
                         paced.release()
@@ -301,7 +302,7 @@ def cycle(root, database, config, now=None, execute=None):
                       "task_id": task["task_id"], "attempt": task["attempts"]}
             status, blocker, next_action, provider = "RETRY_WAIT", None, None, None
             try:
-                if task["attempts"] != reserved_attempt or day != workflow_tasks.budget_day(current(), "America/Los_Angeles"):
+                if task["attempts"] != reserved_attempt or day != workflow_tasks.budget_day(current(), local_zone.name()):
                     raise RuntimeError("COMPUTE_RESERVATION_CHANGED")
                 for signum in (signal.SIGTERM, signal.SIGINT):
                     handlers[signum] = signal.signal(signum, interrupted)

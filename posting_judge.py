@@ -34,6 +34,7 @@ from pathlib import Path
 import re
 import unicodedata
 
+import local_zone
 import research_recovery
 import provider_limits
 import text_model
@@ -243,7 +244,7 @@ def cycle(root, database, config, now=None, executor=None, runtime=None):
         action = "posting-judge:" + value["evidence_id"] + ":" + digest[:16] + ":" + stamp
         with database:
             reserved = workflow_tasks.reserve_compute(database, action, stamp, bounds["timeout_seconds"],
-                                                      config.get("timezone", "America/Los_Angeles"),
+                                                      local_zone.name(),
                                                       config.get("daily_compute_seconds", 10800))
         if not reserved:
             results.append({"evidence_id": value["evidence_id"], "state": "WAITING_COMPUTE"})
@@ -446,7 +447,7 @@ def same_job(root, database, config, job, now, executor=None, runtime=None, befo
     action = "same-job:" + job["job_key"] + ":" + digest[:16] + ":" + now
     with database:
         reserved = workflow_tasks.reserve_compute(database, action, now, bounds["timeout_seconds"],
-                                                  config.get("timezone", "America/Los_Angeles"),
+                                                  local_zone.name(),
                                                   config.get("daily_compute_seconds", 10800))
     if not reserved:
         return None

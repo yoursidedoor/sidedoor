@@ -1,10 +1,13 @@
 import profile_home  # noqa: F401 (a temporary SIDEDOOR_HOME, never the real one; E6.T2 P15)
 import datetime as dt
 import json
+import os
 import sqlite3
 import unittest
+from unittest import mock
 
 import applications
+import local_zone
 import manual_reporting_recovery_20260917 as manual
 import reporting
 
@@ -27,7 +30,8 @@ class BoundedRecoveryReportingTests(unittest.TestCase):
                         ("utc-today", "2026-09-18T00:00:00+00:00"),
                         ("now", manual.NOW), ("future", "2026-09-18T01:00:01+00:00")):
             applications.event(self.database, key, "APPLICATION_ABANDONED", {"reason": key}, at)
-        result = self.snapshot(config={"timezone": "Asia/Tokyo"})
+        with mock.patch.dict(os.environ, {local_zone.VARIABLE: "Asia/Tokyo"}):   # the computer's zone
+            result = self.snapshot()
         self.assertEqual(result["daily"]["start_inclusive"], "2026-09-17T15:00:00+00:00")
         self.assertEqual(result["daily"]["counts"]["application"]["abandoned"], 2)
         self.assertEqual(result["rolling_week"]["counts"]["application"]["abandoned"], 3)

@@ -7,7 +7,7 @@ or, under --json, as {"type": "error"} / {"type": "turn.failed"} events carrying
 message. That is a CAPACITY WAIT, never a failed investigation (AGENTS.md: "Compute waits
 are not failed investigations"): it is not counted toward attempt, claim, decision or
 abandonment budgets, it notifies nobody, and the affected work resumes at the provider's
-stated reset (interpreted in America/Los_Angeles, the machine's zone) or, when the time
+stated reset (interpreted in the computer's current zone, local_zone) or, when the time
 cannot be read, after a bounded backoff.
 
 Detection is necessarily a match on the provider's error output. It is kept narrow and
@@ -55,12 +55,12 @@ import datetime as dt
 import json
 from pathlib import Path
 import re
-from zoneinfo import ZoneInfo
+
+import local_zone
 
 
 CODE = "PROVIDER_USAGE_LIMIT_WAIT"
 EVENT = CODE
-TIMEZONE = "America/Los_Angeles"
 BACKOFF_SECONDS = 3600
 KEY_REFUSED_SECONDS = 300   # E0.T8: a refused key holds the scheduler; the work is due again once it resumes
 MAX_WAIT = dt.timedelta(days=14)
@@ -187,7 +187,7 @@ def reset_time(message):
                                      "%b %d %Y %I:%M %p")
     except ValueError:
         return None
-    return local.replace(tzinfo=ZoneInfo(TIMEZONE)).astimezone(dt.timezone.utc)
+    return local.replace(tzinfo=local_zone.zone()).astimezone(dt.timezone.utc)
 
 
 def message_in(text):

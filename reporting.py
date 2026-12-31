@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import local_zone
 import sqlite3
 from collections import Counter
 from zoneinfo import ZoneInfo
@@ -300,7 +301,7 @@ def notification_status(database, event_key):
 def research_status(database, config, now):
     # The research day as daily_schedule labels it (it starts at research_hour, 9:00 since
     # 2026-09-30), so a report before 9:00 shows the research that is still in force.
-    local = source_records.instant(now).astimezone(ZoneInfo(config.get("timezone", "America/Los_Angeles")))
+    local = source_records.instant(now).astimezone(local_zone.zone())
     start = local.replace(hour=config.get("research_hour", 0), minute=0, second=0, microsecond=0)
     day = (start.date() - dt.timedelta(days=1 if local < start else 0)).isoformat()
     records = source_records.rows(database, "research_days", ("day", "state", "attempts", "attempt_id", "next_retry_at", "completed_at"))
@@ -417,7 +418,7 @@ def authorized_reopens(database, now):
 
 def bounded_recovery(database, config, now):
     current = source_records.instant(now)
-    timezone = config.get("timezone", "America/Los_Angeles")
+    timezone = local_zone.name()
     local = current.astimezone(ZoneInfo(timezone))
     daily_start = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(dt.timezone.utc)
     weekly_start = current - dt.timedelta(days=7)
@@ -758,7 +759,7 @@ def snapshot(database, config, now):
     since = (dt.datetime.fromisoformat(now) - dt.timedelta(days=1)).isoformat() if isinstance(now, str) else ""
     payload["reply_owner_flags"] = reply_tools.owner_flags(database, since)
     # What happened in the last 24 hours, for the short Telegram summary (owner, 2026-10-06).
-    payload["outcomes_24h"] = outcomes(database, since, now, config.get("timezone", "America/Los_Angeles")) if since else None
+    payload["outcomes_24h"] = outcomes(database, since, now) if since else None
     # Applications run as their own job (owner, 2026-10-02); its latest runs, from saved records.
     payload["applications_job"] = applications_job(database)
     payload["champion_delivery"] = payload["reply_decisions"]["champion_delivery"]
@@ -773,7 +774,7 @@ def snapshot(database, config, now):
             task["next_action"] = safe_actions[task["task_id"]]
     payload["interview_stages"] = section(database, "conversion_interviews", ("job_key", "stage_id", "stage", "evidence_id", "observed_at", "scheduled_at", "debrief_evidence_id", "timeline_evidence_id", "followup_at"))
     payload["baseline_priorities"] = section(database, "conversion_baselines", ("baseline_id", "company", "record"))
-    local_day = source_records.instant(now).astimezone(ZoneInfo(config.get("timezone", "America/Los_Angeles"))).date().isoformat()
+    local_day = source_records.instant(now).astimezone(local_zone.zone()).date().isoformat()
     if payload["baseline_priorities"]["records"] is not None:
         priorities = []
         for row in payload["baseline_priorities"]["records"]:
@@ -925,7 +926,8 @@ def _local_day(stamp, timezone):
     """The owner's local calendar day of a timestamp (review round 28: a 21:33 PT submit read as
     the next day in UTC)."""
     try:
-        return dt.datetime.fromisoformat(str(stamp)).astimezone(ZoneInfo(timezone)).date().isoformat()
+        # No zone given: the zone in effect at that moment (owner, 2026-12-31, Z2 b)
+        return dt.datetime.fromisoformat(str(stamp)).astimezone(ZoneInfo(timezone) if timezone else local_zone.DISPLAY).date().isoformat()
     except (TypeError, ValueError):
         return str(stamp)[:10]
 
@@ -937,7 +939,7 @@ def _before(stamp, since):
         return False
 
 
-def outcomes(database, since, now, timezone="America/Los_Angeles"):
+def outcomes(database, since, now, timezone=None):
     """What changed in [since, now] from saved records: the short daily summary's data.
 
     Owner, 2026-10-06: "short summary. Leave in some key details if there are any load bearing
@@ -1211,7 +1213,7 @@ def daily_due(database, config, now=None):
     """True once a day: the report hour has passed and today's report is not saved yet (owner,
     2026-10-06: "there is no reason why daily report should run hourly. It should run once a day")."""
     now = now or applications.stamp()
-    local = dt.datetime.fromisoformat(now).astimezone(ZoneInfo(config.get("timezone", "America/Los_Angeles")))
+    local = dt.datetime.fromisoformat(now).astimezone(local_zone.zone())
     if local.hour < config.get("daily_report_hour", 18):
         return False
     try:
@@ -1223,7 +1225,7 @@ def daily_due(database, config, now=None):
 def daily(database, config, now=None):
     initialize(database)
     now = now or applications.stamp()
-    local = dt.datetime.fromisoformat(now).astimezone(ZoneInfo(config.get("timezone", "America/Los_Angeles")))
+    local = dt.datetime.fromisoformat(now).astimezone(local_zone.zone())
     hour = config.get("daily_report_hour", 18)
     if local.hour < hour:
         return {"state": "NOT_DUE", "default_send_hour_local": hour}

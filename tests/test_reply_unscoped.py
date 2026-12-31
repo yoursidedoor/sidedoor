@@ -1,7 +1,9 @@
 import profile_home  # noqa: F401 (a temporary SIDEDOOR_HOME, never the real one; E6.T2 P15)
+import os
 import unittest
 
 import pipeline_routing as routing
+import local_zone
 import reply_worker as worker
 import test_reply_worker_review as fixtures
 import workflow_tasks
@@ -48,7 +50,7 @@ class ReplyWorkerCapacityTests(unittest.TestCase):
         self.assertEqual(1, self.database.execute("SELECT SUM(seconds) FROM worker_compute_reservations WHERE day='2026-09-19'").fetchone()[0])
 
     def test_los_angeles_reset_tracks_both_daylight_saving_transitions(self):
-        self.fixture.config["timezone"] = "America/Los_Angeles"
+        os.environ[local_zone.VARIABLE] = "America/Los_Angeles"   # the computer's zone (reset per test)
         # 9:00 Pacific service-day start (2026-09-30; was midnight).
         for index, (now, reset) in enumerate((("2026-03-08T08:30:00+00:00", "2026-03-08T16:00:00+00:00"),
                                              ("2026-11-01T07:30:00+00:00", "2026-11-01T17:00:00+00:00"))):

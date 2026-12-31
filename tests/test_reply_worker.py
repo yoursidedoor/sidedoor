@@ -15,6 +15,7 @@ from unittest.mock import patch
 import applications
 import conversion
 import engagement
+import local_zone
 import pipeline_routing as routing
 import reply_resume
 import reply_worker
@@ -75,9 +76,10 @@ class ReplyWorkerTests(unittest.TestCase):
         research.process_research(self.database, {"research_status": "COMPLETE", "summary": "Mock research",
                                                  "opportunities": [role], "drafts": []}, now=NOW)
         self.database.commit()
-        self.config = {"codex": "/mock-only/codex", "model": "existing-model", "timezone": "UTC",
+        self.config = {"codex": "/mock-only/codex", "model": "existing-model",
                        "text_model": {"model": "existing-model"},
                        "pipeline_routing": {"account_ids": [123]}, "reply_worker": {"enabled": True, "timeout_seconds": 10}}
+        os.environ[local_zone.VARIABLE] = "UTC"   # the computer's zone (profile_home resets it per test)
         self.processes = []
         self.prompts = []
         self.timeouts = []

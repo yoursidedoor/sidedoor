@@ -90,7 +90,7 @@ def codex_tokens(stderr):
     return engines.CODEX.usage(stderr).get("total_tokens")
 
 
-def today(database, now=None, timezone="America/Los_Angeles"):
+def today(database, now=None, timezone=None):
     """{"cost", "calls", "unpriced"} for the calls since the service day started."""
     import workflow_tasks
     now = now or dt.datetime.now(dt.timezone.utc)

@@ -270,13 +270,89 @@ class SidedoorHandled(Case):   # L9
         self.job("c", "Gamma", "Engineer")
         self.step("c", "ACCESS", "SIGNED_IN", "2026-11-03T10:00:00+00:00", "2026-11-03T10:02:00+00:00")
         self.assertEqual(self.read()["total"]["sidedoor"], 1)
-        self.wall("c")                                                               # the site asked again: the user's card
+        self.wall("c")                     # the site asked again: the user's card, its own ask (M1 a, 2026-12-31)
         view = self.read()
-        self.assertEqual((view["total"]["sidedoor"], view["total"]["waiting"], view["total"]["met"]), (0, 1, 1))
+        self.assertEqual((view["total"]["sidedoor"], view["total"]["waiting"], view["total"]["met"]), (1, 1, 2))
         with self.database:
             access_outcomes.resume(self.database, "c", self.now)                     # the user signed in
         view = self.read()
-        self.assertEqual((view["total"]["sidedoor"], view["total"]["you"], view["total"]["met"]), (0, 1, 1))
+        self.assertEqual((view["total"]["sidedoor"], view["total"]["you"], view["total"]["met"]), (1, 1, 2))
+
+    def seeded(self, key, site, kind, outcome, created, epoch, account_created=None):
+        self.step(key, kind, outcome, created, created, epoch)
+        self.database.execute(f"UPDATE {access_step.TABLE} SET site=? WHERE id=(SELECT MAX(id) FROM {access_step.TABLE})", (site,))
+        applications.event(self.database, key, access_step.FINISHED_EVENT,
+                           {"site": site, "kind": kind, "outcome": outcome, "account_created": account_created}, created)
+        self.database.commit()
+
+    def closed_wait(self, key, host, since):
+        self.database.execute(f"INSERT INTO {access_outcomes.TABLE}(job_key,host,wall,reason,source,since,deadline,state,ended_at,"
+                              "outcome,updated_at) VALUES (?,?,'AUTHENTICATION_REQUIRED','SIGN_IN','session',?,?,?,?,'ABANDONED',?)",
+                              (key, host, since, since, access_outcomes.CLOSED, since, since))
+        self.database.commit()
+
+    def test_m1_m2_each_time_sidedoor_got_in_counts_and_each_later_card_is_its_own_ask(self):
+        workday, day = "nvidia.wd5.myworkdayjobs.com", "2026-11-0%dT10:00:00+00:00"
+        self.job("nvidia", "Nvidia", "Engineer")
+        self.seeded("nvidia", "linkedin.com", "ACCESS", "SIGNED_IN", day % 1, 0)                        # step 5
+        self.closed_wait("nvidia", "linkedin.com", day % 2)                                               # wait 7
+        self.seeded("nvidia", workday, "ACCESS", "SIGNED_IN", day % 3, 7)                                  # step 6
+        self.seeded("nvidia", workday, "ACCESS", "SIGNED_IN", day % 3, 7)                                  # step 7
+        self.seeded("nvidia", workday, "ACCESS", "SIGN_IN_REFUSED", day % 4, 7)                            # step 8
+        self.seeded("nvidia", workday, "ACCESS", "SIGNED_IN", day % 4, 7)                                  # step 9
+        self.closed_wait("nvidia", workday, day % 5)                                                      # wait 8
+        self.job("yc", "YC", "Engineer")
+        self.seeded("yc", "ycombinator.com", "ACCESS", "SIGNED_IN", day % 6, 0)
+        self.seeded("yc", "ycombinator.com", access_step.PROFILE, "PROFILE_COMPLETED", day % 6, 0)
+        self.job("wf", "Wellfound", "Engineer")
+        self.seeded("wf", "wellfound.com", "ACCESS", "ACCOUNT_CREATED", day % 7, 0, account_created=True)
+        view = self.read()
+        total = view["total"]
+        self.assertEqual((total["met"], total["sidedoor"], total["you_closed"], total[metrics_page.ACCOUNTS]), (8, 6, 2, 1))
+        sites = {item["site"]: (item["counts"]["sidedoor"], item["counts"]["you_closed"], item["counts"][metrics_page.ACCOUNTS])
+                 for item in view["sites"]}
+        self.assertEqual(sites, {access_outcomes.site(workday): (3, 1, 0), "linkedin.com": (1, 1, 0),
+                                 "ycombinator.com": (1, 0, 0), "wellfound.com": (1, 0, 1)})
+        self.assertEqual(sum(total[key] for key, _ in metrics_page.BUCKETS), total["met"])   # accounts is beside, not in
+        self.assertTrue(metrics_page.counts_line(total).endswith("; Accounts Yoursidedoor created 1"))
+
+    def test_a_profile_step_counts_only_when_its_wall_has_no_step_of_getting_in(self):
+        self.job("p", "Pi", "Engineer")
+        self.seeded("p", "jobs.example.com", access_step.PROFILE, "PROFILE_COMPLETED", "2026-11-03T10:00:00+00:00", 0)
+        self.assertEqual(self.read()["total"]["sidedoor"], 1)                       # the profile alone: once
+        self.seeded("p", "jobs.example.com", "ACCESS", "SIGNED_IN", "2026-11-03T11:00:00+00:00", 0)
+        self.assertEqual(self.read()["total"]["sidedoor"], 1)                       # the getting in, not the profile too
+        self.seeded("p", "jobs.example.com", access_step.PROFILE, "PROFILE_COMPLETED", "2026-11-04T10:00:00+00:00", 3)
+        self.assertEqual(self.read()["total"]["sidedoor"], 2)                       # another wall's lone profile step
+
+    def test_an_account_counts_by_its_outcome_or_by_the_steps_own_report(self):
+        self.job("q", "Quux", "Engineer")
+        self.seeded("q", "a.example.com", "ACCESS", "ACCOUNT_CREATED", "2026-11-03T10:00:00+00:00", 0)    # outcome
+        self.seeded("q", "b.example.com", "ACCESS", "SIGNED_IN", "2026-11-03T11:00:00+00:00", 0, True)    # report
+        self.seeded("q", "c.example.com", "ACCESS", "SIGNED_IN", "2026-11-03T12:00:00+00:00", 0, None)    # not known
+        self.seeded("q", "d.example.com", "ACCESS", "SIGNED_IN", "2026-11-03T13:00:00+00:00", 0, False)
+        view = self.read()
+        self.assertEqual((view["total"][metrics_page.ACCOUNTS], view["total"]["sidedoor"], view["total"]["met"]), (2, 4, 4))
+        self.assertEqual({item["site"] for item in view["sites"] if item["counts"][metrics_page.ACCOUNTS]},
+                         {"a.example.com", "b.example.com"})
+
+    def test_s1_an_account_reported_on_sign_up_and_again_on_confirming_counts_once(self):
+        self.job("e", "Epsilon", "Engineer")
+        self.seeded("e", "jobs.example.com", "ACCESS", "EMAIL_PENDING", "2026-11-03T10:00:00+00:00", 0, True)
+        self.seeded("e", "jobs.example.com", "CONFIRM", "ACCOUNT_CREATED", "2026-11-03T10:05:00+00:00", 0, True)
+        self.assertEqual(self.read()["total"][metrics_page.ACCOUNTS], 1)
+
+    def test_s2_a_walls_first_entry_is_dated_when_the_site_asked_and_later_ones_by_their_own_step(self):
+        self.job("f", "Phi", "Engineer")
+        self.seeded("f", "jobs.example.com", "ACCESS", "EMAIL_PENDING", "2026-10-31T10:00:00+00:00", 0)
+        self.seeded("f", "jobs.example.com", "CONFIRM", "SIGNED_IN", "2026-11-02T10:00:00+00:00", 0)
+        self.assertEqual({month["key"]: month["counts"]["sidedoor"] for month in self.read()["months"]}, {"2026-10": 1})
+        self.job("g", "Gamma", "Engineer")
+        for created in ("2026-09-29T10:00:00+00:00", "2026-10-02T10:00:00+00:00", "2026-11-03T10:00:00+00:00"):
+            self.seeded("g", "jobs.example.com", "ACCESS", "SIGNED_IN", created, 7)
+        handled = [at for site, at in access_step.got_through(self.database)]
+        self.assertEqual(handled, ["2026-10-31T10:00:00+00:00", "2026-09-29T10:00:00+00:00",
+                                   "2026-10-02T10:00:00+00:00", "2026-11-03T10:00:00+00:00"])
 
     def test_a_step_that_did_not_get_through_is_not_counted(self):
         self.job("d", "Delta", "Engineer")

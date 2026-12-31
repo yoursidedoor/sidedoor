@@ -180,7 +180,9 @@ list, and result_json a JSON string of exactly:
  "email_for": "SIGN_IN", "NEW_ACCOUNT" or "PASSWORD_RESET" when an email from the site was asked for or awaited,
   else null;
  "account_created": true when the site itself showed that the new account now exists (also when it still
-  wants an email confirmation or a code), false when it showed that it does not, null when you cannot tell;
+  wants an email confirmation or a code, and also when signing in with a sign-in provider (request.access.single_sign_on
+  or another) just made a new account on the site, for example it showed a welcome or new-account page or a first-time
+  profile setup), false when it showed that it does not, null when you cannot tell;
  "sign_up_submitted": true when you pressed a sign-up button, else false;
  "after_sign_up": what the site itself showed once the sign-up was sent: REFUSAL_SHOWN (it said it would not
   make the account), ACCOUNT_EXISTS_SHOWN (it said one already exists), CONFIRMATION_ASKED (it asked for an
@@ -1298,7 +1300,8 @@ def latest_sign_in(database, job_key, wait_id=None):
 def later_account_wait(database, job_key, site, epoch):
     """True when the job waited on the user for an account wall on `site` after `epoch` (Q4, P2): the same
     wall again (AUTHENTICATION_REQUIRED or MFA_REQUIRED, not the site's profile or the mailbox), never a
-    human check or a site hold. Both `not_through` and `got_through` ask this, so a step is in one of them."""
+    human check or a site hold. `not_through` asks this (a step it lists as contradicted is still counted by
+    `got_through`, and its wait counted as its own ask)."""
     if not access_outcomes.present(database):
         return False
     return any(access_outcomes.site(host) == access_outcomes.site(site) and not access_outcomes.host_held({"source": source})
@@ -1314,8 +1317,9 @@ def not_through(database, since):
     CONFIRM, RESEND; never the site's profile) that ended at or after `since` (ISO) without getting the job
     through. `contradicted` False: it ended not signed in (any outcome outside GOT_THROUGH but NOT_RUN, a
     step that never acted on a page). True: it reported getting through, and the job then waited on the
-    user for that site's wall all the same (its own wait on that site, planned after the step, the test
-    `got_through` leaves such a wall out of "Sidedoor handled" with), the newest step of that wall only.
+    user for that site's wall all the same (its own wait on that site, planned after the step), the newest
+    step of that wall only. Metrics counts such a step as "Sidedoor handled" all the same, and the wait as
+    its own ask (M1 a, 2026-12-31).
     Newest first."""
     if not present(database):
         return []
@@ -1348,23 +1352,58 @@ def signed_in_sites(database, job_key):
 
 
 def got_through(database):
-    """[(site, when the site asked)] for every wall Sidedoor got a job past with nothing from the user
-    (Metrics, "Sidedoor handled"): a step that ended signed in, with the account created or with no account
-    needed, once per wall. `when` is when the wall's first step was planned (the session that met the wall
-    had just ended), so a wall whose email came later is counted in the month the site asked. A wall that
-    needed the user after all (a later account-wall wait of its own on that site, `later_account_wait`) is not here: it is
-    counted once, by that wait, under how it stands today."""
+    """[(site, when)] for every time Sidedoor got a job in with nothing from the user (Metrics, "Sidedoor
+    handled"; owner's pick M1 a, 2026-12-31): each step that ended signed in, with the account created or with
+    no account needed, is one entry, so a wall Sidedoor got through three times is three. A step of the
+    site's profile (PROFILE_COMPLETED) is not a separate entry when the same wall (job, site, epoch) has a
+    step of getting in counted here; a wall whose only such step is the profile's counts once. `when` is
+    when the site asked (the wall's first step was planned) for the wall's first entry, so a wall got through
+    by an emailed link is counted in the month the site asked, and when that step was planned for each later
+    entry of the same wall (owner, 2026-12-31). A later wait on that site (the user's card) is not taken from here: it is
+    its own ask, counted by the waits table under how it ended (`not_through` still lists the step as
+    contradicted on the Failures page)."""
     if not present(database):
         return []
-    found = []
-    for row in database.execute(
-            f"SELECT step.job_key, step.site, step.epoch, (SELECT MIN(first.created_at) FROM {TABLE} AS first "
-            f"WHERE first.job_key=step.job_key AND first.site=step.site AND first.epoch=step.epoch) AS asked "
-            f"FROM {TABLE} AS step WHERE step.state=? AND step.outcome IN (%s) "
-            "GROUP BY step.job_key, step.site, step.epoch ORDER BY MIN(step.id)" % ",".join("?" * len(GOT_THROUGH)),
-            (DONE,) + GOT_THROUGH).fetchall():
-        job_key, site, epoch, asked = row[0], row[1], row[2], row[3]
-        if later_account_wait(database, job_key, site, epoch):   # P2: the same rule as `not_through`
+    rows = database.execute(f"SELECT job_key,site,epoch,kind,created_at FROM {TABLE} WHERE state=? AND outcome IN (%s) ORDER BY id"
+                            % ",".join("?" * len(GOT_THROUGH)), (DONE,) + GOT_THROUGH).fetchall()
+    got_in = {(row["job_key"], row["site"], row["epoch"]) for row in rows if row["kind"] != PROFILE}
+    found, counted = [], set()
+    for row in rows:
+        wall = (row["job_key"], row["site"], row["epoch"])
+        if row["kind"] == PROFILE and (wall in got_in or wall in counted):
             continue
-        found.append((site, asked))
+        if wall in counted:
+            found.append((row["site"], row["created_at"]))
+            continue
+        counted.add(wall)
+        asked = database.execute(f"SELECT MIN(created_at) FROM {TABLE} WHERE job_key=? AND site=? AND epoch=?", wall).fetchone()[0]
+        found.append((row["site"], asked or row["created_at"]))
+    return found
+
+
+def accounts_created(database):
+    """[(site, when the step was planned)] for every finished step that reported an account was made on the
+    site (Metrics, "Accounts Sidedoor created"; owner's pick M2 a): outcome ACCOUNT_CREATED, or its finished
+    event saying account_created true (the session's own report, also for an account a sign-in provider's
+    sign-in made). Python never guesses one from a pressed sign-in alone. At most one per wall (job, site,
+    epoch): a site that confirms by email reports the account on its sign-up step and again on the
+    confirming one; it is the first such step's."""
+    if not present(database):
+        return []
+    reported = set()
+    for job_key, at, raw in database.execute("SELECT job_key,at,detail FROM application_events WHERE event=?",
+                                             (FINISHED_EVENT,)).fetchall():
+        try:
+            detail = json.loads(raw or "null")
+        except ValueError:
+            continue
+        if isinstance(detail, dict) and detail.get("account_created") is True:
+            reported.add((job_key, at, detail.get("site")))
+    found, walls = [], set()
+    for row in database.execute(f"SELECT job_key,site,epoch,created_at,ended_at,outcome FROM {TABLE} WHERE state=? ORDER BY id",
+                                (DONE,)).fetchall():
+        wall = (row["job_key"], row["site"], row["epoch"])
+        if wall not in walls and (row["outcome"] == "ACCOUNT_CREATED" or (row["job_key"], row["ended_at"], row["site"]) in reported):
+            walls.add(wall)
+            found.append((row["site"], row["created_at"]))
     return found

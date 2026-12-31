@@ -13,6 +13,7 @@ from unittest import mock
 
 import applications
 import daily_schedule
+import local_zone
 import orchestrator
 import outreach
 import resources
@@ -62,7 +63,7 @@ class FreshRootUnipile(RelayHarness):
                 mock.patch.object(orchestrator.notifications, "dispatch", return_value={"state": "COMPLETE"}):
             outreach.initialize(database)
             applications.initialize(database)
-            daily_schedule.initialize(database, self.config["timezone"])
+            daily_schedule.initialize(database, local_zone.name())
             pipeline = orchestrator.snapshot_sources(self.root, self.config)
             orchestrator.import_history(database, self.root, pipeline)
             code = orchestrator.run(self.root, self.config, database, pipeline)

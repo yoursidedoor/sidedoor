@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% macro cells(c) %}<td>{{ c.met }}</td>{% for key, label in m.buckets %}<td>{{ c[key] }}</td>{% endfor %}{% endmacro %}
-{% macro head(first) %}<thead><tr><th scope="col">{{ first }}</th><th scope="col">{{ m.met_label }}</th>{% for key, label in m.buckets %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>{% endmacro %}
+{% macro cells(c) %}<td>{{ c.met }}</td>{% for key, label in m.buckets %}<td>{{ c[key] }}</td>{% endfor %}<td>{{ c[m.accounts] }}</td>{% endmacro %}
+{% macro head(first) %}<thead><tr><th scope="col">{{ first }}</th><th scope="col">{{ m.met_label }}</th>{% for key, label in m.buckets %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">{{ m.accounts_label }}</th></tr></thead>{% endmacro %}
 {% block content %}
 <div class="metrics-page">
 <h1 class="title">Metrics</h1>
 <p class="muted">How often a site asked for a sign-in or a human check before Yoursidedoor could apply, and how each of those ended. These numbers stay on this computer.</p>
 {% if m.unreadable %}<p class="note note-warning" role="status">Yoursidedoor couldn't read its records.</p>
 {% elif m.unavailable %}<div class="card"><p class="muted">Not available</p></div>
-{% elif not m.view.total.met %}<div class="card empty"><p>{{ m.none_yet }} When one does, it is counted here.</p></div>
+{% elif not m.view.total.met and not m.view.total[m.accounts] %}<div class="card empty"><p>{{ m.none_yet }} When one does, it is counted here.</p></div>
 {% else %}
 {% set v = m.view %}
 <section class="card">

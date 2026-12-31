@@ -67,6 +67,15 @@ browser_runtime.BACKGROUND_ALLOWED = False
 _run = unittest.TestCase.run
 
 
+# The app follows the computer's own time zone (local_zone, owner 2026-12-31 Z1 a). Every test, and
+# every child a test starts, runs as if the computer were set to America/Los_Angeles (the zone the
+# suite always assumed), whatever this machine is set to; a test of another zone patches
+# SIDEDOOR_TIMEZONE or local_zone.name, and tests/test_local_zone.py tests the OS read itself.
+import local_zone  # noqa: E402
+ZONE = "America/Los_Angeles"
+os.environ[local_zone.VARIABLE] = ZONE
+
+
 # Session starts are not spaced in tests (provider_pacing.MIN_GAP_SECONDS), here and in every child,
 # and each test starts with no recorded 429 cool-down or limit (the pacer's state lives in the home).
 import provider_pacing  # noqa: E402
@@ -85,6 +94,7 @@ def _run_on_example_home(self, result=None):
     (paths.state(home=HOME) / provider_pacing.STATE_FILE).unlink(missing_ok=True)
     os.environ[owner_seed.VARIABLE] = str(SEED)
     os.environ[paths.LEGACY_VARIABLE] = ""
+    os.environ[local_zone.VARIABLE] = ZONE
     return _run(self, result)
 
 

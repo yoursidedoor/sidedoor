@@ -42,11 +42,11 @@ GET /approvals is the one that answers.
 import datetime as dt
 import hashlib
 import json
+import local_zone
 import re
 import sqlite3
 import urllib.parse
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -755,7 +755,7 @@ def _named(job):
 
 def _when(config):
     now = dt.datetime.now(dt.timezone.utc)
-    zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+    zone = local_zone.DISPLAY
     return lambda moment: overview_page.when(moment, now, zone) if moment else None
 
 
@@ -1166,7 +1166,14 @@ def register(app, templates, layout, *, home, root, config):
             row = database.execute("SELECT d.field,d.semantic,d.answer_type,j.employer,j.payload,d.choices,"
                                    + ("d.label" if "label" in columns else "NULL") + " FROM user_decisions d "
                                    "LEFT JOIN application_jobs j ON j.job_key=d.job_key WHERE d.id=?", (decision_id,)).fetchone()
-            return result, row
+            # Row 2 onwards of a repeated section (owner, 2026-12-31, X1/X2): the answer is for this
+            # application only, so it is not kept for later ones (it would fill their row 1 and make the
+            # sibling rows' cards stale).
+            card = database.execute("SELECT job_key,field," + ("repeat_index" if "repeat_index" in columns else "NULL")
+                                    + " FROM user_decisions WHERE id=?", (decision_id,)).fetchone()
+            card = dict(zip(("job_key", "field", "repeat_index"), card)) if card else None
+            repeated = bool(row and card and decision_transport.card_repeat_index(database, card))
+            return result, (row, repeated)
         outcome = await run_in_threadpool(write, act)
         if outcome is None:
             if marker is not None:
@@ -1182,6 +1189,7 @@ def register(app, templates, layout, *, home, root, config):
             return reply({"tone": "warning", "text": result["message"], "kept": kept, "kept_list": ticked},
                          {"tone": "warning", "text": result["message"], "kept": kept, "kept_list": ticked})
         import decision_transport
+        row, repeated = row
         field, semantic, answer_type, employer, payload, row_choices, label = row
         text = "Answer saved. The application goes on at its next turn."
         if answer_type == "file":
@@ -1200,7 +1208,9 @@ def register(app, templates, layout, *, home, root, config):
             if kept.get("state") == "READY":
                 text += " It is also in Settings, under Supporting documents."
             return reply({}, {"tone": "success", "text": text})
-        if field != decision_transport.FORM_NOT_READABLE_FIELD:
+        if repeated:
+            text += " It is used for this application only."
+        elif field != decision_transport.FORM_NOT_READABLE_FIELD:
             role = _object(payload) or {}
             value = (raw.casefold() in {"yes", "true"} if answer_type == "boolean"
                      else json.loads(raw) if answer_type == "multi_choice" else raw)

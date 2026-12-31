@@ -17,6 +17,7 @@ import re
 from zoneinfo import ZoneInfo
 
 import linkedin_port
+import local_zone
 import workflow_tasks
 from orchestrator import name_key, profile_key
 
@@ -1004,8 +1005,8 @@ def events_for(database, identity):
         "SELECT payload FROM engagement_events WHERE identity IN (" + placeholders + ") ORDER BY occurred_at,source,source_id", identities)]
 
 
-def business_days_after(value, days, timezone="America/Los_Angeles"):
-    result = timestamp(value).astimezone(ZoneInfo(timezone))
+def business_days_after(value, days, timezone=None):
+    result = timestamp(value).astimezone(ZoneInfo(timezone or local_zone.name()))
     remaining = days
     while remaining:
         result += dt.timedelta(days=1)

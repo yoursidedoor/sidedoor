@@ -364,7 +364,7 @@ class BadConfigTests(Base):
     """E2: one bad value affects only its own job."""
 
     def test_each_bad_value_leaves_research_and_run_running(self):
-        for bad in ({"applications_minute": None}, {"applications_minute": "x"}, {"timezone": "PST"}):
+        for bad in ({"applications_minute": None}, {"applications_minute": "x"}):
             spawner = Spawner()
             loop = scheduler_loop.Loop(self.root, clock=Clock(at(10, 31)), spawner=spawner,
                                        is_paused=lambda: False, config=dict(CONFIG, **bad))
@@ -372,8 +372,6 @@ class BadConfigTests(Base):
             self.assertIn(next(iter(bad)), loop.last_error)
         instants = scheduler_loop.latest_instants(at(10, 31), dict(CONFIG, applications_minute="x"))
         self.assertEqual(instants["applications"], at(10, 30).timestamp())  # the default minute 30
-        instants = scheduler_loop.latest_instants(at(10, 31), dict(CONFIG, timezone="PST"))
-        self.assertEqual(instants["run"], at(10, 0).timestamp())  # the default zone
 
 
 class LastErrorTests(Base):

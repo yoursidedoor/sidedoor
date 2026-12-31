@@ -15,6 +15,7 @@ import datetime as dt
 import json
 
 import engagement
+import local_zone
 import nudge_review
 import outreach
 import outreach_agent
@@ -216,7 +217,7 @@ class Adapter(reply_execution.Adapter):
             return super().judgment_context(action, config, now)
         plan = _plan(self.database, action, now)
         return {"nudge_context": {
-            "decision_time": now.isoformat(), "timezone": config.get("timezone", "America/Los_Angeles"),
+            "decision_time": now.isoformat(), "timezone": local_zone.name(),
             "rule": {"nudge_number": action["ordinal"], "nudges_already_sent_in_this_silence": plan.get("nudges_sent"),
                      "due_at": plan.get("due_at"), "their_latest_message_at": action["nudge_inbound"]["occurred_at"],
                      "our_latest_message_at": action["nudge_our_message"]["occurred_at"]},
@@ -306,7 +307,7 @@ def repair_rejected(root, database, config, adapter, action, proof, now=None):
         reference = workflow_tasks.unsettled_booking(database, "nudge-repair:" + action["action_id"])
         with database:
             if not workflow_tasks.reserve_compute(database, reference, current.isoformat(), timeout,
-                                                  config.get("timezone", "America/Los_Angeles"),
+                                                  local_zone.name(),
                                                   config.get("daily_compute_seconds", 10800)):
                 return None
         execute = (adapter.text_execute("nudge_decision", max_tokens=reply_worker.REPLY_MAX_TOKENS)
@@ -318,7 +319,7 @@ def repair_rejected(root, database, config, adapter, action, proof, now=None):
             workflow_tasks.give_back_compute(database, reference, current.isoformat(),
                                              dt.datetime.now(dt.timezone.utc).isoformat(),
                                              "nudge repair turn finished; unused tail of its reservation")
-        decided = nudge_review.validate(raw, packet, config.get("timezone", "America/Los_Angeles"))
+        decided = nudge_review.validate(raw, packet, local_zone.name())
         text = reply_execution.without_dashes(decided.get("nudge_text"))
         audit_id = outreach_agent.audit(database, action["action_id"], "INSPECTION", "NUDGE_REWRITE", current.isoformat(),
             {"identity": profile_key(action["profile"]), "objection": objection, "previous_message": action["message"],

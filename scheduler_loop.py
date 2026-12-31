@@ -10,7 +10,7 @@ What it does, and nothing more:
   every hour (`sidedoor job applications`), and the research tick every
   `research_dispatch_interval_seconds` (300; `sidedoor job research`), skipping the research
   instant on the hourly :00 except at `day_start_hour` (see `schedule`). Minutes are read in
-  `config["timezone"]`; the 9:00 research boundary is not computed here: the research child's
+  the computer's current time zone (`local_zone`); the 9:00 research boundary is not computed here: the research child's
   `daily_schedule.claim`/`due_day` decide the service day, as today.
 - The invitation tick (owner, 2026-10-24): on a Unipile install also `sidedoor job invites` every
   15 minutes (`INVITE_INTERVAL_SECONDS`, at :02:30, :17:30, :32:30 and :47:30 local), which runs only
@@ -48,7 +48,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from zoneinfo import ZoneInfo
+import local_zone
 
 import scheduler_control
 import paths
@@ -221,7 +221,6 @@ def license_pause_reason(home=None, now=None):
     return license_clock.pause_reason(license_clock.view(home, now))
 
 
-DEFAULT_TIMEZONE = "America/Los_Angeles"  # the zone the product's modules fall back to
 DEFAULT_DAY_START_HOUR = 9
 FAILURE_TRACE_SECONDS = 3600  # at most one spawn traceback per job per hour
 RESEARCH_SHIFT_SECONDS = 60  # a research instant on the hourly :00 fires this much later
@@ -231,11 +230,7 @@ EVENT_SECONDS = 3600  # a one-off problem (clock moved back, a failed tick) stay
 def _settings(config, problems):
     """The loop's settings from config.json. A bad value affects only its own job: it falls back to
     the default and is named in `problems` (shown as last_error)."""
-    try:
-        zone = ZoneInfo(config.get("timezone") or DEFAULT_TIMEZONE)
-    except Exception:
-        problems.append("timezone %r is not valid; using %s" % (config.get("timezone"), DEFAULT_TIMEZONE))
-        zone = ZoneInfo(DEFAULT_TIMEZONE)
+    zone = local_zone.zone()   # the computer's own zone, read live (owner, 2026-12-31, Z1 a)
     minute = config.get("applications_minute", APPLICATIONS_MINUTE)
     if type(minute) is not int or not 0 <= minute < 60:
         problems.append("applications_minute %r is not a minute 0-59; using %d" % (minute, APPLICATIONS_MINUTE))

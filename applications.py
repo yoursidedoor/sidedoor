@@ -1,6 +1,7 @@
 import datetime as dt
 import hashlib
 import json
+import local_zone
 import log
 import math
 from pathlib import Path
@@ -11,7 +12,6 @@ import traceback
 import unicodedata
 import urllib.parse
 import uuid
-from zoneinfo import ZoneInfo
 
 import decision_transport
 import portable
@@ -935,6 +935,11 @@ def recorded_answer_for_ai(saved, question=None):
         # An answer the owner gave to one job's question on the dashboard, kept for later jobs
         # (owner, 2026-10-22, "a"): the AI judges whether it fits another question ("relocate to
         # Austin for this role" is not copied blindly); Python never applies it by semantic.
+        return True
+    if repeat_index(question):
+        # Row 2 onwards of a repeated set (owner, 2026-12-31, N2 a: each row gets its own answer):
+        # one recorded fact copied by semantic would fill every row alike and overwrite what the site
+        # pre-filled there; the AI answers each row and the owner sees it on Approvals.
         return True
     choices = question.get("choices") if isinstance(question, dict) else None
     if isinstance(choices, list) and choices and value not in choices:
@@ -1992,10 +1997,60 @@ def question_field(question):
     # cannot be answered anyway, so it holds rather than submits.
     identity = [semantic, label] if (semantic or label) else [
         semantic, label, question.get("answer_type"), question.get("choices")]
+    # Repeated rows (owner, 2026-12-31, N2 a): Workday's Websites section showed two required "URL*"
+    # rows; both collapsed to one key, so row 2 (pre-filled from the resume) was never answered and
+    # every submit stopped on it. The read reports which row of a repeatable section of identical
+    # rows a question is (`repeat_index`, counted as the page shows the rows, so the same row
+    # enumerated twice keeps one index and still collapses). Row 2 onwards joins the identity; row 1
+    # and a question in no repeated set keep the key byte for byte, so nothing stored is orphaned.
+    row = repeat_index(question)
+    if row:
+        identity = identity + [row]
     fingerprint = hashlib.sha256(json.dumps(
         identity, sort_keys=True, default=str).encode()).hexdigest()[:12]
     slug = "_".join((semantic or label or "unidentified").split())[:48] or "unidentified"
+    if row:
+        slug += "_" + str(row)
     return "unidentified-question:" + slug + ":" + fingerprint
+
+
+def repeat_index(question):
+    """The row number (2 or more) the read reported for a question in a repeated set, else None.
+
+    Only a whole number from 2 up separates a question: 1, null or anything else is the question as
+    it was always keyed (owner, 2026-12-31, N2 a)."""
+    value = question.get("repeat_index") if isinstance(question, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 2 else None
+
+
+def repeat_row(question):
+    """True when the read placed the question in a repeated set at all (row 1 included)."""
+    value = question.get("repeat_index") if isinstance(question, dict) else None
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
+
+
+def field_repeat_index(database, job_key, field):
+    """The row (2 or more) of the job's recorded question stored under `field`, else None.
+
+    Looked up in what the read and the submit sessions recorded for this job, never parsed from the key:
+    an answer to row 2 onwards applies to this application only (owner, 2026-12-31, X1/X2)."""
+    record = requisition_record(database, job_key) if job_key else None
+    if not record:
+        return None
+    try:
+        recorded = json.loads(record["questions"] or "[]") + json.loads(record["conditional_questions"] or "[]")
+    except (TypeError, ValueError):
+        return None
+    return next((repeat_index(item) for item in recorded
+                 if isinstance(item, dict) and repeat_index(item) and question_field(item) == field), None)
+
+
+def shown_label(question):
+    """The question's label as the owner sees it on a card: row 2 onwards of a repeated set carries its
+    row number ("URL* (2)"), so two identical labels can be told apart (owner, 2026-12-31, N2 a)."""
+    label = question_label(question) if isinstance(question, dict) else ""
+    row = repeat_index(question)
+    return (label + " (" + str(row) + ")") if label and row else label
 
 
 def earliest_start_rule(policy):
@@ -3247,11 +3302,13 @@ BLOCKING_FACTS = tuple(field for field in REQUIRED_FACTS if field not in INFORMA
 # read), so a read recorded as inconclusive under the old contract does not suppress the next one.
 # 2026-11-17: bumped with the declared LISTING_LINK_IDENTITY code (FU11): a listing whose Apply link leads
 # to the same role under another id is followed instead of ending REQUISITION_MISMATCH.
-READ_CONTRACT_REVISION = "inspect-contract-2026-11-17-listing-link-identity"
+# 2026-12-31: bumped with repeat_index / prefilled_value (N2 a): a saved read that collapsed a repeated
+# section's rows (Nvidia's Websites row 2) is not reused, so the first approval shows every row.
+READ_CONTRACT_REVISION = "inspect-contract-2026-12-31-repeated-rows"
 # When READ_CONTRACT_REVISION last changed (at or before its install). Inspect claims made
 # before it were read under a superseded contract and do not count toward the per-scope
 # inspect cap (`application_connection.inspect_scope_start`). Bump both together.
-READ_CONTRACT_REVISION_AT = "2026-11-17T00:00:00+00:00"
+READ_CONTRACT_REVISION_AT = "2026-12-31T00:00:00+00:00"
 # Seven days, deliberately (owner, 2026-09-22, after trying two). This is how long an
 # inconclusive read suppresses the next one. Shortening it treats the symptom: the suppression
 # is keyed on the job's INPUT and cannot see that the reading code changed, so a shorter window
@@ -3716,7 +3773,8 @@ def record_conditional_questions(database, job, questions, now):
     for question in questions:
         if not (isinstance(question, dict) and question_label(question) and question.get("required") is True):
             continue
-        entry = {key: question.get(key) for key in ("id", "label", "semantic", "required", "answer_type", "control", "choices", "max_characters") if key in question}
+        entry = {key: question.get(key) for key in ("id", "label", "semantic", "required", "answer_type", "control", "choices",
+                                                     "max_characters", "repeat_index", "prefilled_value") if key in question}
         field = question_field(question)
         if field not in stored:
             added.append(entry)
@@ -4096,8 +4154,12 @@ def owner_question(field, question):
                    else "boolean" if kind in BOOLEAN_ANSWER_TYPES
                    else kind if kind in ("date", "number") else "text")
     label = question.get("label") if isinstance(question.get("label"), str) and question["label"].strip() else None
+    if label and repeat_index(question) and not label.endswith(" (%d)" % repeat_index(question)):
+        label = shown_label(question)   # "URL* (2)": the row of a repeated set (owner, 2026-12-31, N2 a)
     asked = {"id": field, "semantic": question.get("semantic") or field, "label": label,
              "answer_type": answer_type, "choices": list(dict.fromkeys(choices))}
+    if repeat_index(question):
+        asked["repeat_index"] = repeat_index(question)   # kept on the card itself (owner, Y1)
     for key in ("required", "format", "site_reason"):
         if question.get(key) is not None:
             asked[key] = question[key]
@@ -4238,7 +4300,8 @@ def reask_refused_answer(database, job, blocked, policy, now):
         question = {"semantic": previous["semantic"], "label": previous["label"],
                     "answer_type": previous["answer_type"], "choices": json.loads(previous["choices"]),
                     "required": None if previous["required"] is None else bool(previous["required"]),
-                    "format": previous["hint"]}
+                    "format": previous["hint"],
+                    **({"repeat_index": previous["repeat_index"]} if "repeat_index" in previous.keys() and previous["repeat_index"] else {})}
     else:
         return None
     value_sha256 = hashlib.sha256(str(row[1]).encode()).hexdigest()
@@ -4510,7 +4573,7 @@ def approval_snapshot(job, review, questions, answers, resume, designated, polic
             continue
         seen.add(field)
         import user_uploads
-        items.append({"field": field, "label": question_label(question) or None, "semantic": question.get("semantic"),
+        items.append({"field": field, "label": shown_label(question) or None, "semantic": question.get("semantic"),
                       "answer_type": question.get("answer_type"), "control": question.get("control"),
                       "choices": [choice for choice in question.get("choices") or () if isinstance(choice, str)],
                       "required": question.get("required") is True, "cover_letter": field in covers,
@@ -5268,8 +5331,10 @@ def process(database, job, adapter, policy, root, now, clock=None, config=None):
             # instead of re-describing, which turns a transcription into a lookup. Only a
             # question that is genuinely NEW - revealed by filling the form, so not in this
             # list - is reported without a field, and only that one is derived.
+            # A repeated row carries its row number, so its answer goes into that row (owner, 2026-12-31, N2 a).
             submission.update(questions=[dict({key: question.get(key) for key in ("id", "label", "semantic", "required")},
-                                              field=question_field(question))
+                                              field=question_field(question),
+                                              **({"repeat_index": question["repeat_index"]} if repeat_row(question) else {}))
                                          for question in questions if isinstance(question, dict) and question.get("required") is True],
                               conditional_questions_deferred=review.get("conditional_questions_deferred") is True,
                               candidate_email_binding=review.get("candidate_email_binding"))
@@ -5477,8 +5542,7 @@ def cycle(database, config, root, adapter=None, now=None, only=None, should_stop
         if only is None:
             # The history behind the Metrics page is kept for 24 months (owner, 2026-11-13): finished rows
             # older than that, which nothing can need again, go here, on the ordinary round.
-            from zoneinfo import ZoneInfo
-            access_outcomes.trim_history(database, now, ZoneInfo(config.get("timezone") or "America/Los_Angeles"))
+            access_outcomes.trim_history(database, now, local_zone.DISPLAY)
     # Jobs waiting on a submission the submit page already confirmed are settled first, with no
     # browser read (owner, 2026-10-06).
     settle_page_confirmations(database, now, root, only)
@@ -5499,7 +5563,7 @@ def cycle(database, config, root, adapter=None, now=None, only=None, should_stop
             resume_intake.keep_links_of_saved_resume(config, database=database, root=root)
         except Exception as error:
             LOG.warning("resume links: not added this round (%s)", type(error).__name__)
-    local_day = workflow_tasks.budget_day(now, config.get("timezone", "America/Los_Angeles"))
+    local_day = workflow_tasks.budget_day(now, local_zone.name())
     try:
         budget_room = config.get("daily_compute_seconds", 10800) - workflow_tasks.compute_used(database, local_day)
     except sqlite3.Error:

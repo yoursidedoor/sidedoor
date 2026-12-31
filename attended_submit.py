@@ -36,6 +36,7 @@ import contextlib
 import datetime as dt
 import html
 import json
+import local_zone
 import sqlite3
 from pathlib import Path
 
@@ -209,7 +210,7 @@ def in_the_way(database, now):
         if config.get("scope") == "monitor_existing_pipeline" or not config.get("applications_enabled", False):
             return OFF_WORDS
         import workflow_tasks
-        day = workflow_tasks.budget_day(now, config.get("timezone", "America/Los_Angeles"))
+        day = workflow_tasks.budget_day(now, local_zone.name())
         try:
             used = workflow_tasks.compute_used(database, day)
         except sqlite3.Error:

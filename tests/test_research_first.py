@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 
 import applications
 import daily_schedule
+import local_zone
 import orchestrator
 import parallel_research
 import research_workflow
@@ -84,7 +85,7 @@ class ResearchFixture(unittest.TestCase):
         research_workflow.initialize(self.database)
         workflow_tasks.initialize(self.database)
         applications.initialize(self.database)
-        daily_schedule.initialize(self.database, CONFIG["timezone"])
+        daily_schedule.initialize(self.database, local_zone.name())
         self.pipeline = {"companies": [], "rules": {"max_unique_contacts_per_company": 3}}
         # The phase timeout is PINNED here. These cases are about the compute ceiling, and their
         # arithmetic ("exactly eight 120-second discoveries") is stated in 120-second phases. The
@@ -176,7 +177,7 @@ class ResearchFixture(unittest.TestCase):
         """Spend the shared allowance the way a service consumer does: the FULL 10,800 pool."""
         with self.database:
             self.assertTrue(workflow_tasks.reserve_compute(
-                self.database, action_id, self.utcnow(), seconds, CONFIG["timezone"], DAILY))
+                self.database, action_id, self.utcnow(), seconds, local_zone.name(), DAILY))
             self.order.append(action_id)
 
     def reservations(self):
@@ -206,9 +207,9 @@ class ResearchFirstTests(ResearchFixture):
         # was admitted against was neither 9,000 (the old reserve) nor the full 10,800.
         with self.database:
             self.assertTrue(workflow_tasks.reserve_compute(
-                self.database, "services-reserve", self.utcnow(), RESERVE, CONFIG["timezone"], DAILY))
+                self.database, "services-reserve", self.utcnow(), RESERVE, local_zone.name(), DAILY))
             self.assertFalse(workflow_tasks.reserve_compute(
-                self.database, "one-second-more", self.utcnow(), 1, CONFIG["timezone"], DAILY))
+                self.database, "one-second-more", self.utcnow(), 1, local_zone.name(), DAILY))
 
     def test_the_ceiling_is_the_only_thing_that_stops_research(self):
         """6,240 spent leaves exactly eight 120-second discoveries inside the 7,200 ceiling."""
@@ -234,7 +235,7 @@ class ResearchFirstTests(ResearchFixture):
         def service_cycle(root, config, database):
             with database:
                 workflow_tasks.reserve_compute(database, "service-cycle-" + str(len(order)),
-                                               self.utcnow(), 60, CONFIG["timezone"], DAILY)
+                                               self.utcnow(), 60, local_zone.name(), DAILY)
             order.append("service_cycle")
             return {"applications": {"state": "OK"}}
 
@@ -345,7 +346,7 @@ class ResearchRefundTests(ResearchFixture):
         at = at or self.utcnow()
         with self.database:
             self.assertTrue(workflow_tasks.reserve_compute(self.database, action_id, at, seconds,
-                                                           CONFIG["timezone"], DAILY))
+                                                           local_zone.name(), DAILY))
         return action_id, at
 
     def refunds(self):
@@ -396,15 +397,15 @@ class ResearchRefundTests(ResearchFixture):
         action_id, start = self.reservation(120, "research:tail")
         with self.database:
             self.assertFalse(workflow_tasks.reserve_compute(self.database, "probe", self.utcnow(), 1,
-                                                            CONFIG["timezone"], DAILY))
+                                                            local_zone.name(), DAILY))
         end = (dt.datetime.fromisoformat(start) + dt.timedelta(seconds=20)).isoformat()
         with self.database:
             self.assertEqual(workflow_tasks.refund_compute(self.database, action_id, start, end, end, "CLEAN"), 100)
         with self.database:                                   # exactly the 100 seconds back, not one more
             self.assertTrue(workflow_tasks.reserve_compute(self.database, "services-take-it", self.utcnow(), 100,
-                                                           CONFIG["timezone"], DAILY))
+                                                           local_zone.name(), DAILY))
             self.assertFalse(workflow_tasks.reserve_compute(self.database, "probe-2", self.utcnow(), 1,
-                                                            CONFIG["timezone"], DAILY))
+                                                            local_zone.name(), DAILY))
         self.assertEqual(sum(seconds for _, _, seconds in self.reservations()), DAILY + 100)
 
     def test_a_clean_research_run_returns_its_measured_tail(self):
@@ -438,9 +439,9 @@ class ResearchRefundTests(ResearchFixture):
         with self.database:
             self.assertTrue(workflow_tasks.reserve_compute(self.database, "service-after-research",
                                                            self.utcnow(), DAILY - used + refunded,
-                                                           CONFIG["timezone"], DAILY))
+                                                           local_zone.name(), DAILY))
             self.assertFalse(workflow_tasks.reserve_compute(self.database, "one-more", self.utcnow(), 1,
-                                                            CONFIG["timezone"], DAILY))
+                                                            local_zone.name(), DAILY))
 
 
 if __name__ == "__main__":

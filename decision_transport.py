@@ -65,7 +65,10 @@ def initialize(database):
     # site refused the owner's earlier answer to this question) are shown on the card (owner,
     # 2026-10-24); NULL for older rows.
     for name, definition in {"kind": "TEXT NOT NULL DEFAULT 'fact'", "owner_id": "TEXT", "replaces_id": "TEXT",
-                             "label": "TEXT", "required": "INTEGER", "hint": "TEXT", "site_reason": "TEXT"}.items():
+                             "label": "TEXT", "required": "INTEGER", "hint": "TEXT", "site_reason": "TEXT",
+                             # The row (2 or more) of a repeated section the card asks about (owner, 2026-12-31,
+                             # Y1): its own record, so a re-read that renumbers the rows never changes it.
+                             "repeat_index": "INTEGER"}.items():
         if name not in columns:
             database.execute(f"ALTER TABLE user_decisions ADD COLUMN {name} {definition}")
     database.execute("CREATE UNIQUE INDEX IF NOT EXISTS decision_replacement ON user_decisions(replaces_id) WHERE replaces_id IS NOT NULL")
@@ -277,6 +280,24 @@ def row_policy_hash(decision, policy):
     return scoped_policy_hash(decision["kind"], decision["field"], decision["semantic"], policy)
 
 
+def policy_still_holds(database, decision, policy):
+    """The policy a question was asked under still holds: its scoped hash is unchanged, or it is row 2
+    onwards of a repeated section (owner, 2026-12-31, X1). Such a row never takes a saved answer
+    (`applications.recorded_answer_for_ai`), so a policy change cannot answer it and its card stays open."""
+    if decision["policy_hash"] == row_policy_hash(decision, policy):
+        return True
+    return decision["kind"] == "fact" and bool(card_repeat_index(database, decision))
+
+
+def card_repeat_index(database, decision):
+    """The row (2 or more) a fact card asks about: the card's own record (Y1), else, for a card filed before
+    that column, what the job's recorded questions say."""
+    if "repeat_index" in decision.keys() and decision["repeat_index"]:
+        return decision["repeat_index"]
+    import applications
+    return applications.field_repeat_index(database, decision["job_key"], decision["field"])
+
+
 def row_job_hash(decision, payload):
     return scoped_job_hash(decision["kind"], decision["field"], decision["semantic"], payload)
 
@@ -365,12 +386,12 @@ def reissue_fact(database, decision, now):
                + fact_summary(job, question, decision["expires_at"]))
     database.execute("""INSERT INTO user_decisions(
         id,job_key,field,semantic,answer_type,choices,payload_hash,job_hash,policy_hash,
-        expires_at,state,summary,event_key,kind,owner_id,replaces_id,label,required,hint,site_reason)
-        VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING',?,?,'fact',?,?,?,?,?,?)""",
+        expires_at,state,summary,event_key,kind,owner_id,replaces_id,label,required,hint,site_reason,repeat_index)
+        VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING',?,?,'fact',?,?,?,?,?,?,?)""",
         (identifier, decision["job_key"], decision["field"], decision["semantic"], decision["answer_type"],
          decision["choices"], decision["payload_hash"], decision["job_hash"], decision["policy_hash"],
          decision["expires_at"], summary, "decision:" + identifier, decision["owner_id"], decision["id"], label,
-         *(decision[key] if key in decision.keys() else None for key in ("required", "hint", "site_reason"))))
+         *(decision[key] if key in decision.keys() else None for key in ("required", "hint", "site_reason", "repeat_index"))))
     database.execute("INSERT INTO notification_outbox(event_key,message,state,updated_at) VALUES (?,?,'WAITING_TRANSPORT',?)",
                      ("decision:" + identifier, summary, now))
     return identifier
@@ -397,10 +418,12 @@ def request_fact(database, job, question, policy, now):
     event_key = "decision:" + identifier
     label = question.get("label") if isinstance(question.get("label"), str) and question["label"].strip() else None
     text = lambda key: question[key].strip() if isinstance(question.get(key), str) and question[key].strip() else None
-    database.execute("INSERT INTO user_decisions(id,job_key,field,semantic,answer_type,choices,payload_hash,job_hash,policy_hash,expires_at,state,summary,event_key,label,required,hint,site_reason) VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING',?,?,?,?,?,?)",
+    row = question.get("repeat_index")
+    database.execute("INSERT INTO user_decisions(id,job_key,field,semantic,answer_type,choices,payload_hash,job_hash,policy_hash,expires_at,state,summary,event_key,label,required,hint,site_reason,repeat_index) VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING',?,?,?,?,?,?,?)",
                      (identifier, job["job_key"], question["id"], question["semantic"], question.get("answer_type", "text"), encoded(question.get("choices", [])), payload_hash, job_hash, policy_hash, expires_at, summary, event_key, label,
                       1 if question.get("required") is True else 0 if question.get("required") is False else None,
-                      text("format"), text("site_reason")))
+                      text("format"), text("site_reason"),
+                      row if isinstance(row, int) and not isinstance(row, bool) and row >= 2 else None))
     database.execute("INSERT OR IGNORE INTO notification_outbox(event_key,message,state,updated_at) VALUES (?,?,'WAITING_TRANSPORT',?)", (event_key, summary, now))
     return identifier
 
@@ -508,20 +531,22 @@ def apply_event(database, event, settings, policy, now):
              and event.get("action_id") == decision["job_key"]
              and event.get("payload_hash") == decision["payload_hash"]
              and decision["job_hash"] == row_job_hash(decision, json.loads(job["payload"]))
-             and decision["policy_hash"] == row_policy_hash(decision, policy) and job["state"] == "BLOCKED")
+             and policy_still_holds(database, decision, policy) and job["state"] == "BLOCKED")
     state = "REJECTED_STALE_OR_MISMATCH"
     if valid:
         state = _apply_answer(database, decision, job, event.get("response", {}), now)
     database.execute("INSERT INTO transport_inbox VALUES (?,?,?,?,?,0)", (sequence, event["decision_id"], encoded(event), state, now))
 
 
-def _valid_against_job(decision, job, policy, milliseconds):
+def _valid_against_job(decision, job, policy, milliseconds, database=None):
     """The checks a reply must pass whatever carried it (the bridge or the dashboard): the question
     is still PENDING and unexpired, its job still BLOCKED, and neither the posting nor the policy
     it was asked under has changed."""
     return bool(decision and job and decision["state"] == "PENDING" and decision["expires_at"] > milliseconds
                 and decision["job_hash"] == row_job_hash(decision, json.loads(job["payload"]))
-                and decision["policy_hash"] == row_policy_hash(decision, policy) and job["state"] == "BLOCKED")
+                and (policy_still_holds(database, decision, policy) if database is not None
+                     else decision["policy_hash"] == row_policy_hash(decision, policy))
+                and job["state"] == "BLOCKED")
 
 
 def _apply_answer(database, decision, job, response, now):
@@ -645,7 +670,7 @@ def answer_locally(database, decision_id, raw, *, shown_payload_hash, policy=Non
             reason = "QUESTION_NOT_PENDING"
         elif decision["expires_at"] <= milliseconds:
             reason = "QUESTION_EXPIRED"
-        elif not _valid_against_job(decision, job, policy, milliseconds):
+        elif not _valid_against_job(decision, job, policy, milliseconds, database):
             reason = "QUESTION_STALE"
         elif not fits_control(decision["answer_type"], json.loads(decision["choices"]), raw)[0]:
             # An answer that does not fit the control is refused here and the same card stays, with
@@ -682,7 +707,7 @@ def refresh_stale(database, policy, now):
         job = database.execute("SELECT * FROM application_jobs WHERE job_key=?", (decision["job_key"],)).fetchone()
         try:
             current = (job and job["state"] == "BLOCKED" and decision["job_hash"] == row_job_hash(decision, json.loads(job["payload"]))
-                       and decision["policy_hash"] == row_policy_hash(decision, policy))
+                       and policy_still_holds(database, decision, policy))
         except Exception as error:
             # Any record that cannot be read (bad JSON, the wrong shape): this question is left as it
             # is and logged; the others are still refreshed (E6.T4 A4, item 7).
@@ -743,7 +768,7 @@ def cycle(database, config, root, client=None, now=None):
                 job = database.execute("SELECT * FROM application_jobs WHERE job_key=?", (decision["job_key"],)).fetchone()
                 if (not job or job["state"] != "BLOCKED"
                         or decision["job_hash"] != row_job_hash(decision, json.loads(job["payload"]))
-                        or decision["policy_hash"] != row_policy_hash(decision, policy)):
+                        or not policy_still_holds(database, decision, policy)):
                     with database:
                         database.execute("UPDATE user_decisions SET state='STALE',last_error='FACT_REQUEST_REQUIRES_FRESH_JOB_REVIEW' WHERE id=?", (decision["id"],))
                         database.execute("UPDATE notification_outbox SET state='CANCELLED' WHERE event_key=? AND state IN ('PENDING','WAITING_TRANSPORT','WAITING_OWNER')", (decision["event_key"],))

@@ -11,12 +11,12 @@ import contextlib
 import datetime as dt
 import hashlib
 import json
+import local_zone
 from pathlib import Path
 import re
 import unicodedata
 import urllib.parse
 import uuid
-from zoneinfo import ZoneInfo
 
 import application_gate
 import applications
@@ -298,7 +298,7 @@ def contact_usage(database, company):
 def plan_research(database, task_id, companies, *, now=None, contact_slots=3, limit=20):
     """Commit an immutable named assignment before work; no unbounded discovery.
 
-    A company is assigned once per service day (starts 09:00 America/Los_Angeles) across all workers.
+    A company is assigned once per service day (starts at day_start_hour in the computer's current zone, local_zone) across all workers.
     Retry the same task_id and exact inputs. Reservations are not auto-released
     on crash, since an interrupted worker might already have done the research.
     Discovery adapters must reserve each named company before inspecting it.
@@ -310,7 +310,7 @@ def plan_research(database, task_id, companies, *, now=None, contact_slots=3, li
     if type(limit) is not int or not 0 <= limit <= MAX_COMPANIES:
         raise ValueError("Company limit must be 0..60")
     current = timestamp(now)
-    day = workflow_tasks.service_date(current, "America/Los_Angeles")
+    day = workflow_tasks.service_date(current, local_zone.name())
     request_hash = digest([companies, contact_slots, limit])
     with transaction(database):
         prior = database.execute("SELECT day,request_hash,payload FROM rw_plans WHERE id=?", (task_id,)).fetchone()
@@ -369,7 +369,7 @@ def get_plan(database, plan_id, *, now=None):
                                                          "OUTSIDE_RESERVED_FINDING_SCOPE"))]
     if not row:
         return None
-    if row[0] != workflow_tasks.service_date(timestamp(now), "America/Los_Angeles"):
+    if row[0] != workflow_tasks.service_date(timestamp(now), local_zone.name()):
         raise ValueError("Expired assignment")
     plan = json.loads(row[1])
     for assignment in plan["assignments"]:
@@ -533,7 +533,7 @@ def record_unplanned_attempt(database, action_id, company_names=(), *, unknown_s
     worker's scope loss therefore cost all eight industries their day. The companies actually
     touched are counted once in rw_companies as usual; nothing further is taken from anyone else.
     """
-    day = workflow_tasks.service_date(timestamp(now), "America/Los_Angeles")
+    day = workflow_tasks.service_date(timestamp(now), local_zone.name())
     with transaction(database):
         prior = database.execute("SELECT charged FROM rw_unscoped WHERE id=?", (action_id,)).fetchone()
         if prior:
@@ -652,7 +652,7 @@ def reserve_contact(database, plan_id, company, profile, recipient, *, now=None)
     name = name_key(recipient)
     with transaction(database):
         plan = database.execute("SELECT day FROM rw_plans WHERE id=?", (plan_id,)).fetchone()
-        day = workflow_tasks.service_date(timestamp(now), "America/Los_Angeles")
+        day = workflow_tasks.service_date(timestamp(now), local_zone.name())
         if not plan or plan[0] != day:
             return {"state": "BLOCKED", "reason": "MISSING_OR_EXPIRED_PLAN"}
         if not database.execute("SELECT 1 FROM rw_slots WHERE plan_id=? AND company=?", (plan_id, company)).fetchone():
@@ -928,7 +928,7 @@ def normalize_opportunity(role, *, now=None, policy=None):
 
 def pipeline_priorities(interviews, *, now=None):
     """Preserve absolute historical interview dates without refreshing confirmation."""
-    day = timestamp(now).astimezone(ZoneInfo("America/Los_Angeles")).date()
+    day = timestamp(now).astimezone(local_zone.zone()).date()
     output = []
     for interview in interviews:
         try:
@@ -1361,7 +1361,7 @@ def process_research(database, result, *, plan_id=None, now=None, policy=None, d
                                       "recorded as unreadable, not as a violation")
         if not plan:
             output["blockers"].append("RESEARCH_PLAN_MISSING: legacy evidence only; reserve assignments before researching")
-        if plan and plan["day"] != workflow_tasks.service_date(timestamp(current), "America/Los_Angeles"):
+        if plan and plan["day"] != workflow_tasks.service_date(timestamp(current), local_zone.name()):
             output["blockers"].append("EXPIRED_RESEARCH_PLAN: replan before further research")
             permitted = set()
             whole_result_invalid = True

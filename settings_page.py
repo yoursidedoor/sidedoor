@@ -34,6 +34,7 @@ message, URL or log.
 """
 
 import json
+import local_zone
 import sqlite3
 from pathlib import Path
 
@@ -217,12 +218,8 @@ def _in_home(home, path):
 def license_times(view, config, now=None):
     """The license section's times in the user's time zone, as Overview writes them (E8.T2)."""
     import datetime as dt
-    from zoneinfo import ZoneInfo
     import overview_page
-    try:
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
-    except (ValueError, KeyError, OSError):
-        zone = ZoneInfo("America/Los_Angeles")
+    zone = local_zone.DISPLAY
     now = now or dt.datetime.now(dt.timezone.utc)
     return {name: overview_page.when(overview_page._utc(view.get(name)), now, zone)
             for name in ("trial_end", "valid_until", "last_check", "last_attempt")}
@@ -232,15 +229,11 @@ def premium_view(state, config, now=None):
     """Settings > LinkedIn's account mode (owner, 2026-10-27): {"premium": bool, "checked": local time}
     from the last Premium read saved in setup state, or None when it was never read."""
     import datetime as dt
-    from zoneinfo import ZoneInfo
     import overview_page
     saved = state.get(setup_steps.PREMIUM_KEY) if isinstance(state, dict) else None
     if not isinstance(saved, dict) or type(saved.get("premium")) is not bool:
         return None
-    try:
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
-    except (ValueError, KeyError, OSError):
-        zone = ZoneInfo("America/Los_Angeles")
+    zone = local_zone.DISPLAY
     now = now or dt.datetime.now(dt.timezone.utc)
     return {"premium": saved["premium"], "checked": overview_page.when(overview_page._utc(saved.get("checked_at")), now, zone)}
 

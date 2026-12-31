@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import local_zone
 import uuid
 from zoneinfo import ZoneInfo
 
@@ -41,7 +42,7 @@ def check_hours(config):
 
 def due_day(now, config):
     check_hours(config)
-    local = now.astimezone(ZoneInfo(config["timezone"]))
+    local = now.astimezone(local_zone.zone())
     scheduled = local.replace(hour=config["research_hour"], minute=0, second=0, microsecond=0)
     if local < scheduled:
         scheduled -= dt.timedelta(days=1)
@@ -49,7 +50,7 @@ def due_day(now, config):
 
 
 def next_daily_time(now, config):
-    local = now.astimezone(ZoneInfo(config["timezone"]))
+    local = now.astimezone(local_zone.zone())
     scheduled = local.replace(hour=config["research_hour"], minute=0, second=0, microsecond=0)
     if local >= scheduled:
         scheduled += dt.timedelta(days=1)

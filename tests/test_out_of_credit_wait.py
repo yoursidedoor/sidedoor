@@ -124,7 +124,7 @@ class Banners(unittest.TestCase):
 
     def test_chatgpt_usage_limit_banner_until_success_or_reset(self):
         now = dt.datetime.now(dt.timezone.utc)
-        reset = (now + dt.timedelta(hours=2)).astimezone(provider_limits.ZoneInfo(provider_limits.TIMEZONE))
+        reset = (now + dt.timedelta(hours=2)).astimezone(provider_limits.local_zone.zone())
         line = "ERROR: You've hit your usage limit. Try again at %s." % reset.strftime("%b %d, %Y %I:%M %p").replace(" 0", " ")
         self.assertIsNone(provider_limits.check_output(1, line, command=CHATGPT).kind)
         banner = provider_limits.banners(self.home)[0]

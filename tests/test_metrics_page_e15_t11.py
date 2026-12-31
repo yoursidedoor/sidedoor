@@ -40,7 +40,7 @@ def at(month, day, hour=18):
 
 
 def counts(**found):
-    return dict(dict.fromkeys(["met"] + [key for key, _ in metrics_page.BUCKETS], 0), **found)
+    return dict(dict.fromkeys(["met"] + [key for key, _ in metrics_page.BUCKETS] + [metrics_page.ACCOUNTS], 0), **found)
 
 
 class Store:
@@ -204,7 +204,7 @@ class SupportTest(Store, unittest.TestCase):
             metrics_page.counts_line(view["recent"]), metrics_page.counts_line(view["total"])))
         self.assertIn("All time: a site asked 6 times (Yoursidedoor handled 0, You handled 1, Still waiting for you 2, "
                       "Closed after 7 days 1, You closed 1, Skipped by your setting 0, Posting closed first 0, "
-                      "Ended another way 1).", check["line"])
+                      "Ended another way 1); Accounts Yoursidedoor created 0.", check["line"])
         self.assertIn("Last 30 days: a site asked 3 times (", check["line"])
         self.assertTrue(metrics_page.counts_line(counts(met=1, you=1)).startswith("a site asked 1 time (Yoursidedoor handled 0, You handled 1,"))
         self.assertTrue(metrics_page.counts_line(counts()).startswith("a site asked 0 times ("))
@@ -262,10 +262,10 @@ class PageTest(Store, unittest.TestCase):
         self.assertLess(page.index('href="/failures"'), page.index('href="/metrics"'))
         self.assertLess(page.index('href="/metrics"'), page.index('href="/settings"'))
         main = html.unescape(page.split("<main", 1)[1])
-        for label in [metrics_page.MET_LABEL, metrics_page.COULD_NOT_SHOW_LABEL + ": 0."] + [label for _, label in metrics_page.BUCKETS]:
+        for label in [metrics_page.MET_LABEL, metrics_page.COULD_NOT_SHOW_LABEL + ": 0.", metrics_page.ACCOUNTS_LABEL] + [label for _, label in metrics_page.BUCKETS]:
             self.assertIn(label, main)
         rows = self.rows(page)
-        order = ["met"] + [key for key, _ in metrics_page.BUCKETS]
+        order = ["met"] + [key for key, _ in metrics_page.BUCKETS] + [metrics_page.ACCOUNTS]
         cells = lambda **found: [str(counts(**found)[key]) for key in order]
         self.assertEqual(rows["All time"], cells(met=6, you=1, waiting=2, closed_7_days=1, you_closed=1, other=1))
         self.assertIn("Last 30 days", rows)   # its numbers follow the clock; GatherTest pins them

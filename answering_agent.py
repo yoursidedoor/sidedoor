@@ -67,6 +67,7 @@ without the browser ever being mistaken for the model. It is called with the pro
 packet, when it takes two parameters) and may return the raw JSON text or a decoded object.
 """
 
+import local_zone
 import resources
 import datetime as dt
 from decimal import Decimal
@@ -357,7 +358,12 @@ def packet_question(question, key):
             "answer_type": answer_type_of(question),
             "choices": question.get("choices") if isinstance(question.get("choices"), list) else [],
             "max_characters": max_characters(question),
-            **({"earliest_start_date": question["earliest_start_date"]} if question.get("earliest_start_date") else {})}
+            **({"earliest_start_date": question["earliest_start_date"]} if question.get("earliest_start_date") else {}),
+            # A row of a repeated set and what the site already put in it (owner, 2026-12-31, N2 a):
+            # page context for this one question, e.g. a URL the site parsed from the resume.
+            **({"repeat_index": question["repeat_index"]} if applications.repeat_row(question) else {}),
+            **({"prefilled_value": question["prefilled_value"]}
+               if isinstance(question.get("prefilled_value"), str) and question["prefilled_value"].strip() else {})}
 
 
 def build_packet(job, askable, policy, review, root, repair_feedback=None):
@@ -1191,7 +1197,7 @@ def _booked_call(database, prefix, job, packet, prompt, root, config, options, a
     that completes, fails or is interrupted gives back its measured unused tail (owner T2,
     2026-11-19; until then a failed call kept its whole booking). Raises AnsweringUnavailable.
     """
-    timezone = config.get("timezone", "America/Los_Angeles")
+    timezone = local_zone.name()
     with database:
         # Idempotent CREATE TABLE IF NOT EXISTS. The reservation table belongs to the shared
         # budget, not to this step; this only guarantees it exists on a database that has not yet

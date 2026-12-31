@@ -54,13 +54,13 @@ no blocked read keeps its card with no buttons, not counted, as before.
 import datetime as dt
 import hashlib
 import json
-from zoneinfo import ZoneInfo
 
 import access_outcomes
 import access_step
 import attended_submit
 import live_view
 import applications_page
+import local_zone
 import overview_page
 import user_step
 
@@ -207,13 +207,14 @@ def deadline_words(moment, zone):
     """A deadline as the cards say it, "Nov 19 at 10:00" (local time): always a date and a time, so it
     reads after "Closes on" and "until" (never "tomorrow 10:00" or a bare "12:24")."""
     local = moment.astimezone(zone)
-    return "%s %d at %s" % (local.strftime("%b"), local.day, local.strftime("%H:%M"))
+    mark = local_zone.suffix(local) if zone is local_zone.DISPLAY else ""   # " PST": not the current zone
+    return "%s %d at %s%s" % (local.strftime("%b"), local.day, local.strftime("%H:%M"), mark)
 
 
 def clock(config=None, now=None, zone=None):
     """(now, zone) for the cards' deadlines: the caller's own where it has them."""
     return (now or dt.datetime.now(dt.timezone.utc),
-            zone or ZoneInfo((config or {}).get("timezone") or "America/Los_Angeles"))
+            zone or local_zone.DISPLAY)
 
 
 def _closes(card, at, acts=True):

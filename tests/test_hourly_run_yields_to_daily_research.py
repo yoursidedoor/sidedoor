@@ -31,6 +31,7 @@ from zoneinfo import ZoneInfo
 
 import applications
 import daily_schedule
+import local_zone
 import orchestrator
 import research_workflow
 import workflow_tasks
@@ -66,7 +67,7 @@ class HourlyRunFixture(unittest.TestCase):
         research_workflow.initialize(self.database)
         workflow_tasks.initialize(self.database)
         applications.initialize(self.database)
-        daily_schedule.initialize(self.database, CONFIG["timezone"])
+        daily_schedule.initialize(self.database, local_zone.name())
         self.config = dict(CONFIG, scope="job_search_e2e")
         self.pipeline = {"companies": [], "rules": {"max_unique_contacts_per_company": 3}}
         self.steps = []
@@ -177,8 +178,8 @@ class EveryUncertaintyResolvesTowardRunning(HourlyRunFixture):
     """Deferral is the only action here that can stall, so it needs positive grounds."""
 
     def test_an_incomplete_configuration_runs_rather_than_waits(self):
-        for config in ({}, {"research_enabled": True}, {"research_enabled": True, "timezone": "America/Los_Angeles"},
-                       {"research_enabled": True, "research_hour": 0}):
+        # No zone is configured any more (the computer's own, local_zone): research_hour completes it.
+        for config in ({}, {"research_enabled": True}, {"research_hour": 0}):
             with self.subTest(config=sorted(config)):
                 self.database.execute("DELETE FROM research_days")
                 self.database.execute("DELETE FROM runs")

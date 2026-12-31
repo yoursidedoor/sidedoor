@@ -1,3 +1,4 @@
+import local_zone
 import resources
 import datetime as dt
 import hashlib
@@ -69,10 +70,10 @@ def _local(moment, timezone):
     value = instant(moment) if isinstance(moment, str) else moment
     if value.tzinfo is None:
         raise ValueError("Timezone-aware task timestamps required")
-    return value.astimezone(ZoneInfo(timezone))
+    return value.astimezone(ZoneInfo(timezone or local_zone.name()))
 
 
-def service_day_start(moment, timezone="America/Los_Angeles", hour=None):
+def service_day_start(moment, timezone=None, hour=None):
     """The local instant at which the service day containing `moment` began."""
     hour = DAY_START_HOUR if hour is None else hour
     local = _local(moment, timezone)
@@ -82,20 +83,20 @@ def service_day_start(moment, timezone="America/Los_Angeles", hour=None):
     return start
 
 
-def next_day_start(moment, timezone="America/Los_Angeles", hour=None):
+def next_day_start(moment, timezone=None, hour=None):
     """The next service-day start strictly after `moment` (local, timezone-aware): when every
     daily compute budget and cap rolls over."""
     start = service_day_start(moment, timezone, hour)
     return (start.replace(tzinfo=None) + dt.timedelta(days=1)).replace(tzinfo=start.tzinfo)
 
 
-def service_date(moment, timezone="America/Los_Angeles", hour=None):
+def service_date(moment, timezone=None, hour=None):
     """ISO date on which the current service day STARTED -- the research-day label, identical to
     daily_schedule.due_day when research_hour == day_start_hour. Hour 0: the local date."""
     return service_day_start(moment, timezone, hour).date().isoformat()
 
 
-def budget_day(moment, timezone="America/Los_Angeles", hour=None):
+def budget_day(moment, timezone=None, hour=None):
     """ISO label of the compute-budget day containing `moment`: the local date on which the
     service day ENDS, so [D-1 09:00, D 09:00) is D. For hour 0 this is exactly the local
     calendar date (the old midnight rollover). Ending-date labels keep continuity at the
@@ -388,7 +389,7 @@ def compute_used(database, day):
     return max(0, spent - baseline - refunded)
 
 
-def reset_compute(database, reset_id, now, authorization, timezone="America/Los_Angeles"):
+def reset_compute(database, reset_id, now, authorization, timezone=None):
     if not isinstance(reset_id, str) or not reset_id.strip() or not isinstance(authorization, str) or not authorization.strip():
         raise ValueError("Explicit owner authorization and reset identity required")
     day = budget_day(now, timezone)
@@ -411,7 +412,7 @@ def reset_compute(database, reset_id, now, authorization, timezone="America/Los_
         raise
 
 
-def reserve_compute(database, action_id, now, seconds, timezone="America/Los_Angeles", daily_seconds=10800):
+def reserve_compute(database, action_id, now, seconds, timezone=None, daily_seconds=10800):
     if not 1 <= seconds <= daily_seconds or daily_seconds > 21000:
         raise ValueError("Compute allocation exceeds the documented 21000-second ceiling (owner, 2026-09-19)")
     day = budget_day(now, timezone)
@@ -557,7 +558,7 @@ def refund_compute(database, action_id, started_at, completed_at, now, reason):
 
 
 def grant_application_recovery(database, grant_id, job_keys, seconds, now, expires_at,
-                               authorization, timezone="America/Los_Angeles"):
+                               authorization, timezone=None):
     if (not isinstance(grant_id, str) or not grant_id.strip()
             or type(seconds) is not int or not 1 <= seconds <= 21000
             or not isinstance(authorization, str) or not authorization.strip()
@@ -725,7 +726,7 @@ def settle_browser_reservations(database, job_key, now):
 
 
 def reserve_application_compute(database, action_id, job_key, now, seconds,
-                                timezone="America/Los_Angeles", daily_seconds=10800):
+                                timezone=None, daily_seconds=10800):
     if not action_id.startswith("application-browser:"):
         raise ValueError("Recovery allocation is restricted to the application browser")
     database.execute("SAVEPOINT application_compute")

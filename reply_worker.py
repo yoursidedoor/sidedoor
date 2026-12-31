@@ -6,6 +6,7 @@ applying decisions. Workflow results/events contain only safe audit references.
 Private exact prompts and outputs live exclusively in the immutable reply tables.
 """
 
+import local_zone
 import resources
 import datetime as dt
 import hashlib
@@ -271,7 +272,7 @@ def _options(config):
 
 def _defer_capacity(database, task_id, config, now, timeout, budget):
     current = workflow_tasks.instant(now)
-    zone = config.get("timezone", "America/Los_Angeles")
+    zone = local_zone.name()
     day = workflow_tasks.budget_day(current, zone)
     reset = workflow_tasks.next_day_start(current, zone, workflow_tasks.day_start_hour(config)).astimezone(dt.timezone.utc)
     database.execute("BEGIN IMMEDIATE")
@@ -1557,7 +1558,7 @@ def cycle(root, database, config, now=None):
             if remaining < timeout + 5:
                 raise Held("CLASSIFICATION_DEADLINE_TOO_CLOSE")
             if not workflow_tasks.reserve_compute(database, booking,
-                                                   stamp, timeout, config.get("timezone", "America/Los_Angeles"), budget):
+                                                   stamp, timeout, local_zone.name(), budget):
                 raise Held("DAILY_COMPUTE_BUDGET_EXHAUSTED", retry=True)
             database.commit()
             reserved_at = stamp
@@ -1642,7 +1643,7 @@ def cycle(root, database, config, now=None):
                     state = workflow_tasks.provider_wait(database, task["task_id"], claim["token"], stamp, provider, result)
                 elif failure and failure.code == "DAILY_COMPUTE_BUDGET_EXHAUSTED":
                     # Shared compute ran out after the claim: a wait, not a try (2026-09-28).
-                    reset = workflow_tasks.next_day_start(stamp, config.get("timezone", "America/Los_Angeles"),
+                    reset = workflow_tasks.next_day_start(stamp, local_zone.name(),
                                                           workflow_tasks.day_start_hour(config))
                     state = workflow_tasks.compute_wait(database, task["task_id"], claim["token"], stamp,
                                                         reset.astimezone(dt.timezone.utc).isoformat(), failure.code, result)

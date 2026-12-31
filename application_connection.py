@@ -1,6 +1,7 @@
 import contextlib
 import datetime as dt
 import json
+import local_zone
 import sqlite3
 import uuid
 
@@ -213,7 +214,7 @@ class HostedDesktopAdapter(desktop_adapter.DesktopAdapter):
         self.last_reservation = reservation   # `recovery_decision` credits it back when no answer came
         with self.database:
             reserved = workflow_tasks.reserve_application_compute(self.database, reservation, job_key,
-                now, operations * seconds_per_operation, self.config.get("timezone", "America/Los_Angeles"),
+                now, operations * seconds_per_operation, local_zone.name(),
                 daily_seconds=self.config.get("daily_compute_seconds", 10800))
             if reserved:
                 # Remembered so the unused tail can be credited back once the operations this
@@ -228,7 +229,7 @@ class HostedDesktopAdapter(desktop_adapter.DesktopAdapter):
                      "purpose": purpose,
                      "restart_policy": "Retain charge; never reuse a prior process's admission"}, now)
         if not reserved:
-            reset = workflow_tasks.next_day_start(now, self.config.get("timezone", "America/Los_Angeles"),
+            reset = workflow_tasks.next_day_start(now, local_zone.name(),
                                                   workflow_tasks.day_start_hour(self.config))
             raise CapacityWait("APPLICATION_BROWSER_SHARED_BUDGET_EXHAUSTED", reset.astimezone(dt.timezone.utc).isoformat())
         self.allocated += operations

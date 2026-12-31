@@ -25,6 +25,7 @@ the follow-up goes out with `send_message(chat_id)` into the newest chat or `sta
 when there is none, and followup_sent is recorded only when a later read shows our message.
 """
 
+import local_zone
 import resources
 import datetime as dt
 import hashlib
@@ -642,7 +643,7 @@ def _candidates(database):
 
 
 def _defer_capacity(database, task_id, config, now, timeout, budget):
-    zone = config.get("timezone", "America/Los_Angeles")
+    zone = local_zone.name()
     reset = workflow_tasks.next_day_start(now, zone, workflow_tasks.day_start_hour(config)).astimezone(dt.timezone.utc)
     with engagement.transaction(database):
         task = database.execute("SELECT * FROM workflow_tasks WHERE task_id=?", (task_id,)).fetchone()
@@ -908,7 +909,7 @@ def type_fit_turn(root, database, config, adapter, row, action, proof, now=None,
         template, schema = _writer_prompt()
         with database:
             reserved = workflow_tasks.reserve_compute(database, "followup-type-fit:" + action["action_id"], current.isoformat(),
-                                                      timeout, config.get("timezone", "America/Los_Angeles"), budget)
+                                                      timeout, local_zone.name(), budget)
         if not reserved:
             return unused("NO_COMPUTE")
         reservation = "followup-type-fit:" + action["action_id"]
@@ -1069,10 +1070,10 @@ def promote(root, database, config, adapter, *, candidates=None, execute=None, n
             followup_reserved_at = current.isoformat()
             with database:
                 reserved = workflow_tasks.reserve_compute(database, followup_reservation,
-                    followup_reserved_at, timeout, config.get("timezone", "America/Los_Angeles"), budget)
+                    followup_reserved_at, timeout, local_zone.name(), budget)
             if not reserved:
                 # Compute ran out between the capacity check and the claim: a wait, not a try.
-                reset = workflow_tasks.next_day_start(current, config.get("timezone", "America/Los_Angeles"),
+                reset = workflow_tasks.next_day_start(current, local_zone.name(),
                                                       workflow_tasks.day_start_hour(config)).astimezone(dt.timezone.utc)
                 with database:
                     workflow_tasks.compute_wait(database, task_id, claim["token"], current.isoformat(), reset.isoformat(),
@@ -1291,7 +1292,7 @@ class FollowupAdapter(reply_execution.Adapter):
         try:
             with self.database:
                 if not workflow_tasks.reserve_compute(self.database, booking, now.isoformat(), timeout,
-                        config.get("timezone", "America/Los_Angeles"), config.get("daily_compute_seconds", 10800)):
+                        local_zone.name(), config.get("daily_compute_seconds", 10800)):
                     raise outreach_agent.SharedBudgetExhausted(config, now)
             booked = True
             raw = self.text_execute("followup_send_judge")(config, prompt, schema, timeout)

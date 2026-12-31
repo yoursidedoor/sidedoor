@@ -65,6 +65,7 @@ applications.initialize, outreach.initialize, orchestrator.connect).
 import contextvars
 import datetime as dt
 import json
+import local_zone
 import os
 import re
 import stat
@@ -779,7 +780,7 @@ def research_failures(reader, config, now, fmt, secrets=()):
     """A research day that did not finish, with its causes (owner 2026-10-24). Not failures: a day whose
     last try was interrupted (Sidedoor was quit or restarted), a day with no cause (only waiting), and an
     earlier day once research has completed a later day (the problem is resolved)."""
-    zone = config.get("timezone") or "America/Los_Angeles"
+    zone = local_zone.name()
     hour = config.get("research_hour", workflow_tasks.day_start_hour(config))
     today = workflow_tasks.service_date(now, zone, hour)
     first = (now - dt.timedelta(days=RECENT_DAYS)).date().isoformat()
@@ -1435,7 +1436,7 @@ def explain_exits(sections, loop_items, reader=None, config=None):
             if slot and slot != UNAVAILABLE:
                 matches = [other for other in specific if other["job"] == "run" and slot in other["slots"]]
         elif job == "research" and exited is not None:
-            zone = (config or {}).get("timezone") or "America/Los_Angeles"
+            zone = local_zone.zone_at(exited).key   # the day labels research wrote then
             hour = (config or {}).get("research_hour", workflow_tasks.day_start_hour(config or {}))
             served = {workflow_tasks.service_date(moment, zone, hour) for moment in (exited, exited - JOB_REACH[job])}
             matches = [other for other in specific if other["job"] == job and other["refs"].get("day") in served]
@@ -1485,7 +1486,7 @@ def gather(database, config, loop, now=None, log_tail=None, secrets=(), home=Non
     the rest still render. Each list shows its first LIST_LIMIT entries and how many more there are;
     `section` (a section key or NEEDS_YOU) shows page `page` of that list instead, with its paging."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+    zone = local_zone.DISPLAY
     fmt = lambda moment: overview.when(moment, now, zone)
     _ZONE.set(zone)
     reader = overview.Reader(database)
@@ -2389,7 +2390,7 @@ def register(app, templates, layout, home, root, config, token, database, connec
         return int(value) if isinstance(value, str) and PAGE_NUMBER.match(value) else 1
 
     def find_run(run, secrets, older=None, params=None):
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+        zone = local_zone.DISPLAY
         now = dt.datetime.now(dt.timezone.utc)
         params = params or {}
         found = overview.snapshot(database, lambda connection: run_view(
@@ -2445,7 +2446,7 @@ def register(app, templates, layout, home, root, config, token, database, connec
             connect_read_only)
         context["link"] = lambda anchor="", changes=None, more=None, **kw: href(
             params, anchor=anchor, **{**(changes or {}), **(more or {}), **kw})
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+        zone = local_zone.DISPLAY
         context["logs"] = logs_view(logs, secrets, component, level, q, day, zone, stream_older)
         for stream in context["logs"]["streams"]:
             older_links(stream, params, stream["id"])
@@ -2491,7 +2492,7 @@ def register(app, templates, layout, home, root, config, token, database, connec
         if stream_older:
             entry = stream_chunk(logs / stream_older[0], secrets, stream_older[1])
             entry.update(name=stream_older[0])
-            matched = filter_lines(entry["lines"], q, day, ZoneInfo(config.get("timezone") or "America/Los_Angeles"))
+            matched = filter_lines(entry["lines"], q, day, local_zone.DISPLAY)
             if entry["lines"] and not matched:
                 entry["note"] = "No matching lines in this older part."
             entry["lines"] = matched
@@ -2543,7 +2544,7 @@ def register(app, templates, layout, home, root, config, token, database, connec
         import log_downloads
         if not _redaction_complete(home):
             return PlainTextResponse(DETAILS_HIDDEN, status_code=403)
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+        zone = local_zone.DISPLAY
         name, body = log_downloads.support_zip(root, logs, secrets_of(home, config, token), zone, names=session_names)
         return attachment(name, body, "application/zip")
 
@@ -2553,7 +2554,7 @@ def register(app, templates, layout, home, root, config, token, database, connec
         import log_downloads
         if not _redaction_complete(home):
             return PlainTextResponse(DETAILS_HIDDEN, status_code=403)
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+        zone = local_zone.DISPLAY
         entry = overview.snapshot(database, lambda connection: log_downloads.find_operation(
             overview.Reader(connection), root, logs, id, zone), connect_read_only)
         if not isinstance(entry, dict) or not (entry.get("files") or entry.get("records")):
@@ -2572,7 +2573,7 @@ def register(app, templates, layout, home, root, config, token, database, connec
         if not isinstance(found, tuple):
             return PlainTextResponse("No saved files belong to this problem. Go back to Failures and logs to see "
                                      "the files you can download.", status_code=404)
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+        zone = local_zone.DISPLAY
         name, body = log_downloads.details_zip(root, logs, secrets_of(home, config, token), found, zone, names=session_names)
         return attachment(name, body, "application/zip")
 

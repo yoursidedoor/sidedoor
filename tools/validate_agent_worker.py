@@ -39,7 +39,7 @@ def configuration(root):
     if json.loads((root / MARKER).read_text()) != {"root": str(root)}:
         raise ValueError("Root was not prepared by this harness")
     config = json.loads((root / "config.json").read_text())
-    if set(config) != {"codex", "model", "timezone", "agent_worker", "applications_enabled"}:
+    if set(config) != {"codex", "model", "agent_worker", "applications_enabled"}:
         raise ValueError("Unexpected configuration fields")
     if config["agent_worker"] != {"enabled": True} or config["applications_enabled"] is not False:
         raise ValueError("Read-only audit configuration required")
@@ -94,7 +94,7 @@ def prepare(root):
     if source is None:
         raise ValueError("No canonical public role URL found")
     original = json.loads((PROJECT / "config.json").read_text())
-    config = {key: original[key] for key in ("codex", "model", "timezone")}
+    config = {key: original[key] for key in ("codex", "model")}
     config.update(agent_worker={"enabled": True}, applications_enabled=False)
     (root / "state").mkdir(parents=True)
     (root / "reports").mkdir()

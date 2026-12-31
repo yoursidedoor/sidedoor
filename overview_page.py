@@ -56,6 +56,7 @@ workflow_tasks.initialize); the page never creates one.
 
 import datetime as dt
 import json
+import local_zone
 import os
 import sqlite3
 from pathlib import Path
@@ -249,7 +250,7 @@ def _prefilter(start):
 # --- Sections ------------------------------------------------------------------------------------
 
 def research(reader, config, now, running):
-    zone = config.get("timezone") or "America/Los_Angeles"
+    zone = local_zone.name()
     hour = config.get("research_hour", workflow_tasks.day_start_hour(config))
     last = reader.rows("SELECT id,started_at,state,result FROM research ORDER BY started_at DESC LIMIT 1", (), "research")
     day = workflow_tasks.service_date(now, zone, hour)
@@ -541,7 +542,7 @@ def needs_you(reader, now):
 
 
 def compute(reader, config, now):
-    zone = config.get("timezone") or "America/Los_Angeles"
+    zone = local_zone.name()
     day = workflow_tasks.budget_day(now, zone, workflow_tasks.day_start_hour(config))
     return workflow_tasks.compute_used(reader.database, day) if reader.has("worker_compute_reservations") else 0
 
@@ -551,7 +552,7 @@ def compute_in_flight(reader, config, now):
     still running, or finished and waiting for the next settle, so the meter can say so."""
     if not (reader.has("application_browser_reservations") and reader.has("worker_compute_reservations")):
         return 0
-    zone = config.get("timezone") or "America/Los_Angeles"
+    zone = local_zone.name()
     day = workflow_tasks.budget_day(now, zone, workflow_tasks.day_start_hour(config))
     return reader.database.execute(
         """SELECT COALESCE(SUM(booking.seconds),0) FROM application_browser_reservations AS browser
@@ -695,7 +696,7 @@ def next_run(reader, job, config, now, scheduler, pause):
         except ValueError:   # research_hour != day_start_hour: the jobs raise on it too; no hold shown
             pass
     elif config.get("research_enabled") and config.get("scope") != "monitor_existing_pipeline" \
-            and "timezone" in config and "research_hour" in config:
+            and "research_hour" in config:
         return {"label": "after today's research"}   # no database yet: no research day on record
     import scheduler_loop
     instants, periods = scheduler_loop.schedule(now, config)
@@ -761,10 +762,7 @@ def paywall_pause(database, config, now=None):
     except sqlite3.Error:
         return None
     now = now or dt.datetime.now(dt.timezone.utc)
-    try:
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
-    except Exception:
-        zone = ZoneInfo("America/Los_Angeles")
+    zone = local_zone.DISPLAY
     moment = _utc(flags.get("user_paused_at"))
     return {"user_paused_since": when(moment, now, zone) if moment else None}
 
@@ -1030,14 +1028,15 @@ def start_message(saved, running):
 
 def when(moment, now, zone):
     """"10:02" today, "yesterday 09:00", "tomorrow 09:00", "Wed 10:02" within a week, else
-    "Oct 3, 10:02" (local time)."""
+    "Oct 3, 10:02" (local time). With `zone` local_zone.DISPLAY, a time shown in a zone other than
+    the current one carries its abbreviation ("Dec 30, 04:30 PST", local_zone.suffix)."""
     if moment is None:
         return None
     try:
         local, today = moment.astimezone(zone), now.astimezone(zone)
     except OverflowError:   # a time local time cannot show is no time (NL1)
         return None
-    clock = local.strftime("%H:%M")
+    clock = local.strftime("%H:%M") + (local_zone.suffix(local, now) if zone is local_zone.DISPLAY else "")
     days = (local.date() - today.date()).days
     if days == 0:
         return clock
@@ -1068,7 +1067,7 @@ def attention(database, config, home, progress, scheduler, now=None):
     if not isinstance(scheduler, dict):
         scheduler = {"running": bool(scheduler)}
     now = now or dt.datetime.now(dt.timezone.utc)
-    zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+    zone = local_zone.DISPLAY
     reader = Reader(database)
     cycle = section(reader, last_cycle)
     pause = section(reader, pause_flags)
@@ -1086,8 +1085,8 @@ def gather(database, config, home, progress, scheduler, now=None, root=None):
         scheduler = {"running": bool(scheduler)}
     scheduler_running = bool(scheduler.get("running"))
     now = now or dt.datetime.now(dt.timezone.utc)
-    zone_name = config.get("timezone") or "America/Los_Angeles"
-    zone = ZoneInfo(zone_name)
+    zone_name = local_zone.name()   # the service day follows the computer's current zone (Z1 a)
+    zone = local_zone.DISPLAY       # each shown time in the zone in effect then (Z2 b)
     hour = workflow_tasks.day_start_hour(config)
     start = workflow_tasks.service_day_start(now, zone_name, hour).astimezone(dt.timezone.utc)
     end = workflow_tasks.next_day_start(now, zone_name, hour).astimezone(dt.timezone.utc)

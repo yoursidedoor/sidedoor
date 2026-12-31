@@ -21,6 +21,7 @@ import json
 from zoneinfo import ZoneInfo
 
 import engagement
+import local_zone
 import log
 import resources
 import workflow_tasks
@@ -205,7 +206,7 @@ def build_packet(database, config, profile, plan, now, previous=None, repair=Non
             "SELECT state,statement,next_action,updated_at FROM referrals WHERE contact_id IN (%s)"
             % ",".join("?" * len(identities)), identities)]
     packet = {"output_version": VERSION, "decision_time": engagement.timestamp(now).isoformat(),
-              "timezone": config.get("timezone", "America/Los_Angeles"),
+              "timezone": local_zone.name(),
               "contact": {"name": recipient_name(database, profile), "profile": profile},
               "plan": {"nudge_number": plan["ordinal"], "nudges_already_sent_in_this_silence": plan["nudges_sent"],
                        "due_at": plan["due_at"], "their_latest_message_at": plan["inbound"]["occurred_at"],
@@ -233,12 +234,12 @@ def prompt_for(packet):
 
 
 def wait_instant(day, timezone):
-    """A WAIT date as the start of that day where the owner is (config timezone), in UTC."""
+    """A WAIT date as the start of that day where the user is (the computer's current zone), in UTC."""
     date = dt.date.fromisoformat(day)
-    return dt.datetime(date.year, date.month, date.day, tzinfo=ZoneInfo(timezone)).astimezone(dt.timezone.utc)
+    return dt.datetime(date.year, date.month, date.day, tzinfo=ZoneInfo(timezone or local_zone.name())).astimezone(dt.timezone.utc)
 
 
-def validate(raw, packet, timezone="America/Los_Angeles"):
+def validate(raw, packet, timezone=None):
     """The answer's shape only (never its words): {"decision", "reason", "wait_until", "nudge_text"}.
     Raises reply_worker.Held (retryable) for an answer that cannot be used."""
     import reply_worker
@@ -395,11 +396,11 @@ def cycle(root, database, config, now=None, execute=None):
         try:
             with database:
                 if not workflow_tasks.reserve_compute(database, booking, stamp, timeout,
-                                                      config.get("timezone", "America/Los_Angeles"), budget):
+                                                      local_zone.name(), budget):
                     raise reply_worker.Held("DAILY_COMPUTE_BUDGET_EXHAUSTED", retry=True)
             reserved = True
             raw = execute(dict(config, _reply_tools=tools), prompt, schema, timeout)
-            decision = validate(raw, packet, config.get("timezone", "America/Los_Angeles"))
+            decision = validate(raw, packet, local_zone.name())
             after = engagement.nudge_action(database, bound["profile"], stamp)
             if (after.get("silence_key") != bound["silence_key"] or after.get("state") != "DUE"
                     or our_message(after) != bound.get("our_message")):

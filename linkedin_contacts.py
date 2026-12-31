@@ -57,6 +57,7 @@ before the session, so the store's key exists before the user's step saves into 
 import datetime as dt
 import hashlib
 import json
+import local_zone
 import log
 from pathlib import Path
 import re
@@ -861,7 +862,7 @@ def store(database, item, request, accepted, rejected, run_id, now, source):
     """
     company = item["company_key"]
     opportunity = item["opportunity"]
-    day = workflow_tasks.service_date(now, "America/Los_Angeles")
+    day = workflow_tasks.service_date(now, local_zone.name())
     plan_id = "linkedin-contacts-plan:" + day + ":" + research.digest([company, run_id])[:16]
     remaining = min(item["slots"], research.MAX_CONTACTS)
     held = set(request.get("verify_held") or []) & set(request["proposed_profiles"])
@@ -974,7 +975,7 @@ def _run_one(root, database, config, item, now, executor=None):
              "research_result_id": item.get("research_result_id"), "research_plan_id": item.get("research_plan_id")}
     with database:
         if not workflow_tasks.reserve_compute(database, reservation, now.isoformat(), COMPUTE_SECONDS,
-                                              config.get("timezone", "America/Los_Angeles"),
+                                              local_zone.name(),
                                               config.get("daily_compute_seconds", 10800)):
             return {"company": item["company"], "state": "DEFERRED_COMPUTE"}
         database.execute("INSERT INTO linkedin_contact_runs VALUES (?,?,?,?,?,?,?,?)",
@@ -1087,7 +1088,7 @@ def cycle(root, database, config, now=None, executor=None):
         database.execute("INSERT OR IGNORE INTO rw_meta VALUES (?,?)", (SINCE_KEY, now.isoformat()))
         expire_stale_runs(database, now)
     planned = schedule(database, config, now)
-    start = workflow_tasks.service_day_start(now, config.get("timezone", "America/Los_Angeles"),
+    start = workflow_tasks.service_day_start(now, local_zone.name(),
                                              workflow_tasks.day_start_hour(config)).astimezone(dt.timezone.utc)
     today = len(_counted_runs(database, (start - dt.timedelta(microseconds=1)).isoformat()))
     output = {"state": "COMPLETE", "due": [{"company": item["company"], "slots": item["slots"],

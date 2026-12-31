@@ -12,12 +12,13 @@ Rules (defaults in `DEFAULTS`, overridable in config["pacing"]):
   our records), then the full cap (25) from day 7 (owner, 2026-10-22: "make it 20/day starting then
   ramp up after a week"; was 5, 10, 15, 20);
 - working hours: off by default (`around_the_clock`, owner 2026-10-23); when off, Monday-Friday,
-  `start_hour` to `end_hour` in config["timezone"];
+  `start_hour` to `end_hour` in the computer's current time zone (local_zone);
 - jitter: each request at least 4-12 minutes (random, fixed per previous request) after the last one.
 """
 
 import datetime as dt
 import json
+import local_zone
 import random
 from zoneinfo import ZoneInfo
 
@@ -33,7 +34,7 @@ DEFAULTS = {"daily_cap": 25, "weekly_cap": 100, "start_hour": 9, "end_hour": 18,
 def _settings(config):
     values = dict(DEFAULTS)
     values.update((config or {}).get("pacing") or {})
-    values["timezone"] = (config or {}).get("timezone") or "America/Los_Angeles"
+    values["timezone"] = local_zone.name()
     return values
 
 

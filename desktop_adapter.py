@@ -825,12 +825,20 @@ def arm(database, root, envelope, now=None):
             # invent one to silence this check, and a question it reports WITHOUT a known field
             # is treated as newly revealed and derived as before - which is exactly the
             # conditional-question case this check exists to catch.
-            supplied = {question.get("field") for question in json.loads(request["payload"]).get("questions") or []
+            # Each supplied field with the row it was supplied for (owner, 2026-12-31, N2 a): a repeated
+            # row that echoes ANOTHER row's field (Workday's two identical "URL*" rows) is not that
+            # field; it is identified by its own row, so an unanswered row 2 is caught here. Only a
+            # DIFFERENT reported row refuses the echo (owner, Q1): a missing or null repeat_index keeps
+            # the field, which names its row itself.
+            supplied = {question.get("field"): applications.repeat_index(question)
+                        for question in json.loads(request["payload"]).get("questions") or []
                         if isinstance(question, dict) and question.get("field")}
 
             def observed_field(question):
                 field = question.get("field")
-                if isinstance(field, str) and field in supplied:
+                reported = question.get("repeat_index")
+                if (isinstance(field, str) and field in supplied
+                        and (reported is None or supplied[field] == applications.repeat_index(question))):
                     return field
                 return applications.question_field(question)
 
@@ -853,7 +861,8 @@ def arm(database, root, envelope, now=None):
                 refusal.answered = sorted(answered)
                 refusal.observed_labels = [
                     {"key": applications.question_field(question), "label": question.get("label"),
-                     "semantic": question.get("semantic"), "id": question.get("id")}
+                     "semantic": question.get("semantic"), "id": question.get("id"),
+                     "repeat_index": question.get("repeat_index")}
                     for question in envelope["observed_questions"]
                     if isinstance(question, dict) and question.get("required") is True]
                 raise refusal

@@ -37,6 +37,7 @@ functions on `write_connection` (run_locks.WriteFirstConnection, 10 s busy timeo
 still locked after that answers 503 "Busy, try again" instead of hanging the page.
 """
 
+import local_zone
 import resources
 import errno
 import hashlib
@@ -578,10 +579,9 @@ def create_app(secret, port, home=None, root=None, config=None, browser=None, re
         """The section an action redraws: Overview's Needs you or Approvals' sign-ins, as it now stands
         (on Approvals with the page's own query on its forms, and the chip row with its new counts)."""
         import datetime as dt
-        from zoneinfo import ZoneInfo
         import access_cards
         now = dt.datetime.now(dt.timezone.utc)
-        zone = ZoneInfo(config.get("timezone") or "America/Los_Angeles")
+        zone = local_zone.DISPLAY
         fmt = lambda moment: overview_data.when(moment, now, zone) if moment else None
 
         def read(database):

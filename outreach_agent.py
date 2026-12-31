@@ -1,5 +1,6 @@
 """AI-owned outreach inspection and reconciliation over authenticated observations."""
 
+import local_zone
 import resources
 import datetime as dt
 import hashlib
@@ -34,7 +35,7 @@ class SharedBudgetExhausted(TimeoutError):
 
     def __init__(self, config, now):
         super().__init__(self.code)
-        self.reset_at = workflow_tasks.next_day_start(now, config.get("timezone", "America/Los_Angeles"),
+        self.reset_at = workflow_tasks.next_day_start(now, local_zone.name(),
                                                       workflow_tasks.day_start_hour(config)).astimezone(dt.timezone.utc)
 
 
@@ -107,7 +108,7 @@ def _defer_known_capacity(database, task_id, config, now, collector_seconds=0):
         raise ValueError("OUTREACH_AGENT_INPUT_OR_TIME_BOUND")
     if type(collector_seconds) is not int or not 0 <= collector_seconds <= 240:
         raise ValueError("HISTORY_COLLECTOR_COMPUTE_BOUND_INVALID")
-    day = workflow_tasks.budget_day(now, config.get("timezone", "America/Los_Angeles"))
+    day = workflow_tasks.budget_day(now, local_zone.name())
     database.execute("BEGIN IMMEDIATE")
     with database:
         task = database.execute("SELECT status FROM workflow_tasks WHERE task_id=?", (task_id,)).fetchone()
@@ -557,7 +558,7 @@ class Adapter(outreach.HeyReachActionAdapter):
         try:
             with self.database:
                 if not workflow_tasks.reserve_compute(self.database, booking, now.isoformat(), timeout,
-                        config.get("timezone", "America/Los_Angeles"), config.get("daily_compute_seconds", 10800)):
+                        local_zone.name(), config.get("daily_compute_seconds", 10800)):
                     raise SharedBudgetExhausted(config, now)
             booked = True
             raw = execute(config, prompt, schema, timeout)
@@ -571,7 +572,7 @@ class Adapter(outreach.HeyReachActionAdapter):
                 with self.database:
                     return bool(workflow_tasks.reserve_compute(
                         self.database, repair, now.isoformat(),
-                        timeout, config.get("timezone", "America/Los_Angeles"),
+                        timeout, local_zone.name(),
                         config.get("daily_compute_seconds", 10800)))
 
             decision, packet = _output_with_repair_turns(
@@ -1412,12 +1413,12 @@ def _compose_text(root, database, config, row, execute, now, repair):
     # the same scaffold is retried, and a retry on a later day reused the earlier day's key, which
     # reserve_compute refuses ("Compute reservation identity cannot change"), spending a try with
     # no model call (2026-10-02). Same-day retries still share one booking, as before.
-    day = workflow_tasks.budget_day(now, config.get("timezone", "America/Los_Angeles"))
+    day = workflow_tasks.budget_day(now, local_zone.name())
     # A retry that would reuse an already refunded booking books a numbered successor (owner T2, 2026-11-19).
     booking = workflow_tasks.unsettled_booking(database, "outreach-compose:" + reference + ":" + day)
     with database:
         if not workflow_tasks.reserve_compute(database, booking, now.isoformat(), timeout,
-                config.get("timezone", "America/Los_Angeles"), config.get("daily_compute_seconds", 10800)):
+                local_zone.name(), config.get("daily_compute_seconds", 10800)):
             raise SharedBudgetExhausted(config, now)
     repairs = []
     try:
@@ -1433,7 +1434,7 @@ def _compose_text(root, database, config, row, execute, now, repair):
             with database:
                 return bool(workflow_tasks.reserve_compute(
                     database, repair_booking, now.isoformat(),
-                    timeout, config.get("timezone", "America/Los_Angeles"),
+                    timeout, local_zone.name(),
                     config.get("daily_compute_seconds", 10800)))
 
         output, packet = _output_with_repair_turns(

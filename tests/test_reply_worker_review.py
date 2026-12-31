@@ -12,6 +12,7 @@ from unittest import mock
 import applications
 import conversion
 import engagement
+import local_zone
 import orchestrator
 import pipeline_routing as routing
 import referrals
@@ -29,8 +30,9 @@ PROFILE = "https://www.linkedin.com/in/mock-contact"
 
 
 def configuration():
+    os.environ[local_zone.VARIABLE] = "UTC"   # the computer's zone for this test (profile_home resets it per test)
     return {"codex": "/fixture/never-execute-codex", "model": "fixture-model",
-            "timezone": "UTC", "daily_compute_seconds": 10800,
+            "daily_compute_seconds": 10800,
             "pipeline_routing": {"account_ids": [123]},
             "reply_worker": {"enabled": True, "timeout_seconds": 1, "max_items": 4}}
 

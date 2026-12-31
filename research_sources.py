@@ -10,6 +10,7 @@ This validates structure and scope, not source truth or unattended capability.
 
 import datetime as dt
 import json
+import local_zone
 from pathlib import Path
 import re
 
@@ -41,7 +42,7 @@ def load(root, plan, now):
     current = industry_discovery._timestamp(now)
     if (not isinstance(plan, dict) or plan.get("scope_enforced") is not True
             or not industry_discovery._text(plan.get("plan_id"), 200)
-            or plan.get("day") != workflow_tasks.service_date(current, "America/Los_Angeles")
+            or plan.get("day") != workflow_tasks.service_date(current, local_zone.name())
             or not isinstance(plan.get("assignments"), list)):
         raise ValueError("Current committed research plan required")
     companies = set()

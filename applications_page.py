@@ -35,11 +35,11 @@ where the job goes next (its route). Indexes these reads use are created by the 
 
 import datetime as dt
 import json
+import local_zone
 import math
 import re
 import urllib.parse
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import access_step
 import decision_transport
@@ -710,7 +710,7 @@ def _answers(evidence):
     for question in questions if isinstance(questions, list) else []:
         if isinstance(question, dict):
             try:
-                labels[applications.question_field(question)] = _text(question.get("label"))
+                labels[applications.question_field(question)] = _text(applications.shown_label(question) or question.get("label"))
             except Exception:   # a malformed stored question never breaks the page
                 continue
     return [{"question": labels.get(field) or "A form question", "answer": value if isinstance(value, str) else json.dumps(value)}
@@ -1123,8 +1123,8 @@ def _int(value, default=1):
 def gather(database, config, home=None, show="all", page=1, company=None, query=None, job=None, now=None):
     """Everything the Applications page shows. `database` is a read-only connection or None."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    zone_name = config.get("timezone") or "America/Los_Angeles"
-    zone = ZoneInfo(zone_name)
+    zone_name = local_zone.name()   # the service day follows the computer's current zone (Z1 a)
+    zone = local_zone.DISPLAY       # each shown time in the zone in effect then (Z2 b)
     hour = workflow_tasks.day_start_hour(config)
     start = workflow_tasks.service_day_start(now, zone_name, hour).astimezone(dt.timezone.utc)
     end = workflow_tasks.next_day_start(now, zone_name, hour).astimezone(dt.timezone.utc)

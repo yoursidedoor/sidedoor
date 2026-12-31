@@ -138,9 +138,10 @@ class TheInspectContractAsksForTheQuestionsOwnText(unittest.TestCase):
         # The point of this test is that the machine keys sit beside the label, not the count.
         # max_characters joined them on 2026-10-01 (free-text character limits); control and choices
         # on 2026-10-24 (the Approvals card shows the form's own control and options in Review mode);
-        # format on 2026-10-24 (the input format the form states, shown on the owner's card).
+        # format on 2026-10-24 (the input format the form states, shown on the owner's card);
+        # repeat_index and prefilled_value on 2026-12-31 (N2 a: repeated rows get their own keys).
         self.assertEqual(list(self.question), ["id", "label", "semantic", "required", "answer_type", "control", "choices",
-                                               "max_characters", "format"])
+                                               "max_characters", "format", "repeat_index", "prefilled_value"])
 
     def test_the_placeholder_is_the_only_wording_that_reaches_the_worker(self):
         """A Python comment in `result_contract` is invisible to the model; this string is not."""

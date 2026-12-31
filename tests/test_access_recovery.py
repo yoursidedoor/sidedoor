@@ -67,6 +67,11 @@ class Case(unittest.TestCase):
         self.addCleanup(self.db.close)
         desktop_adapter.initialize(self.db)
         self.clock = dt.datetime(2026, 12, 29, 12, tzinfo=dt.timezone.utc)
+        # The admission caps count only inside the current read-contract scope; pin its start before this
+        # fixed clock so the tests stay about the caps, not the calendar (as test_part_c_read_gating does).
+        contract = mock.patch.object(applications, "READ_CONTRACT_REVISION_AT", "2026-12-01T00:00:00+00:00")
+        contract.start()
+        self.addCleanup(contract.stop)
         self.ids = iter(range(1, 1000))
         with self.db:
             access_outcomes.set_account_setting(self.db, access_outcomes.SIGN_IN_FOR_ME, self.now())
@@ -376,7 +381,7 @@ class Recovery(Case):
         self.assertEqual(self.db.execute("SELECT origin FROM application_access_steps WHERE job_key='a'").fetchone()[0],
                          workday + "/en-US/careers/login")
 
-    def test_p2_every_got_through_step_is_either_handled_or_on_failures(self):
+    def test_p2_every_got_through_step_is_handled_and_a_contradicted_one_is_also_on_failures(self):
         since = self.now()
         for key, code, reason in (("j", "CAPTCHA_REQUIRED", "HUMAN_CHECK"), ("k", "AUTHENTICATION_REQUIRED", "SIGN_IN")):
             if key != "j":
@@ -388,7 +393,7 @@ class Recovery(Case):
         failures = {row["job_key"] for row, contradicted in access_step.not_through(self.db, since) if contradicted}
         handled = len(access_step.got_through(self.db))
         self.assertEqual(failures, {"k"})
-        self.assertEqual(handled, 1)   # j: the human check is its own card; the sign-in was handled
+        self.assertEqual(handled, 2)   # M1 a (2026-12-31): each sign-in is handled; k's later card is its own ask
 
 
     def run_step(self, report):
