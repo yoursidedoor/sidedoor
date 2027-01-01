@@ -509,8 +509,8 @@ For newly observed inbound or acceptance events, include the latest event of eac
 kind with an exact date/time AND explicitly observed timezone/offset. Quote its
 direction, recipient, content and date context. date_text must be copied exactly
 from a cited quote and parse to occurred_at. Supported forms are ISO timestamps
-with an offset, or 'September 17, 2026 at 3:45 PM PDT' (also PST/UTC or numeric
-offset). A relative date, date without year/time/timezone, inferred timezone,
+with an offset, or 'September 17, 2026 at 3:45 PM EST' (also UTC, GMT, a US zone
+abbreviation such as PDT, CST or MDT, or a numeric offset). A relative date, date without year/time/timezone, inferred timezone,
 ambiguous direction or date is UNKNOWN. Do not invent midnight, observation-time
 acceptance or a timestamp from an outbound message. Never output future events.
 Return ENGAGED when verified inbound/acceptance occurs within the requested
@@ -588,13 +588,21 @@ def _inactivity_time(value):
     return parsed.astimezone(dt.timezone.utc)
 
 
+# The zone abbreviations a quoted time may end with: the US zones and UTC/GMT (2027-01-01: PST, PDT and
+# UTC only, a Pacific-era list, so a New York user's "3:45 PM EST" read as an unknown date).
+ABBREVIATIONS = tuple((" " + name, " " + offset) for name, offset in (
+    ("UTC", "+0000"), ("GMT", "+0000"), ("EST", "-0500"), ("EDT", "-0400"), ("CST", "-0600"), ("CDT", "-0500"),
+    ("MST", "-0700"), ("MDT", "-0600"), ("PST", "-0800"), ("PDT", "-0700"), ("AKST", "-0900"), ("AKDT", "-0800"),
+    ("HST", "-1000")))
+
+
 def _quoted_time(value):
     try:
         return _inactivity_time(value)
     except ValueError:
         pass
     rendered = value
-    for suffix, offset in ((" PDT", " -0700"), (" PST", " -0800"), (" UTC", " +0000")):
+    for suffix, offset in ABBREVIATIONS:
         if rendered.endswith(suffix):
             rendered = rendered[:-len(suffix)] + offset
             break

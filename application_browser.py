@@ -557,8 +557,9 @@ Every question also carries repeat_index and prefilled_value (owner, 2026-12-31)
 when the page shows a repeatable section of identical rows (a Websites list with two URL rows, Work
 Experience or Education entries, a Languages list, often with an "Add another" button), each
 question inside such a row carries the row's number as the page shows the rows: 1 for the first
-row, 2 for the second, and so on; report every row's questions, each with its own row number. The
-same row seen twice while you read the form is the same row and keeps the same number. A question
+row, 2 for the second, and so on; report every row's questions, each with its own row number. Every
+row of one set carries the same semantic, the one that fits the set (website_url on every URL row,
+even when one row holds a GitHub link and another a portfolio). The same row seen twice while you read the form is the same row and keeps the same number. A question
 that is not in a repeated set of rows reports repeat_index null. prefilled_value: the value the
 control already holds when you read it, before anything is filled (the site often fills fields from
 the uploaded resume), as the page shows it: the text in a box, the chosen option of a select or
@@ -770,7 +771,8 @@ second row), copy its field and repeat_index into your entry for that row, and r
 has no entry of its own with its repeat_index and no field, never with another row's field. When the
 form is fully ready, call the arm tool once with observed_questions (every
 displayed required question: id or null, verbatim label, required true, repeat_index for a
-row of a repeated section, and the supplied field where there is one) and
+row of a repeated section, and the supplied field where there is one; a question without a field
+also carries its semantic, answer_type, control and choices, every option it displays, verbatim) and
 -- the arm tool IS present in this session; it is served by the same `browser` MCP
 server and may appear under a namespaced name. Call it directly when the form is ready.
 Never survey, test for or reason about its availability, and never report it missing:
@@ -3503,5 +3505,20 @@ class ArmBinding:
                         detail[field] = value
                 desktop_adapter.record(database, self.envelope["request_id"], "SUBMIT_ARM_DENIED",
                                        applications.stamp(), detail)
+        except Exception:
+            return
+        try:
+            # Its own transaction (P6): a failure here never loses the denial recorded above.
+            with sqlite3.connect(paths.database(self.root), timeout=run_locks.SESSION_TOOL_BUSY_TIMEOUT_SECONDS) as database:
+                database.row_factory = sqlite3.Row
+                questions = getattr(denial, "unanswered_questions", None)
+                if questions:
+                    # They join the job's question set, as questions a submit session reports before arming
+                    # do (`applications.record_conditional_questions`), so the next round answers them.
+                    job = database.execute("SELECT j.* FROM application_jobs j JOIN desktop_requests r "
+                                           "ON r.job_key=j.job_key WHERE r.request_id=?",
+                                           (self.envelope["request_id"],)).fetchone()
+                    if job is not None:
+                        applications.record_conditional_questions(database, dict(job), questions, applications.stamp())
         except Exception:
             return

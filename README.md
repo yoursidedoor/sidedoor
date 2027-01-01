@@ -141,7 +141,7 @@ An authenticated reply can be interpreted before a verified job match exists.
 An empty `job_scope` forces a null role reference; it cannot establish a referral
 or authorize an application/send. Old pre-input role-scope failures are resumed
 once using their original task identity, failed attempt, deadline and retry limit.
-Known exhausted shared capacity defers new attempts until the next service day (09:00 America/Los_Angeles),
+Known exhausted shared capacity defers new attempts until the next service day (09:00 in the computer's own time zone),
 without spending retries. `reply_decisions` reports AI labels, missing facts and
 unsent-draft availability; exact source text and drafts stay in the private audit
 tables, not Telegram. Read-only interpretation is not message execution.
@@ -155,7 +155,7 @@ HeyReach's `get_lead` and retries by an exact-profile-bound LinkedIn ID, before
 declaring the conversation absent. This does not invent a thread or bypass history.
 
 Known shared-compute exhaustion defers unclaimed draft investigations until the next
-service day's capacity window (09:00 America/Los_Angeles), without spending further attempts or provider
+service day's capacity window (09:00 in the computer's own time zone), without spending further attempts or provider
 reads. Original failures, attempt counts, deadlines and quota reservations remain.
 Reports retain the specific capacity blocker and next eligible time; a capacity hold
 is neither a successful investigation nor permission to resend an uncertain action.

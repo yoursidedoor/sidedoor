@@ -94,6 +94,47 @@ class ArmGuardGuarantees(unittest.TestCase):
         self.assertIsNone(self.row()["armed_at"])
         self.assertEqual(self.denials(), ["DESKTOP_SUBMISSION_NOT_ENABLED"])
 
+    def test_3b_an_unanswered_required_question_is_recorded_for_answering(self):
+        # 2027-01-01, the real Nvidia run: the guard refused the arm over later-page questions and recorded only
+        # their keys; nothing asked for answers and the job ran out of tries. They now join the question set.
+        import applications
+        asked = {"id": "f1e604", "label": "Do you identify as a protected veteran?*", "required": True, "repeat_index": None}
+
+        def body(claim):
+            binding = application_browser.ArmBinding(claim)
+            email = json.loads(self.fixture.database.execute("SELECT payload FROM desktop_requests WHERE request_id=?",
+                                                             (self.request_id,)).fetchone()[0])["job"]["candidate_email"]
+            with self.assertRaisesRegex(ValueError, "APPLICATION_REQUIRED_QUESTION_UNANSWERED") as caught:
+                binding.arm({"observed_candidate_email": email, "observed_questions": [asked]})
+            binding.record_denial(caught.exception)
+        self.session(body)
+        self.assertEqual(self.denials(), ["APPLICATION_REQUIRED_QUESTION_UNANSWERED"])
+        job_key = self.row()["job_key"]
+        record = applications.requisition_record(self.fixture.database, job_key)
+        labels = [item.get("label") for item in json.loads(record["conditional_questions"])]
+        self.assertIn(asked["label"], labels)
+
+    def test_3c_a_reported_menu_is_recorded_with_its_options(self):
+        # T5: a question the arm reports without a field carries its options, and they are recorded with it.
+        import applications
+        asked = {"id": "f1e590", "label": "What is your gender?*", "required": True, "repeat_index": None,
+                 "semantic": "gender_self_identification", "answer_type": "choice", "control": "select",
+                 "choices": ["Man", "Woman", "I do not wish to answer"]}
+
+        def body(claim):
+            binding = application_browser.ArmBinding(claim)
+            email = json.loads(self.fixture.database.execute("SELECT payload FROM desktop_requests WHERE request_id=?",
+                                                             (self.request_id,)).fetchone()[0])["job"]["candidate_email"]
+            with self.assertRaisesRegex(ValueError, "APPLICATION_REQUIRED_QUESTION_UNANSWERED") as caught:
+                binding.arm({"observed_candidate_email": email, "observed_questions": [asked]})
+            binding.record_denial(caught.exception)
+        self.session(body)
+        record = applications.requisition_record(self.fixture.database, self.row()["job_key"])
+        stored = [item for item in json.loads(record["conditional_questions"]) if item.get("label") == asked["label"]]
+        self.assertEqual([asked["choices"]], [item.get("choices") for item in stored])
+        self.assertIn("choices", application_browser.browser_guard.arm_tool()["inputSchema"]["properties"]
+                      ["observed_questions"]["items"]["properties"])
+
     def test_4_tool_arguments_cannot_redirect_the_claim(self):
         def body(claim):
             for key, value in (("request_id", "another-request"), ("binding", "another-binding")):

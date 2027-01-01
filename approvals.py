@@ -1157,8 +1157,16 @@ def application_control(item):
         # fixed words (F4), and never edits either as text.
         return "file", []
     if kind in MULTI_CHOICE_TYPES or isinstance(value, list) or (control == "checkbox" and len(choices) > 1):
+        if choices and isinstance(value, list):
+            # As for a select below (P5): options on record that a cut-short read did not list are offered too.
+            choices = choices + [str(choice) for choice in value if str(choice) not in choices]
         return "checkbox", choices or [str(choice) for choice in value or ()]
     if choices:
+        if isinstance(value, str) and value.strip() and value not in choices:
+            # The form's list as read can be cut short (Workday's 249-entry country code list came back as
+            # its first 15): the answer on record is offered too, chosen, so the card never shows - and an
+            # approval never saves - the list's first entry in its place (2027-01-01: "Afghanistan (+93)").
+            choices = choices + [value]
         return (control if control in ("radio", "select") else "radio" if len(choices) <= 5 else "select"), choices
     if kind in ("boolean", "bool", "yes_no", "yesno") or isinstance(value, bool):
         return "radio", ["Yes", "No"]
@@ -1297,7 +1305,7 @@ def approve_application(database, job_key, form, *, shown_payload_hash, now=None
         for field, answer in approved.items():
             database.execute("""INSERT INTO application_answers VALUES (?,?,?,?,?) ON CONFLICT(job_key,field)
                 DO UPDATE SET semantic=excluded.semantic,value=excluded.value,source=excluded.source""",
-                             (job_key, field, answer["semantic"], json.dumps(answer["value"]), source))
+                             (job_key, field, answer["semantic"] or "", json.dumps(answer["value"]), source))   # null: N6
         # The approval covers the résumé that will be uploaded and where the application goes too
         # (`applications.approved_application` holds the job again if either changes).
         record = {"answers": approved, "subject": subject, "edited": edited, "decided_via": decided_via,

@@ -4,6 +4,7 @@ Z1 a and Z2 b; local_zone)."""
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -187,6 +188,50 @@ class WorkedExampleTests(Base):
         self.assertEqual(when(at(2027, 1, 1, 15), at(2027, 1, 11, 12)), "Jan 1, 10:00 EST")
         self.assertEqual(when(at(2027, 1, 11, 18), at(2027, 1, 11, 19)), "10:00")
         self.assertEqual(when(at(2026, 12, 30, 12, 30), at(2027, 1, 11, 12)), "Dec 30, 04:30")
+
+
+class NoFixedZoneTests(unittest.TestCase):
+    """2027-01-01: 1.1.2 moved the code to the computer's zone but research-prompt.md still told the AI
+    the day starts at 09:00 America/Los_Angeles, so at 09:05 New York the AI refused Jan 1's plan as
+    "still Dec 31". Nothing the app ships may pin a zone again: not an AI's instructions, not a
+    dashboard page, not product code (local_zone.py holds the one fallback)."""
+
+    ROOT = Path(__file__).resolve().parent.parent
+    PINNED = re.compile(r"America/[A-Z][A-Za-z_]+|US/Pacific|\bPacific\b(?! Islander)|\b(?:PST|PDT)\b", re.IGNORECASE)
+
+    def hits(self, paths):
+        found = []
+        for path in paths:
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if self.PINNED.search(line):
+                    found.append("%s:%d: %s" % (path.relative_to(self.ROOT), number, line.strip()[:120]))
+        return found
+
+    def test_no_ai_instructions_or_dashboard_page_name_a_zone(self):
+        assets = self.ROOT / "dashboard_assets"
+        paths = sorted(self.ROOT.glob("*prompt*.md")) + sorted(assets.rglob("*.html")) \
+            + sorted(path for path in assets.rglob("*.js") if not path.name.endswith(".min.js"))
+        self.assertTrue(any(path.name == "research-prompt.md" for path in paths))   # the scan sees the file that broke
+        self.assertEqual(self.hits(paths), [])
+
+    def test_no_product_code_builds_a_fixed_zone(self):
+        fixed = re.compile(r"ZoneInfo\(\s*[\"'][A-Za-z]+/")
+        found = [path.name for path in sorted(self.ROOT.glob("*.py"))
+                 if path.name != "local_zone.py" and not path.name.startswith("manual_")
+                 and fixed.search(path.read_text(encoding="utf-8"))]
+        self.assertEqual(found, [])
+
+
+    def test_a_quoted_time_in_any_us_zone_reads(self):
+        import outreach_history_browser as history
+        for text, utc in (("September 17, 2026 at 3:45 PM EST", "2026-09-17T20:45:00+00:00"),
+                          ("Jan 1, 2027 at 9:05 AM EDT", "2027-01-01T13:05:00+00:00"),
+                          ("September 17, 2026 at 3:45 PM PDT", "2026-09-17T22:45:00+00:00"),
+                          ("September 17, 2026 at 3:45 PM CST", "2026-09-17T21:45:00+00:00"),
+                          ("September 17, 2026 at 3:45 PM AKST", "2026-09-18T00:45:00+00:00")):
+            self.assertEqual(history._quoted_time(text).isoformat(), utc)
+        with self.assertRaises(ValueError):
+            history._quoted_time("September 17, 2026 at 3:45 PM")   # no zone: still unknown, never guessed
 
 
 if __name__ == "__main__":

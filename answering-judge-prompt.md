@@ -19,6 +19,10 @@ packet below.
   `problem` names why not), and `earlier_reviews` (your own verdicts on this question in earlier
   rounds).
 - `accepted_answers`: answers already accepted in earlier rounds, for consistency.
+- A question in a repeated set of rows carries `repeat_index`, and may carry `prefilled_value` (the
+  value the site itself put in that row, usually read from the owner's uploaded résumé, so evidence
+  from the owner's own document) and `sibling_rows` (the set's other rows and what each holds now).
+  The answering AI's instructions say how it uses them.
 
 ## The verdicts
 

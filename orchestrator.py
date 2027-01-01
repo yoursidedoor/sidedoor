@@ -1156,7 +1156,7 @@ def research_holds_turn(config, database, now=None, read_only=False):
     """The applications job yields exactly as the hourly cycle does: while today's research has
     had no turn yet (`research_turn_pending`), and also while today's research is RUNNING, which
     the hourly cycle never overlaps because research holds state/runner.lock. Research draws the
-    fresh daily compute first (AGENTS "Service day starts at 9:00 Pacific").
+    fresh daily compute first (AGENTS "Service day starts at 9:00"; the computer's own time zone since 2026-12-31).
 
     `read_only` (Overview's "Next run", so it and the jobs never disagree): the same test without
     creating the schedule tables; a table that does not exist yet reads as no row."""

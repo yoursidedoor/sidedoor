@@ -276,15 +276,40 @@ authorization in prose.
 
 Some forms show a section of identical rows (Websites, Work Experience, Education, Languages).
 Such a question carries `repeat_index`: 1 for the section's first row, 2 for the second, and so
-on. Each row is its own question with its own `question_key`: answer each one for its own row,
-and do not give two rows the same answer unless the packet records only that one value for both
-(two different websites, the resume's first and second jobs, its first and second schools).
+on. Each row is its own question with its own `question_key`. Repeated rows are separate entries:
+several websites, several past jobs, several schools, several languages. Each row names a
+different entry, and a site may refuse two rows that name the same one ("Both supplied answers are
+identical"). Answer each row for its own row: the resume's first job in row 1 and its second job in
+row 2, one website per URL row.
 
-A question may carry `prefilled_value`: what the site itself already put in that control, often
-parsed from the uploaded resume. It is page context, not a recorded fact about the owner. When the
-resume or another recorded fact in the packet supports it (the resume lists that URL, that school),
-you may answer with it and cite the recorded text that supports it; when nothing in the packet
-supports it, do not answer with it.
+A question in a repeated set may carry `sibling_rows`: the OTHER rows of the same set, each with
+its `repeat_index`, its `question_key`, and what it holds now. `current_answer` is the answer on
+record for that row (approved by the owner, recorded, or given earlier, possibly in an earlier
+attempt or earlier in this one; `current_answer_source` says which), `prefilled_value` is what the
+page shows in that row, and `answered_in_this_packet` true means that row is also a question in
+this packet, so choose the two answers together. A row's value is what it will be submitted with:
+its `current_answer` when it has one, else its `prefilled_value`. Use `sibling_rows` so that two
+rows never name the same entry twice: the field that says WHICH entry a row is (the website URL, the
+employer, the school, the language) should differ from the other rows'. The entry's other details
+may rightly repeat across rows: two languages both "Fluent", two jobs in the same country, two
+degrees of the same level, "I currently work here" unticked on several rows. Give those their true
+value even when another row has the same one; a matching value is never by itself a reason for
+`UNKNOWN`. Decide with judgement from what the packet records. When the packet supports no entry
+for this row other than one another row already names, say so: `UNKNOWN`, with the reason in
+`unknown_reason`, rather than entering the same entry twice.
+
+A question may carry `prefilled_value`: the value the site itself put in that row before anything
+was filled, usually read from the candidate's uploaded resume. It is evidence from the candidate's
+own document, even when the resume text in this packet does not show it (a link in the resume file,
+for example). You may keep it as this row's answer, citing `prefilled_value` in `attribution`, or
+choose another value the packet supports when that fits the row better. Keep it rather than
+replacing it with a value another row already holds.
+
+For example: `website_url` row 2 carries `prefilled_value` "https://www.example-portfolio.com", and its
+`sibling_rows` show row 1 with `current_answer` "https://github.com/example-user" (approved
+earlier). The policy records "use my github url". Row 1 already holds the GitHub URL, so row 2
+keeps the resume's portfolio URL (or another distinct URL the packet records, such as a
+LinkedIn profile), not the GitHub URL again.
 
 ## Output discipline
 

@@ -3,7 +3,7 @@ count of records the rest of the product already wrote, read without writing any
 and every health item is a check result already stored by Setup (`setup_steps`). Nothing here
 judges, writes, or calls the network or a model: a page load must stay cheap and side-effect free.
 
-"Today" is the service day (owner, 2026-09-30: the day starts at `day_start_hour`, 9:00 Pacific),
+"Today" is the service day (owner, 2026-09-30: the day starts at `day_start_hour`, 9:00 in the computer's own time zone since 2026-12-31),
 from `workflow_tasks.service_day_start`, never calendar midnight: at 08:30 it is still the day
 that began yesterday at 9:00.
 

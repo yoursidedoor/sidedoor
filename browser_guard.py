@@ -650,7 +650,13 @@ def arm_tool():
     question = {"type": "object", "properties": {"id": {"type": ["string", "null"]}, "label": {"type": "string"},
                                                  "required": {"type": "boolean"},
                                                  # The row of a repeated section (owner, 2026-12-31, N2 a).
-                                                 "repeat_index": {"type": ["integer", "null"]}}}
+                                                 "repeat_index": {"type": ["integer", "null"]},
+                                                 # A question without a field: what it is and its options (T5,
+                                                 # 2027-01-01), so a refused arm records it answerable.
+                                                 "semantic": {"type": ["string", "null"]},
+                                                 "answer_type": {"type": ["string", "null"]},
+                                                 "control": {"type": ["string", "null"]},
+                                                 "choices": {"type": "array", "items": {"type": "string"}}}}
     return {"name": ARM_TOOL,
             "description": "Final one-shot application guard. Call immediately before Submit; never retry.",
             "inputSchema": {"type": "object", "additionalProperties": False,

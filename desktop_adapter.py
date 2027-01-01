@@ -859,6 +859,20 @@ def arm(database, root, envelope, now=None):
                                            for question in envelope["observed_questions"]
                                            if isinstance(question, dict) and question.get("required") is True})
                 refusal.answered = sorted(answered)
+                # The unanswered questions themselves (2027-01-01, the real Nvidia run: Workday's later pages
+                # showed work authorization, sponsorship, ethnicity, gender, veteran and terms questions; the
+                # denial recorded only their keys, so no answer was ever asked for and the job ran out of tries).
+                # A question the request already carried (its field echoed) is recorded as that question, now
+                # required (T6: a read marked it optional and the page shows it required), never under a new key.
+                requested = {question["field"]: question
+                             for question in json.loads(request["payload"]).get("questions") or []
+                             if isinstance(question, dict) and isinstance(question.get("field"), str)}
+                refusal.unanswered_questions = [
+                    dict(requested[observed_field(question)], required=True) if observed_field(question) in requested
+                    else question
+                    for question in envelope["observed_questions"]
+                    if isinstance(question, dict) and question.get("required") is True
+                    and observed_field(question) in unanswered]
                 refusal.observed_labels = [
                     {"key": applications.question_field(question), "label": question.get("label"),
                      "semantic": question.get("semantic"), "id": question.get("id"),

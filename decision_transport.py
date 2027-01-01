@@ -560,7 +560,7 @@ def _apply_answer(database, decision, job, response, now):
     if valid_answer:
         valid_answer, value = fits_control(decision["answer_type"], json.loads(decision["choices"]), raw)
     if valid_answer:
-        database.execute("INSERT INTO application_answers VALUES (?,?,?,?,?) ON CONFLICT(job_key,field) DO UPDATE SET semantic=excluded.semantic,value=excluded.value,source=excluded.source", (decision["job_key"], decision["field"], decision["semantic"], encoded(value), "authenticated-owner-decision:" + decision["id"]))
+        database.execute("INSERT INTO application_answers VALUES (?,?,?,?,?) ON CONFLICT(job_key,field) DO UPDATE SET semantic=excluded.semantic,value=excluded.value,source=excluded.source", (decision["job_key"], decision["field"], decision["semantic"] or "", encoded(value), "authenticated-owner-decision:" + decision["id"]))
         database.execute("UPDATE user_decisions SET state='ANSWERED',raw_response=? WHERE id=?", (encoded(response), decision["id"]))
         # A site's profile questions are answered together (E15): the job stays held until the last of them
         # is answered, so one answer of three never costs a read that only holds the job again.

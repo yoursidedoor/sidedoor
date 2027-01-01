@@ -22,7 +22,7 @@ history/reconciliation inputs, never discovery seeds. Interview support is separ
 
 This stage-2 child receives that industry's discovered company scope plus history
 and contact slots. DATA.research_plan must contain a committed plan_id, the current
-service day (it starts 09:00 America/Los_Angeles and is labelled by the date it started), scope_enforced=true and named assignments for
+service day (it starts at 09:00 in the computer's own time zone, the offset DATA.today carries, and is labelled by the date it started), scope_enforced=true and named assignments for
 exactly that ONE industry. Research ONLY those companies, never other industries.
 If absent, expired, empty or spanning multiple industries, do NO research: return PARTIAL, empty
 opportunities/drafts and RESEARCH_PLAN_REQUIRED. Do not discover extra companies
@@ -31,7 +31,7 @@ research starts. All parallel workers and retries share the database's global
 60 unique companies per service day and at most 3 new contacts per company per research run
 (no lifetime limit); never propose a person who has been contacted before.
 Retries reuse the same task/plan and assigned companies. Stop when the service day ends
-(09:00 America/Los_Angeles); main must reserve on the new day before any more research. Main owns bounded
+(09:00 in the computer's own time zone, the offset DATA.today carries); main must reserve on the new day before any more research. Main owns bounded
 industry discovery and supplies its history-checked, reserved company assignments;
 no child receives a fresh global company/contact/compute allowance.
 

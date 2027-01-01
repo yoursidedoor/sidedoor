@@ -85,11 +85,13 @@ import text_model
 import workflow_tasks
 
 
-PACKET_VERSION = "application-answering-v1"
+# v2 (owner, 2027-01-01, N3/N4): a row of a repeated set carries `sibling_rows`, the other rows'
+# current values, and the prompt says where `prefilled_value` comes from.
+PACKET_VERSION = "application-answering-v2"
 PROMPT_FILE = "answering-prompt.md"
 SCHEMA_FILE = "answering-schema.json"
 # The answer judge (owner, 2026-10-21, option A): a separate AI reviews every answer.
-JUDGE_VERSION = "application-answering-judge-v1"
+JUDGE_VERSION = "application-answering-judge-v2"
 JUDGE_PROMPT_FILE = "answering-judge-prompt.md"
 JUDGE_SCHEMA_FILE = "answering-judge-schema.json"
 JUDGE_VERDICTS = ("ACCEPT", "REVISE", "CANNOT_ANSWER")
@@ -352,7 +354,7 @@ def max_characters(question):
     return value
 
 
-def packet_question(question, key):
+def packet_question(question, key, siblings=None):
     return {"question_key": key, "id": question.get("id"), "semantic": question.get("semantic"),
             "label": question.get("label"), "required": bool(question.get("required")),
             "answer_type": answer_type_of(question),
@@ -363,15 +365,119 @@ def packet_question(question, key):
             # page context for this one question, e.g. a URL the site parsed from the resume.
             **({"repeat_index": question["repeat_index"]} if applications.repeat_row(question) else {}),
             **({"prefilled_value": question["prefilled_value"]}
-               if isinstance(question.get("prefilled_value"), str) and question["prefilled_value"].strip() else {})}
+               if isinstance(question.get("prefilled_value"), str) and question["prefilled_value"].strip() else {}),
+            # The other rows of the same repeated set and what each holds now (owner, 2027-01-01, N3).
+            **({"sibling_rows": siblings} if siblings else {})}
 
 
-def build_packet(job, askable, policy, review, root, repair_feedback=None):
+def _prefilled(question):
+    value = question.get("prefilled_value") if isinstance(question, dict) else None
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _row_set(question):
+    """Which set of repeated rows a question belongs to: its on-page label without the row number. The
+    semantic is left out when there is a label (B1, 2027-01-01): a row a submit session finds is recorded
+    with semantic null while the read gave row 1 one, so the two rows of one set must still meet."""
+    label = question.get("label") if isinstance(question.get("label"), str) else ""
+    return applications.question_field(dict(question, repeat_index=None, **({"semantic": None} if label.strip() else {})))
+
+
+def sibling_rows(questions, askable, policy, resolved, recorded=()):
+    """{question_key: [the other rows of its repeated set]} for every asked question that has any.
+
+    Data only (owner, 2027-01-01, N3): Nvidia's Workday "URL*" row 2 was asked alone, its AI never saw
+    that row 1 already held the owner's GitHub URL, gave the same URL, and Workday refused the
+    duplicate. Each row lists its row number, its key, the answer on record for it (an approved,
+    recorded or earlier answer, with its source), what the page shows in it (`prefilled_value`), and
+    whether it is asked in this same packet. Rows of one set are the questions whose key without the
+    row number is the same (`applications.question_field`, the key row 1 is stored under). Python
+    compares no answers and decides nothing: the answering AI reads this and picks each row's value.
+    """
+    answers = (policy or {}).get("answers") if isinstance((policy or {}).get("answers"), dict) else {}
+    asked = {key for key, _question in askable}
+    candidates = {}
+    for question in list(questions or ()) + list(recorded or ()):
+        if isinstance(question, dict):
+            candidates.setdefault(applications.question_field(question), question)
+    groups = {field: _row_set(question) for field, question in candidates.items()}
+    result = {}
+    for key, question in askable:
+        group = _row_set(question)
+        own = applications.repeat_index(question) or 1
+        by_row = {}
+        for field, other in candidates.items():
+            index = applications.repeat_index(other) or 1
+            # Only OTHER rows (C1, C2): a question with the same row number is not a sibling - it is the
+            # same row recorded twice (the read's key and the submit session's), or a same-label question
+            # in another section (Experience "From" and Education "From"), or two generic "Comments".
+            if field == key or groups[field] != group or index == own or _other_meaning(question, other):
+                continue
+            row = {"repeat_index": index, "question_key": field, "answered_in_this_packet": field in asked}
+            saved = answers.get(field)
+            if isinstance(saved, dict) and saved.get("source") and "value" in saved:
+                row.update(current_answer=_shown(saved["value"]), current_answer_source=saved["source"])
+            elif field in (resolved or {}):
+                row.update(current_answer=_shown(resolved[field]), current_answer_source="recorded answer for this semantic")
+            if _prefilled(other):
+                row["prefilled_value"] = _shown(_prefilled(other))
+            # One entry per row number (C3): the copy with an answer on record wins, else the first seen.
+            if index not in by_row or ("current_answer" in row and "current_answer" not in by_row[index]):
+                by_row[index] = row
+        if by_row:
+            result[key] = [by_row[index] for index in sorted(by_row)]
+    return result
+
+
+def _other_meaning(one, two):
+    """True when both questions carry a semantic and the two differ once the row number is left out
+    (E2): Education "From*" and Experience "From*" row 2 share a label but are different questions. A
+    row with no semantic (as a submit session records it, B1) can belong to any set of its label."""
+    first, second = (_base_semantic(item) for item in (one, two))
+    return bool(first and second and first != second)
+
+
+def _base_semantic(question):
+    import re
+    semantic = question.get("semantic") if isinstance(question.get("semantic"), str) else ""
+    return re.sub(r"_\d+$", "", semantic.strip().lower())
+
+
+SIBLING_VALUE_CHARACTERS = 300
+
+
+def _shown(value):
+    """A sibling row's value as the packet shows it: long text (a role description) is cut, since the
+    list is there to show what each row holds, not to repeat it in full (C3)."""
+    if isinstance(value, str) and len(value) > SIBLING_VALUE_CHARACTERS:
+        return value[:SIBLING_VALUE_CHARACTERS] + "... (cut; the row holds more)"
+    return value
+
+
+def _with_answers_this_attempt(questions, answers):
+    """The repair round's questions with each sibling row answered and accepted earlier in this attempt
+    showing that answer (N3), and `answered_in_this_packet` true only for a row this repair asks again."""
+    asked = {question["question_key"] for question in questions}
+    refreshed = []
+    for question in questions:
+        rows = question.get("sibling_rows")
+        if rows:
+            rows = [dict(row, current_answer=_shown(answers[row["question_key"]]["value"]),
+                         current_answer_source="answered and accepted earlier in this attempt",
+                         answered_in_this_packet=False)
+                    if row["question_key"] in answers else dict(row, answered_in_this_packet=row["question_key"] in asked)
+                    for row in rows]
+            question = dict(question, sibling_rows=rows)
+        refreshed.append(question)
+    return refreshed
+
+
+def build_packet(job, askable, policy, review, root, repair_feedback=None, siblings=None):
     packet = {
         "packet_version": PACKET_VERSION,
         "job": {"job_key": job["job_key"], "employer": job["employer"],
                 "requisition": job["requisition"]},
-        "questions": [packet_question(question, key) for key, question in askable],
+        "questions": [packet_question(question, key, (siblings or {}).get(key)) for key, question in askable],
         "policy": packet_policy(policy),
         "review": packet_review(review),
     }
@@ -640,6 +746,12 @@ def parse_output(raw, packet, askable_keys):
     return {entry["question_key"]: entry for entry in entries}
 
 
+def _fingerprint(key):
+    """The 12-hex-digit fingerprint a question key ends with, or None."""
+    tail = key[-12:] if isinstance(key, str) and len(key) > 12 else ""
+    return tail if tail and all(character in "0123456789abcdef" for character in tail) else None
+
+
 def _repair_echoed_keys(entries, askable_keys):
     """Map a mistyped echo of a supplied key back to that key (2026-10-06).
 
@@ -659,6 +771,11 @@ def _repair_echoed_keys(entries, askable_keys):
         if entry["question_key"] in supplied:
             continue
         candidates = [key for key in unanswered if name(key) is not None and name(key) == name(entry["question_key"])]
+        if len(candidates) != 1:
+            # The separator itself mistyped (2027-01-01, the real Nvidia run: "..._or_m_e8733b7db77d" for
+            # "..._or_m:e8733b7db77d", and six correct answers were thrown away): the one unanswered key with
+            # the same fingerprint, which is unique to its question.
+            candidates = [key for key in unanswered if _fingerprint(key) and _fingerprint(key) == _fingerprint(entry["question_key"])]
         if len(candidates) == 1:
             entry["question_key"] = candidates[0]
             unanswered.discard(candidates[0])
@@ -783,6 +900,14 @@ def single_number(text):
     return None
 
 
+# A list read with fewer options than this is taken as whole; a longer one may have been cut short.
+WHOLE_LIST_BELOW = 10
+
+
+def _short_list(choices):
+    return bool(choices) and len(choices) < WHOLE_LIST_BELOW
+
+
 def conform_value(value, question):
     """Is this literal enterable in this control? Returns the value, or raises ValueError."""
     kind = answer_type_of(question)
@@ -798,14 +923,19 @@ def conform_value(value, question):
         choices = question.get("choices") if isinstance(question.get("choices"), list) else []
         if not isinstance(value, list) or not value or not all(isinstance(item, str) and item.strip() for item in value):
             raise ValueError("VALUE_NOT_A_LIST_OF_CHOICES")
-        if choices and any(item not in choices for item in value):
+        # An option missing from a long `choices` is kept (2027-01-01): a long list can be read cut short
+        # (Workday shows one 10-15 entries at a time); the judge reviews it, the card shows it chosen, and
+        # the submit session finds it on the page. A short list is read whole, so it still binds.
+        if _short_list(choices) and any(item not in choices for item in value):
             raise ValueError("VALUE_NOT_IN_CHOICES")
         return list(dict.fromkeys(value))
     if kind == "choice":
         choices = question.get("choices") if isinstance(question.get("choices"), list) else []
-        if choices and value not in choices:
+        # As for multi_choice (the real Nvidia run: "United States of America (+1)", the page's own prefilled
+        # value, was not among the 10 of 249 country codes read; Yes/No and other short lists still bind).
+        if _short_list(choices) and value not in choices:
             raise ValueError("VALUE_NOT_IN_CHOICES")
-        if not choices and not isinstance(value, (str, bool, int, float)):
+        if not isinstance(value, (str, bool, int, float)):
             raise ValueError("VALUE_NOT_ENTERABLE")
         return value
     if kind == "number":
@@ -864,7 +994,10 @@ def evaluate(entry, question, key, policy, packet, attempt_id, now):
     """
     verdict = {"question_key": key, "question_class": entry["question_class"],
                "status": entry["status"], "derivation": entry.get("derivation")}
-    if entry.get("question_semantic") != question.get("semantic"):
+    # The echo binds the answer to the question it was asked for. A question the page reported with no
+    # semantic (null) has nothing to echo, so whatever name the model gives it is not a mismatch (N6,
+    # 2027-01-01: every answer on a form's newly found rows was dropped as SEMANTIC_MISMATCH).
+    if question.get("semantic") is not None and entry.get("question_semantic") != question.get("semantic"):
         return None, dict(verdict, outcome="UNKNOWN", reason="SEMANTIC_MISMATCH")
     if entry["status"] == "WITHHELD_BY_POLICY":
         return None, dict(verdict, outcome="UNKNOWN", reason="WITHHELD_BY_POLICY")
@@ -1105,7 +1238,20 @@ def answer(database, job, questions, policy, now, adapter=None, *, root=None, co
         # Why the last cycle left each still-outstanding question open, so this one does not repeat
         # a mistake already recorded (owner, 2026-09-22).
         carried = prior_rejections(database, job["job_key"], askable)
-        packet = build_packet(job, askable, policy, review, root, repair_feedback=carried or None)
+        try:
+            record = applications.requisition_record(database, job["job_key"]) or {}
+            recorded = json.loads(record.get("questions") or "[]") + json.loads(record.get("conditional_questions") or "[]")
+        except Exception:
+            recorded = []
+        try:
+            # E1: a recorded row not in this call (row 1 filled from a Setup fact) shows what it holds.
+            extra = [item for item in recorded if isinstance(item, dict)]
+            resolved_recorded, _unused = applications.resolve_answers(extra, policy) if extra else ({}, None)
+        except Exception:
+            resolved_recorded = {}
+        siblings = sibling_rows(questions, askable, policy, dict(resolved_recorded, **(resolved or {})), recorded)
+        packet = build_packet(job, askable, policy, review, root, repair_feedback=carried or None,
+                              siblings=siblings)
         result["audit"]["packet_sha256"] = packet["packet_sha256"]
         result["audit"]["carried_rejections"] = [item["question_key"] for item in carried]
         prompt = prompt_for(root, packet)
@@ -1322,8 +1468,9 @@ def _review_rounds(database, job, pending, base, policy, root, config, options, 
                                 "reviewer_correction": verdicts[key]["correction"]} for key in revise]}
         record["repair"] = repair
         try:
-            packet = dict(base, questions=[question for question in base["questions"]
-                                           if question["question_key"] in revise],
+            packet = dict(base, questions=_with_answers_this_attempt(
+                              [question for question in base["questions"] if question["question_key"] in revise],
+                              result["answers"]),
                           repair_feedback=repair["feedback"])
             packet["packet_sha256"] = digest(packet)
             raw = _booked_call(database, "application-answering-repair:", job, packet, prompt_for(root, packet),
@@ -1643,13 +1790,19 @@ def materialize(database, job, questions, scoped_policy, now, adapter=None, *, r
                     """INSERT INTO application_answers VALUES (?,?,?,?,?)
                        ON CONFLICT(job_key,field) DO UPDATE SET semantic=excluded.semantic,
                        value=excluded.value,source=excluded.source""",
-                    (job["job_key"], key, record["semantic"], json.dumps(record["value"]),
+                    # A question the page reported with no semantic (N6) is stored with an empty one: the
+                    # column takes no null, and a null here failed the whole write (2027-01-01, real Nvidia run).
+                    (job["job_key"], key, record["semantic"] or "", json.dumps(record["value"]),
                      record["source"]))
                 scoped_policy["answers"][key] = {"semantic": record["semantic"],
                                                  "value": record["value"],
                                                  "source": record["source"]}
                 written.append(key)
-    except Exception:
+    except Exception as error:
+        # Said, not swallowed: this hid the failure above for every answer of a batch.
+        import log
+        log.get(__name__).warning("answers not written for %s: %s: %s", job["job_key"], type(error).__name__, error)
+        result["write_failed"] = type(error).__name__
         return result
     result["written"] = written
     return result

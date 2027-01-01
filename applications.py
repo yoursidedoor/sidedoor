@@ -2370,7 +2370,7 @@ def resolve_answers(questions, policy):
                 missing.append(field)
             continue
         saved = policy["answers"].get(field)
-        if saved is None:
+        if saved is None and semantic:   # T7: no semantic, no match by semantic
             # A computed start date never stands in for a menu question (review round 9: a submit
             # session's label drift gave the menu a field of its own, and another field's date
             # bound to it, so the menu never reached the answering AI).
@@ -2404,7 +2404,12 @@ def resolve_answers(questions, policy):
             # pointer's path into a PDF when the chosen file is the original.
             designated = user_profile.application_resume(policy).get("path")
             saved = dict(saved, value=designated) if designated else None
-        if not saved or not saved.get("source") or semantic != saved.get("semantic"):
+        # A question with no semantic has its answers stored with an empty one (the column takes no null,
+        # 2027-01-01): the two are the same.
+        # A question with no semantic: its answer card stores the field itself as the semantic (`owner_question`),
+        # which counts too (Q5).
+        if not saved or not saved.get("source") or ((semantic or "") != (saved.get("semantic") or "")
+                                                     and not (not semantic and saved.get("semantic") == field)):
             if optional:
                 continue
             if field not in seen:
@@ -3304,11 +3309,12 @@ BLOCKING_FACTS = tuple(field for field in REQUIRED_FACTS if field not in INFORMA
 # to the same role under another id is followed instead of ending REQUISITION_MISMATCH.
 # 2026-12-31: bumped with repeat_index / prefilled_value (N2 a): a saved read that collapsed a repeated
 # section's rows (Nvidia's Websites row 2) is not reused, so the first approval shows every row.
-READ_CONTRACT_REVISION = "inspect-contract-2026-12-31-repeated-rows"
+# 2027-01-01: bumped with "every row of one set carries the same semantic" (review G1).
+READ_CONTRACT_REVISION = "inspect-contract-2027-01-01-row-semantic"
 # When READ_CONTRACT_REVISION last changed (at or before its install). Inspect claims made
 # before it were read under a superseded contract and do not count toward the per-scope
 # inspect cap (`application_connection.inspect_scope_start`). Bump both together.
-READ_CONTRACT_REVISION_AT = "2026-12-31T00:00:00+00:00"
+READ_CONTRACT_REVISION_AT = "2027-01-01T00:00:00+00:00"
 # Seven days, deliberately (owner, 2026-09-22, after trying two). This is how long an
 # inconclusive read suppresses the next one. Shortening it treats the symptom: the suppression
 # is keyed on the job's INPUT and cannot see that the reading code changed, so a shorter window
@@ -3701,7 +3707,10 @@ def complete_review(database, job, review, now):
             field = question_field(question)
             if field not in present:
                 review["questions"].append(dict(question, conditional=True, source="guarded-submit-session"))
-            elif question.get("choices") and not present[field].get("choices"):
+            elif question.get("required") is True and present[field].get("required") is not True:
+                # Required on the page though the read marked it optional (U5): it stays required.
+                present[field]["required"] = True
+            if field in present and question.get("choices") and not present[field].get("choices"):
                 # The menu the submit session saw, for a question the read listed without one.
                 present[field]["choices"] = question["choices"]
                 if question.get("answer_type"):
@@ -3769,13 +3778,26 @@ def record_conditional_questions(database, job, questions, now):
     stored = {question_field(item) for item in everything}
     with_choices = {question_field(item) for item in everything if item.get("choices")}
     conditional_index = {question_field(item): position for position, item in enumerate(known) if isinstance(item, dict)}
-    added, chosen = [], []
+    added, chosen, promoted = [], [], []
+    optional = {question_field(item) for item in everything if item.get("required") is not True}
     for question in questions:
         if not (isinstance(question, dict) and question_label(question) and question.get("required") is True):
             continue
         entry = {key: question.get(key) for key in ("id", "label", "semantic", "required", "answer_type", "control", "choices",
                                                      "max_characters", "repeat_index", "prefilled_value") if key in question}
         field = question_field(question)
+        if field in optional:
+            # On file as optional, required on the page (T6/U5, 2027-01-01): it is kept as a conditional
+            # question marked required - which every later review takes over (`complete_review`) - never
+            # filed again under a new key.
+            optional.discard(field)
+            promoted.append(field)
+            if field in conditional_index:
+                known[conditional_index[field]] = dict(known[conditional_index[field]], required=True)
+            else:
+                conditional_index[field] = len(known)
+                known.append(dict(entry, required=True))
+            continue
         if field not in stored:
             added.append(entry)
             stored.add(field)
@@ -3797,11 +3819,25 @@ def record_conditional_questions(database, job, questions, now):
                 (job["job_key"], field, COMPUTED_ANSWER_SOURCE_PREFIX + "%")).rowcount
             chosen.append(dict(entry, choices_observed=True, answer_dropped=bool(dropped)))
             with_choices.add(field)
-    if not added and not chosen:
+    if not added and not chosen and not promoted:
         return False
-    database.execute("UPDATE application_requisition_records SET conditional_questions=?,updated_at=? WHERE job_key=?",
+    review = record["review"]
+    if promoted:
+        # The stored read a later cycle may reuse (`reusable_read`) says the same (U5).
+        try:
+            stored_review = json.loads(review) if review else None
+        except (TypeError, ValueError):
+            stored_review = None
+        if isinstance(stored_review, dict) and isinstance(stored_review.get("questions"), list):
+            stored_review["questions"] = [dict(item, required=True) if isinstance(item, dict) and question_field(item) in promoted
+                                          else item for item in stored_review["questions"]]
+            review = json.dumps(stored_review)
+    database.execute("UPDATE application_requisition_records SET conditional_questions=?,review=?,updated_at=? WHERE job_key=?",
                      (json.dumps(known + added + [item for item in chosen if question_field(item) not in conditional_index]),
-                      now, job["job_key"]))
+                      review, now, job["job_key"]))
+    if promoted:
+        event(database, job["job_key"], "QUESTIONS_NOW_REQUIRED", {"questions": sorted(set(promoted)),
+                                                                   "source": "guarded-submit-session"}, now)
     if added:
         event(database, job["job_key"], "CONDITIONAL_QUESTIONS_RECORDED", {"questions": added, "source": "guarded-submit-session"}, now)
     if chosen:
